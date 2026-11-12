@@ -1,6 +1,7 @@
 [package]
 name = "admiralty"
 version.workspace = true
+license.workspace = true
 edition = "2021"
 description = "The Admiralty TUI: watch and control every claude-nimitz fleet on this machine"
 publish = false
