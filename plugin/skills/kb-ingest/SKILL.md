@@ -87,6 +87,6 @@ End with exactly one fenced `json` block:
 ## Rules
 
 - One note per run, one commit per note.
-- Never touch `agent/`, `CLAUDE.md`, `START_HERE.md`, `SCOPE.md`, `DESIGN-NOTES.md`, `README.md`, `.gitignore`, or any existing file under `raw/`.
+- Never touch `agent/`, `CLAUDE.md`, `START_HERE.md`, `SCOPE.md`, `DESIGN-NOTES.md`, `README.md`, `.gitignore`, anything under `.obsidian/`, or any existing file under `raw/`.
 - Never delete existing wiki content.
 - Every claim carries provenance. Gaps are marked `[needs-source]`, never filled.

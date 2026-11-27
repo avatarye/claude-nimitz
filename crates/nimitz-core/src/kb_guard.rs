@@ -12,7 +12,7 @@
 //!   (no `;`, `&`, `|`, redirects, globs or comments; `$`, backticks and `\`
 //!   only inside single quotes; no `--fleet`); Read
 //!   inside the KB but `.git`; Edit and Write inside the KB, never `.git*`,
-//!   `.claude`, a CLAUDE.md, `agent/`, the top-level docs, or an existing
+//!   `.claude`, `.obsidian`, a CLAUDE.md, `agent/`, the top-level docs, or an existing
 //!   `raw/` file.
 //! - kb-ref: Bash only as one `nimitz kb path|status|head|show|grep`; Read
 //!   inside the KB but `.git`; nothing else.
@@ -272,9 +272,13 @@ mod tests {
         assert!(decide(Agent::Scribe, r, "Write", &p("wiki/new/page.md")).is_ok(), "a new folder too");
         assert!(decide(Agent::Scribe, r, "Edit", &p("wiki/page.md")).is_ok());
         assert!(decide(Agent::Scribe, r, "Write", &p("raw/captures/c1.md")).is_ok());
-        for rel in ["CLAUDE.md", "wiki/CLAUDE.md", "agent/skills/x.md", ".git/config", ".gitignore", "wiki/.gitattributes", "README.md", ".claude/settings.json", "raw/old.md"] {
+        for rel in ["CLAUDE.md", "wiki/CLAUDE.md", "agent/skills/x.md", ".git/config", ".gitignore", "wiki/.gitattributes", "README.md", ".claude/settings.json", "raw/old.md", ".obsidian/app.json", ".obsidian/plugins/x/main.js", ".Obsidian/workspace.json", "wiki/.obsidian/x.json"] {
             assert!(decide(Agent::Scribe, r, "Write", &p(rel)).is_err(), "{rel}");
         }
+        assert!(decide(Agent::Scribe, r, "Edit", &p(".obsidian/app.json")).unwrap_err().contains("off limits"));
+        // a page that only names Obsidian is a page
+        assert!(decide(Agent::Scribe, r, "Write", &p("wiki/concepts/obsidian-cli.md")).is_ok());
+        assert!(decide(Agent::Scribe, r, "Write", &p("wiki/obsidian/notes.md")).is_ok());
         assert!(decide(Agent::Scribe, r, "Read", &p("CLAUDE.md")).is_ok(), "the rules are read, never written");
         assert!(decide(Agent::Ref, r, "Read", &p("agent/page-templates.md")).is_ok());
         assert!(decide(Agent::Ref, r, "Read", &p(".git/config")).is_err());

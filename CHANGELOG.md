@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **kb-scribe never writes an Obsidian vault's config.** `.obsidian/`, at
+  any depth and in any case, is now off limits in the KB like `.claude/`: the
+  kb-guard refuses an Edit or Write there, and `nimitz kb commit` and
+  `restore` refuse its paths. Its config and community plugins run code when
+  the user opens the KB in Obsidian.
+
 ## 0.7.23 (2026-11-19)
 
 Tested with Claude Code 2.1.288 - 2.1.328.

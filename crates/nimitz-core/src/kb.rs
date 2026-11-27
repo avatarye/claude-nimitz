@@ -15,11 +15,13 @@ use std::process::Command;
 /// What an agent never writes in the KB: its own rules (top level),
 /// and, at any depth, what makes git or Claude Code act on its own (`.git`,
 /// attributes that name a filter program, modules, a CLAUDE.md that becomes
-/// instructions at the next session start). Compared without case: on macOS
+/// instructions at the next session start), and an Obsidian vault's
+/// `.obsidian` (its config and community plugins, which run code when the
+/// user opens the KB in Obsidian). Compared without case: on macOS
 /// and Windows `claude.md` is `CLAUDE.md`.
 pub const OFF_LIMITS: [&str; 7] = ["agent/", "CLAUDE.md", "START_HERE.md", "SCOPE.md", "DESIGN-NOTES.md", "README.md", "CLAUDE.local.md"];
 /// Never written at any depth.
-pub const OFF_LIMITS_ANYWHERE: [&str; 7] = [".git", ".gitattributes", ".gitmodules", ".gitignore", "CLAUDE.md", ".claude", ".mcp.json"];
+pub const OFF_LIMITS_ANYWHERE: [&str; 8] = [".git", ".gitattributes", ".gitmodules", ".gitignore", "CLAUDE.md", ".claude", ".mcp.json", ".obsidian"];
 
 /// The most lines `grep` prints, each at most `LINE_MAX` characters: an
 /// agent's context is not a dump.
@@ -1020,7 +1022,7 @@ mod tests {
         let d = td.path();
         std::fs::write(d.join("wiki/a.md"), "a\n").unwrap();
         std::fs::write(d.join("raw/new.md"), "n\n").unwrap();
-        for p in ["CLAUDE.md", "claude.md", "agent/skills/x.md", "Agent/x.md", ".git/config", "../outside.md", "/etc/passwd", "C:/x.md", "raw/old.md", ".gitignore", "wiki/.gitattributes", "wiki/sub/CLAUDE.md", "CLAUDE.local.md", ".", "./", "wiki", "raw/", "wiki/missing.md", "README.md", "wiki/.claude/settings.json"] {
+        for p in ["CLAUDE.md", "claude.md", "agent/skills/x.md", "Agent/x.md", ".git/config", "../outside.md", "/etc/passwd", "C:/x.md", "raw/old.md", ".gitignore", "wiki/.gitattributes", "wiki/sub/CLAUDE.md", "CLAUDE.local.md", ".", "./", "wiki", "raw/", "wiki/missing.md", "README.md", "wiki/.claude/settings.json", ".obsidian/app.json", "wiki/.Obsidian/plugins/x/main.js"] {
             assert!(check_paths(d, &[p.to_string()]).is_err(), "{p}");
         }
         assert!(check_paths(d, &[]).is_err());
