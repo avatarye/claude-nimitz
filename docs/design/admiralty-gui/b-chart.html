@@ -1,0 +1,1268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admiralty Chart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=Red+Hat+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* chart-table base, built from the logo's charcoal and coat brown */
+  --base:#221a16;      /* the table */
+  --sea:#2a211c;       /* chart paper, dark */
+  --raised:#352a24;    /* cards, drawer */
+  --raised-2:#41342c;
+  --line:#4d3d34;
+  --grid:#3a2e27;
+  --cream:#fbe6da;
+  --text:#f2ddd0;
+  --muted:#c8b1a3;
+  --dim:#a38b7d;
+  --brand:#e8825f;     /* terracotta, lifted for dark */
+  --rust:#a3533a;
+  --brown:#5c2c1e;
+  /* status hues */
+  --needs:#ee8a63;
+  --busy:#86c1a6;
+  --error:#eaa23c;
+  --warn:#e3cd98;
+  --idle:#c3b6ac;
+  --off:#86736a;
+  --danger:#f08a6e;
+  --ink:#24150f;       /* text on brand fills */
+  --f-ui:"Schibsted Grotesk", system-ui, sans-serif;
+  --f-chart:"Newsreader", Georgia, serif;
+  --f-code:"Red Hat Mono", ui-monospace, monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#171210;color:var(--text);font-family:var(--f-ui);font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cream);outline-offset:2px;border-radius:6px}
+
+/* ---------- demo harness ---------- */
+.harness{display:flex;gap:16px;align-items:center;padding:12px 20px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+.harness .seg{display:flex;background:#241c18;border:1px solid #3a2e27;border-radius:8px;padding:3px}
+.harness .seg button{background:none;border:0;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--muted)}
+.harness .seg button[aria-pressed=true]{background:#3d3029;color:var(--cream)}
+.harness .size{font-family:var(--f-code);font-size:12px;color:var(--dim)}
+.harness label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.stagewrap{display:flex;justify-content:center;align-items:flex-start;padding:8px 20px 40px}
+.frame{width:1440px;height:900px;transition:width .7s var(--ease),height .7s var(--ease);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px #3a2e27,0 30px 80px -30px #000;flex:none}
+body.static .harness{display:none}
+body.static .stagewrap{padding:0;display:block}
+body.static .frame{border-radius:0;box-shadow:none;transition:none}
+body.static *,body.static *::before,body.static *::after{animation:none!important;transition:none!important}
+
+/* ---------- app shell ---------- */
+.app{container-type:size;container-name:app;width:100%;height:100%;position:relative;overflow:hidden;background:var(--base);display:grid;grid-template-rows:auto 1fr}
+.rail{display:flex;align-items:center;gap:18px;padding:0 16px;height:52px;border-bottom:1px solid var(--line);background:var(--base);position:relative;z-index:3;min-width:0}
+.wordmark{font-family:var(--f-chart);font-style:italic;font-size:20px;color:var(--cream);letter-spacing:.01em;white-space:nowrap}
+.fleets{display:flex;gap:2px}
+.fleettab{background:none;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:7px;font-weight:600;letter-spacing:.04em;font-size:12.5px}
+.fleettab:hover{background:var(--raised)}
+.fleettab[aria-selected=true]{background:var(--raised-2);color:var(--cream)}
+.fleettab .pip{width:7px;height:7px;border-radius:50%;background:var(--idle)}
+.fleettab .pip.needs{background:var(--needs);box-shadow:0 0 0 3px #ee8a6333}
+.fleettab .pip.busy{background:var(--busy)}
+.totals{display:flex;gap:4px;margin-left:4px}
+.tot{background:none;border:0;border-radius:6px;padding:5px 8px;cursor:pointer;display:flex;align-items:baseline;gap:5px;color:var(--muted);white-space:nowrap}
+.tot:hover{background:var(--raised)}
+.tot b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;font-size:15px}
+.tot.needs b{color:var(--needs)} .tot.err b{color:var(--error)} .tot.warn b{color:var(--warn)}
+.rail .spacer{flex:1}
+.kbchip,.limit,.ccver{background:none;border:0;border-radius:6px;padding:4px 8px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--muted);white-space:nowrap;font-size:12.5px;line-height:1.2;text-align:left}
+.kbchip:hover,.limit:hover,.ccver:hover{background:var(--raised)}
+.kbchip .short{display:none;font-weight:600;color:var(--text)}
+.kbchip .dot{width:8px;height:8px;border-radius:50%;background:var(--busy)}
+.kbchip strong,.limit strong,.ccver strong{display:block;color:var(--text);font-weight:600;font-size:12.5px}
+.ccver strong{color:var(--warn)}
+.limit svg{flex:none}
+.limit .ls{display:none}
+.cmdk{background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer;color:var(--muted);display:flex;gap:8px;align-items:center;white-space:nowrap}
+.cmdk kbd{font-family:var(--f-code);font-size:11.5px;color:var(--cream);background:var(--raised-2);border-radius:4px;padding:1px 5px}
+.newbtn{background:var(--brand);color:var(--ink);border:0;border-radius:7px;padding:7px 12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.newbtn:hover{filter:brightness(1.06)}
+
+.main{display:grid;grid-template-columns:1fr 352px;min-height:0;position:relative}
+.chart{position:relative;min-width:0;min-height:0;overflow:hidden;background:
+  radial-gradient(ellipse at 50% 50%, #2e241f 0%, var(--sea) 55%, #241c18 100%)}
+.chart svg.map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.side{border-left:1px solid var(--line);background:var(--base);overflow:auto;min-height:0;padding:14px 14px 20px;display:flex;flex-direction:column;gap:18px;position:relative;z-index:2}
+.leaders{position:absolute;inset:0;pointer-events:none;z-index:2;width:100%;height:100%}
+
+/* ---------- cartouche (fleet title block) ---------- */
+.cartouche{position:absolute;left:18px;top:16px;z-index:2;background:#221a16e6;border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px;max-width:330px;backdrop-filter:blur(4px)}
+.cartouche h2{margin:0;font-family:var(--f-chart);font-style:italic;font-weight:500;font-size:26px;line-height:1.05;color:var(--cream)}
+.cartouche p{margin:3px 0 10px;color:var(--muted);font-size:12.5px}
+.ops{display:flex;flex-wrap:wrap;gap:6px}
+.btn{background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer;color:var(--text);font-size:12.5px;font-weight:500;white-space:nowrap;transition:background .15s, transform .1s}
+.btn:hover{background:var(--raised-2)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--ink);font-weight:600}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{color:var(--danger);border-color:#7a3d2c}
+.btn.danger:hover{background:#4a2a20}
+.btn.ghost{background:none}
+.fleetmenu{display:none}
+
+.legend{position:absolute;left:18px;bottom:16px;z-index:2;display:grid;grid-template-columns:auto auto;gap:7px 14px;align-items:center;color:var(--muted);font-size:12px;background:#221a16cc;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.legend .grp{display:contents}
+.legend .grp > span:first-child{color:var(--dim);font-size:11.5px}
+.legend .lrow{display:flex;gap:10px;align-items:center}
+.legend .k{display:flex;gap:5px;align-items:center;white-space:nowrap}
+.legend svg{display:block}
+.scale{position:absolute;right:18px;top:14px;z-index:1;font-family:var(--f-chart);font-style:italic;color:var(--dim);font-size:13px}
+
+/* ---------- map nodes ---------- */
+.node{cursor:pointer;outline:none}
+.node .hit{fill:transparent}
+.node .body{transition:r .6s var(--ease), fill .5s}
+.node .mring{fill:none;stroke:var(--cream);stroke-opacity:.6;stroke-width:1.4;transition:r .6s var(--ease)}
+.node .sel{fill:none;stroke:var(--cream);stroke-width:1.5;opacity:0;transition:opacity .2s}
+.node:hover .sel,.node.selected .sel{opacity:.9}
+.node:focus-visible .sel{opacity:1;stroke-width:2.5}
+.node text,.sqlabel{paint-order:stroke;stroke:#2a211c;stroke-width:4px;stroke-linejoin:round}
+.node .name{font-family:var(--f-ui);font-weight:600;font-size:12px;fill:var(--text);letter-spacing:.03em}
+.node .meta{font-family:var(--f-ui);font-size:11px;fill:var(--muted)}
+.node .meta .st{font-weight:500}
+.node .halo{fill:none;stroke:var(--needs);stroke-width:2;opacity:0}
+.node.needs .halo{animation:halo 2.4s var(--ease) infinite}
+.node.needs .halo.h2{animation-delay:1.2s}
+@keyframes halo{0%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}
+.node .halo{transform-box:fill-box;transform-origin:center}
+.node.arrive .body{animation:arrive 1.1s var(--ease)}
+@keyframes arrive{0%{transform:scale(1)}30%{transform:scale(1.35)}100%{transform:scale(1)}}
+.node .body{transform-box:fill-box;transform-origin:center}
+.node.dimmed{opacity:.55}
+.crewdot{transition:fill .4s}
+.link{stroke:#7a6356;stroke-width:1.2;fill:none}
+.link.hot{stroke:#9b7d6c}
+.link.stow{stroke-dasharray:2 5;stroke:#6b574c}
+.ringgrid{fill:none;stroke:var(--grid);stroke-width:1}
+.ringgrid.dash{stroke-dasharray:1 6;stroke:#4a3a31}
+.tick{stroke:#4a3a31;stroke-width:1}
+.compass text{font-family:var(--f-chart);font-style:italic;font-size:12px;fill:#8a7468}
+.sqlabel{font-family:var(--f-chart);font-style:italic;font-size:16px;fill:#d8bfb0}
+.sqsub{font-family:var(--f-ui);font-size:11px;fill:var(--dim)}
+.particle{fill:var(--cream)}
+.particle.needs{fill:var(--needs)}
+.leader{fill:none;stroke:var(--needs);stroke-width:1.4;stroke-opacity:.75}
+.leaderdot{fill:var(--needs)}
+
+/* ---------- side: sections ---------- */
+.sect h3{margin:0 0 8px;font-family:var(--f-chart);font-style:italic;font-weight:500;font-size:18px;color:var(--cream);display:flex;align-items:baseline;gap:8px}
+.sect h3 .count{font-family:var(--f-ui);font-style:normal;font-size:12px;color:var(--dim);font-weight:500}
+.sect h3 .count.hot{color:var(--needs)}
+.calls{display:flex;flex-direction:column;gap:10px}
+.call{background:var(--raised);border:1px solid #6b3a2a;border-left:3px solid var(--needs);border-radius:10px;padding:11px 12px 12px;position:relative;transform-origin:left center;transition:transform .5s var(--ease),opacity .4s,max-height .5s var(--ease),margin .5s,padding .5s;max-height:400px}
+.call .who{display:flex;align-items:center;gap:8px;font-weight:600;letter-spacing:.03em;font-size:12.5px}
+.call .who .path{color:var(--dim);font-weight:500;letter-spacing:0}
+.call .who .age{margin-left:auto;color:var(--needs);font-weight:500;letter-spacing:0;font-variant-numeric:tabular-nums}
+.call .q{margin:6px 0 10px;color:var(--text);line-height:1.4;font-size:13.5px}
+.call .kind{color:var(--dim);font-size:12px;display:block;margin-bottom:2px}
+code,.code{font-family:var(--f-code);font-size:12.5px;color:var(--cream);background:#2a201b;border-radius:4px;padding:1px 5px}
+.call .acts{display:flex;gap:6px;flex-wrap:wrap}
+.call .answer{display:none;margin-top:8px;gap:6px}
+.call.answering .answer{display:flex}
+.answer input{flex:1;min-width:0;background:var(--base);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:6px 9px;font:inherit;font-size:13px}
+.answer input:focus{outline:2px solid var(--cream);outline-offset:1px}
+.call.gone{opacity:0;transform:translateX(-60px) scale(.85);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-10px;border-width:0}
+.call.enter{animation:pull .9s var(--ease) both}
+@keyframes pull{0%{opacity:0;transform:translateX(var(--fromx,-220px)) translateY(var(--fromy,0)) scale(.4)}60%{opacity:1}100%{opacity:1;transform:none}}
+.empty{color:var(--dim);font-size:13px;padding:6px 0}
+
+.rows{display:flex;flex-direction:column;gap:2px}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 8px;border-radius:8px;background:none;border:0;text-align:left;cursor:pointer;width:100%}
+.row:hover{background:var(--raised)}
+.row .ttl{font-weight:600;font-size:13px;letter-spacing:.02em}
+.row .sub{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rt{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.sw{width:10px;height:10px;border-radius:50%;display:inline-block}
+.issue{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:start;padding:8px;border-radius:8px}
+.issue:hover{background:var(--raised)}
+.issue .sev{width:8px;height:8px;border-radius:2px;margin-top:5px}
+.issue .msg{font-size:13px;line-height:1.35}
+.issue .fix{grid-column:2/4;display:flex;gap:8px;align-items:center;min-width:0}
+.issue .fix code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.more{background:none;border:0;color:var(--muted);cursor:pointer;padding:6px 8px;font-size:12.5px;text-decoration:underline;text-underline-offset:3px}
+.manifest{display:none}
+
+/* ---------- drawer ---------- */
+.scrim{position:absolute;inset:0;background:#120d0b99;opacity:0;pointer-events:none;transition:opacity .3s;z-index:8}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--raised);border-left:1px solid var(--line);z-index:9;transform:translateX(104%);transition:transform .45s var(--ease);display:flex;flex-direction:column;box-shadow:-30px 0 60px -30px #000}
+.drawer.open{transform:none}
+.dhead{padding:16px 18px 12px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start}
+.dhead .t{flex:1;min-width:0}
+.dhead h2{margin:0;font-family:var(--f-chart);font-weight:500;font-style:italic;font-size:26px;color:var(--cream);line-height:1.05}
+.dhead .path{color:var(--dim);font-size:12.5px;margin-top:2px}
+.close{background:none;border:1px solid var(--line);border-radius:7px;width:32px;height:32px;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;flex:none}
+.close:hover{background:var(--raised-2)}
+.dbody{padding:14px 18px 24px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.state{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
+.topic{font-size:15px;line-height:1.45;color:var(--text);margin:0}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px}
+.dl dt{color:var(--dim)} .dl dd{margin:0;color:var(--text);min-width:0;overflow-wrap:anywhere}
+.meter{height:8px;border-radius:4px;background:var(--base);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;border-radius:4px;background:var(--idle);transition:width .8s var(--ease)}
+.ctxline{display:flex;justify-content:space-between;font-size:13px}
+.ctxline span:last-child{color:var(--muted)}
+.dsec h4{margin:0 0 6px;font-size:12.5px;color:var(--dim);font-weight:500}
+.dacts{display:flex;flex-wrap:wrap;gap:6px}
+.crew{display:flex;flex-direction:column;gap:4px}
+.crew div{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:13px}
+.crew .lbl{font-weight:500} .crew .tp{color:var(--muted);grid-column:2/4;font-size:12.5px;margin-top:-2px}
+.ask{background:#3d2a22;border:1px solid #6b3a2a;border-radius:10px;padding:12px}
+.ask p{margin:0 0 10px;line-height:1.4}
+
+/* ---------- palette, confirm, toast ---------- */
+.overlay{position:absolute;inset:0;z-index:20;display:flex;justify-content:center;align-items:flex-start;padding-top:min(12cqh,110px);background:#120d0bb3;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.on{opacity:1;pointer-events:auto}
+.pal{width:min(580px,calc(100% - 24px));background:var(--raised);border:1px solid var(--line);border-radius:12px;box-shadow:0 30px 80px -20px #000;overflow:hidden;transform:translateY(-8px) scale(.98);transition:transform .25s var(--ease)}
+.overlay.on .pal{transform:none}
+.pal input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:16px;padding:14px 16px}
+.pal input:focus{outline:none}
+.pal ul{list-style:none;margin:0;padding:6px;max-height:min(380px,60cqh);overflow:auto}
+.pal li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13.5px}
+.pal li .grp{margin-left:auto;color:var(--dim);font-size:12px;white-space:nowrap}
+.pal li[aria-selected=true]{background:var(--raised-2)}
+.pal li.danger .lbl{color:var(--danger)}
+.confirm{width:min(400px,calc(100% - 24px));background:var(--raised);border:1px solid #7a3d2c;border-radius:12px;padding:18px;box-shadow:0 30px 80px -20px #000;margin-top:40px}
+.confirm h3{margin:0 0 6px;font-family:var(--f-chart);font-style:italic;font-weight:500;font-size:22px;color:var(--cream)}
+.confirm p{margin:0 0 14px;color:var(--muted);line-height:1.45}
+.confirm .row2{display:flex;gap:8px;justify-content:flex-end}
+.confirm .btn.dangerfill{background:#c8603f;border-color:#c8603f;color:#fff;font-weight:600}
+.toast{position:absolute;left:50%;bottom:16px;transform:translate(-50%,20px);opacity:0;background:var(--cream);color:var(--ink);padding:8px 14px;border-radius:8px;font-weight:500;font-size:13px;z-index:30;transition:all .35s var(--ease);pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.menu{position:absolute;z-index:15;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:5px;display:none;flex-direction:column;min-width:190px;box-shadow:0 20px 50px -20px #000}
+.menu.on{display:flex}
+.menu button{background:none;border:0;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:13px}
+.menu button:hover,.menu button:focus-visible{background:var(--raised-2)}
+.menu button.danger{color:var(--danger)}
+
+/* ---------- glance ---------- */
+.glance{display:none}
+
+/* ======================= container layouts ======================= */
+/* Wide pane: short and wide */
+@container app (max-height: 560px) and (min-width: 600px){
+  .rail{height:44px;gap:10px;padding:0 10px}
+  .wordmark{display:none}
+  .tot.live{display:none}
+  .tot{padding:5px 6px}
+  .kbchip span.txt,.ccver{display:none}
+  .kbchip .short{display:inline}
+  .limit .lt small{display:none}
+  .limit .lw{display:none}.limit .ls{display:inline}
+  .limit{padding:4px 5px;gap:6px}
+  .cmdk span{display:none}
+  .main{grid-template-columns:1fr 318px}
+  .legend,.scale{display:none}
+  .cartouche{left:10px;top:10px;padding:7px 10px;display:flex;align-items:center;gap:10px}
+  .cartouche h2{font-size:20px}
+  .cartouche p,.cartouche .ops{display:none}
+  .cartouche .fleetmenu{display:inline-block}
+  .side{padding:10px 10px 14px;gap:12px}
+  .sect.stow,.sect.notices{display:none}
+  .call{padding:9px 10px 10px}
+  .call .q{margin:4px 0 8px;font-size:13px}
+}
+/* Tall pane: narrow and tall. Map for orientation, list for reading. */
+@container app (max-width: 560px) and (min-height: 480px){
+  .rail{height:auto;flex-wrap:wrap;row-gap:2px;padding:6px 10px;gap:6px}
+  .wordmark{display:none}
+  .rail .spacer{flex:1;order:3}
+  .kbchip{order:3;padding:4px 6px}
+  .kbchip .short{display:inline}
+  .cmdk{order:3}
+  .newbtn{order:3}
+  .totals{order:5;width:100%;margin:0;justify-content:space-between}
+  .tot{padding:4px 6px}
+  .ccver,.kbchip span.txt{display:none}
+  .limit{padding:3px 4px}
+  .limit .lt small{display:block;color:var(--dim)}
+  .cmdk span{display:none}
+  .newbtn{padding:6px 10px}
+  .fleets{order:1}
+  .rail .lims{order:6;width:100%;display:flex;justify-content:space-between}
+  .main{grid-template-columns:1fr;grid-template-rows:44% 1fr}
+  .side{border-left:0;border-top:1px solid var(--line);padding:12px 12px 20px}
+  .legend,.scale{display:none}
+  .cartouche{left:8px;top:8px;padding:6px 10px;display:flex;align-items:center;gap:10px}
+  .cartouche h2{font-size:19px}
+  .cartouche p,.cartouche .ops{display:none}
+  .cartouche .fleetmenu{display:inline-block}
+  .leaders{display:none}
+  .manifest{display:block}
+  .drawer{width:100%}
+}
+/* Glance: the tiny tile */
+@container app (max-width: 560px) and (max-height: 479px){
+  .rail,.main{display:none}
+  .app{grid-template-rows:1fr}
+  .glance{display:flex;flex-direction:column;gap:8px;padding:10px 12px 10px;position:absolute;inset:0}
+  .drawer{width:100%}
+}
+.lims{display:flex;gap:2px}
+.g-top{display:flex;gap:12px;align-items:center}
+.g-ring{flex:none;cursor:pointer;background:none;border:0;padding:0;border-radius:50%}
+.g-head{min-width:0;flex:1}
+.g-big{display:flex;align-items:baseline;gap:8px}
+.g-big b{font-family:var(--f-chart);font-size:36px;font-weight:500;line-height:.9;color:var(--needs);font-variant-numeric:lining-nums}
+.g-big span{color:var(--text);font-size:14px;font-weight:600}
+.g-big.calm b{color:var(--busy)}
+.g-health{display:flex;gap:10px;color:var(--muted);font-size:12px;margin-top:4px;flex-wrap:wrap}
+.g-health b{color:var(--text);font-weight:600}
+.g-health .e b{color:var(--error)} .g-health .w b{color:var(--warn)}
+.g-list{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;overflow:auto}
+.g-item{background:var(--raised);border-left:3px solid var(--needs);border-radius:8px;padding:5px 8px 6px 10px;transition:opacity .4s, transform .5s var(--ease), max-height .5s;max-height:120px}
+.g-item .l1{display:flex;gap:6px;font-size:12px;align-items:baseline}
+.g-item .l1 b{font-weight:600;letter-spacing:.03em}
+.g-item .l1 .age{margin-left:auto;color:var(--needs)}
+.g-item .l2{font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:1px 0 5px}
+.g-item .acts{display:flex;gap:5px}
+.g-item .btn{padding:2px 9px;font-size:12px}
+.g-item.gone{opacity:0;transform:translateX(-40px);max-height:0;padding:0;margin-top:-6px}
+.g-item.enter{animation:pull .8s var(--ease) both}
+.g-calm{color:var(--muted);font-size:13px;padding:8px 2px}
+.g-lims{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g-lim{font-size:12px;color:var(--muted);background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.g-lim .hd{display:flex;justify-content:space-between}
+.g-lim .hd b{color:var(--text);font-weight:600}
+.g-lim .meter{height:5px;margin-top:3px}
+.g-lim .rs{color:var(--dim);margin-left:6px;font-weight:400}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .frame{transition:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="logo" viewBox="0 0 464 464">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M247.33 459.353C240.003 458.724 234.634 457.563 228.951 455.338C225.566 454.008 224.623 453.96 222.277 454.976C216.86 457.321 207.525 458.627 198.36 458.337C184.673 457.878 173.96 454.661 163.44 447.793C161.385 446.439 159.499 445.327 159.209 445.303C158.918 445.303 156.742 445.254 154.348 445.23C136.864 445.061 119.235 436.79 108.739 423.828C106.321 420.854 105.644 420.419 102.5 419.862C94.9552 418.508 81.5339 410.262 73.6987 402.161C69.0798 397.397 66.6132 393.818 63.6629 387.675C61.7767 383.782 61.4139 383.323 58.9473 381.872C44.2926 373.263 32.5882 356.915 30.4118 342.019C30.0249 339.407 29.6621 338.681 27.9452 337.085C15.08 325.018 7.58337 306.615 9.25197 291.09C9.75981 286.205 9.73563 286.132 7.80102 282.65C0.062571 268.818 -2.18642 250.342 2.26319 237.501C4.43963 231.262 4.39126 232.399 2.74684 226.063C-1.19493 211.045 1.2717 193.247 8.98597 180.986C11.3559 177.19 11.2833 177.407 11.2591 172.426C11.1382 156.949 18.1512 139.562 28.985 128.437C32.7333 124.592 32.8784 124.375 33.4104 121.473C36.3849 105.682 53.0225 84.7153 68.9347 76.7834C71.9576 75.284 72.2961 74.9455 73.6745 72.1645C80.7842 57.7758 102.089 41.6218 118.703 37.9944C122.523 37.148 122.62 37.0997 125.933 33.9076C139.935 20.3653 164.142 11.6595 181.916 13.8118C186.148 14.3196 186.825 14.2954 188.349 13.4732C189.074 13.1105 190.598 12.2883 191.734 11.6595C208.469 2.71195 236.907 2.01065 253.11 10.1844C255.383 11.321 256.423 11.4419 258.817 10.8131C276.809 6.21843 302.394 12.7236 316.275 25.4194C318.234 27.209 318.959 27.475 322.393 27.7168C340.699 29.0227 361.593 41.7427 371.024 57.3405C372.838 60.3392 373.709 61.0888 376.248 61.9352C392.112 67.207 409.281 85.6342 414.214 102.659C415.254 106.238 415.738 106.963 418.374 108.922C431.626 118.764 442.557 138.933 443.935 156.127C444.322 160.818 444.37 161.012 446.353 163.381C457.477 176.706 462.87 199.825 458.783 216.704C458.009 219.993 458.058 220.694 459.484 223.741C464.708 235.131 465.506 253.921 461.322 266.786C460.403 269.592 459.315 271.913 456.558 277.112C455.397 279.265 455.373 279.531 455.905 283.448C457.985 299.07 451.891 318.15 441.226 329.419C438.663 332.104 438.518 332.418 438.131 335.804C436.293 351.547 422.437 371.304 407.758 379.066C405.751 380.13 405.001 380.977 403.574 383.806C396.73 397.324 379.537 411.834 365.607 415.897C362.222 416.864 361.424 417.372 359.489 419.669C358.594 420.733 356.636 422.643 355.136 423.949C339.659 437.274 323.167 444.432 307.061 444.771C301.112 444.916 301.088 444.916 299.202 446.197C287.328 454.347 262.42 460.659 247.33 459.353Z" fill="#373737"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M206.365 429.632C203.995 428.907 203.511 428.883 203.027 429.439C202.568 430.019 202.084 429.777 200.222 428.06C189.219 417.831 175.749 412.438 159.789 411.882C149.487 411.519 149.753 411.133 154.203 419.79C156.065 423.442 157.612 426.464 157.612 426.489C157.612 426.779 154.59 426.609 153.163 426.223C151.833 425.86 151.059 425.86 150.648 426.198C150.188 426.585 149.826 426.271 149.221 425.013C148.205 422.885 148.181 422.039 149.124 422.837C150.067 423.611 151.277 421.749 151.543 419.064C151.809 416.501 146.609 411.544 145.086 412.898C144.36 413.575 144.094 413.285 142.111 409.923C137.057 401.242 126.586 392.584 116.865 389.03C109.03 386.152 107.264 386.152 107.7 389.054C107.917 390.553 107.917 390.553 106.781 389.803C106.128 389.368 104.991 388.256 104.241 387.313C103.226 386.007 102.718 385.692 102.258 386.079C101.388 386.805 100.783 385.91 100.058 382.718C97.3493 371.159 88.4259 359.865 76.0444 352.369C73.1667 350.628 72.5379 350.894 72.417 353.916C72.3687 355.295 72.2961 355.488 72.151 354.569C72.0301 353.795 71.1354 352.611 69.8537 351.571C67.7256 349.83 67.2661 349.854 66.5406 351.764C66.3956 352.199 66.2746 351.982 66.2505 351.232C66.2263 350.555 66.3472 349.854 66.5406 349.66C66.9518 349.249 66.7583 344.8 66.1537 340.422C65.7668 337.569 64.1224 332.055 62.5505 328.355C62.2845 327.702 62.3329 327.533 62.7198 327.775C63.0342 327.944 68.1367 325.889 74.0614 323.18C79.9862 320.472 87.4345 317.062 90.6266 315.611C97.4219 312.516 109.537 307.728 117.614 304.922C125.111 302.311 135.921 298.079 136.767 297.426C137.396 296.918 148.302 285.383 154.227 278.95C156.694 276.29 160.442 274.162 161.264 274.96C161.409 275.105 161.046 276.459 160.49 277.983L159.45 280.74L169.293 290.751C180.683 302.262 192 314.765 211.322 337.013C236.037 365.476 237.028 366.564 237.947 366.008C238.262 365.814 243.146 356.262 248.829 344.8L259.155 323.954L263.387 324.196L267.643 324.438L281.21 348.741C295.695 374.689 295.502 374.399 296.3 373.432C297.316 372.223 292.382 320.061 289.867 305.43C289.505 303.326 289.843 303.689 302.902 320.085C319.273 340.64 317.532 338.754 321.595 340.471C329.696 343.929 369.09 362.429 371.943 364.121C373.636 365.113 375.28 365.935 375.619 365.935C376.417 365.959 376.465 365.79 374.531 369.345C372.644 372.73 372.79 373.311 375.498 373.601C376.949 373.77 376.949 373.77 374.893 375.995C372.378 378.728 372.717 379.187 377.215 379.477C378.932 379.574 377.626 379.671 374.289 379.695C370.952 379.719 367.929 379.816 367.518 379.937C367.107 380.058 365.293 380.517 363.455 380.953C354.894 383.008 344.351 389.489 335.5 398.122C331.341 402.185 331.268 402.765 334.944 403.297C337.604 403.708 337.459 404.361 334.363 405.933C332.792 406.731 331.993 407.457 332.042 407.989C332.114 408.859 331.655 409.101 331.075 408.497C329.599 407.021 313.881 407.336 307.883 408.98C299.444 411.278 290.327 415.51 282.347 420.781C278.187 423.514 277.994 424.167 280.92 425.57C283.531 426.803 282.637 427.698 278.864 427.698C276.833 427.698 275.237 428.592 275.962 429.318C276.615 429.971 275.624 429.56 271.658 427.553C255.359 419.234 233.038 418.218 212.265 424.892C207.55 426.392 207.405 426.609 209.92 428.762C212.023 430.6 212.023 430.6 210.572 430.551C209.774 430.527 207.888 430.116 206.365 429.632ZM105.668 350.507C115.607 346.13 132.051 339.189 145.037 333.869C158.169 328.5 157.516 328.936 155.654 326.59C153.501 323.882 151.204 322.6 149.269 323.011C144.288 324.075 97.1075 344.147 92.4886 347.169C90.9409 348.185 91.0377 348.354 94.4716 351.256C98.0023 354.255 97.0591 354.328 105.668 350.507ZM95.0036 340.108C106.974 334.715 129.633 324.994 136.332 322.406C144.36 319.287 144.554 318.9 139.596 316.385C137.13 315.152 136.259 314.958 134.518 315.2C130.939 315.684 111.182 323.954 82.8397 336.819C79.3333 338.415 79.3091 338.802 82.743 341.559C84.4116 342.913 85.9109 344.026 86.056 344.026C86.2253 344.026 90.2396 342.26 95.0036 340.108ZM86.9992 329.758C100.445 323.64 117.687 316.191 122.789 314.305C128.593 312.129 128.883 311.258 124.361 309.517C122.33 308.743 122.209 308.743 117.614 310.218C109.973 312.685 71.8125 329.153 70.1439 330.725C69.4426 331.378 74.1098 335.465 75.1497 335.102C75.4157 335.006 80.7359 332.587 86.9992 329.758ZM149.318 308.598C154.614 306.639 156.476 303.181 153.574 300.69C149.463 297.136 137.734 298.272 134.107 302.552C129.536 308.018 139.862 312.105 149.318 308.598Z" fill="#5C2C1E"/>
+<path d="M119.96 197.019C94.1814 195.182 75.6091 179.1 90.82 154.144C110.795 121.352 152.123 92.0668 185.713 75.1631C198.82 68.5371 212.531 63.1202 226.654 59.0091C248.201 52.7458 295.115 44.7897 303.869 74.0749C306.481 82.8049 303.99 96.589 299.54 104.448C299.637 107.423 301.088 111.945 301.548 115.089C302.491 117.652 302.999 120.119 303.772 122.682C305.441 123.504 310.205 124.568 312.188 125.076C316.275 126.092 332.598 131.098 334.944 133.685C338.257 135.45 342.392 137.627 345.028 140.287C348.8 143.092 348.341 147.759 345.366 150.976C337.821 159.101 325.899 163.309 315.743 167.13C313.784 167.855 307.738 169.5 306.578 170.225L315.598 177.625C317.75 179.366 323.191 183.066 323.167 185.823C323.118 190.079 318.862 194.964 316.589 198.398C320.217 204.419 322.441 211.19 323.046 218.179C323.167 220.162 323.191 222.653 323.36 224.563C323.626 226.039 323.505 233.608 323.505 235.542C327.665 242.604 336.105 254.719 328.318 262.047L327.882 262.167C325.005 264.054 320.749 265.867 317.532 267.343L302.612 274.138C297.098 276.629 292.358 278.346 289.166 283.956C289.311 289.784 289.819 299.07 289.626 304.632C285.224 308.647 280.823 312.637 276.373 316.603C274.149 318.561 269.602 322.31 267.74 324.389C265.104 324.075 261.767 323.978 259.059 323.833L237.754 367.048C229.024 357.616 220.318 347.194 211.854 337.496C194.781 317.884 178.313 298.828 159.547 280.812C160.176 278.854 161.216 276.411 161.965 274.452L161.917 274.259C147.915 268.673 143.853 264.537 137.734 250.995C136.283 253.317 134.857 255.662 133.454 258.032C126.78 246.449 123.007 234.067 124.99 220.622L117.01 223.741C118.34 216.994 120.25 211.553 123.201 205.387C121.266 203.355 120.976 199.921 120.008 197.213L119.96 197.019Z" fill="#D77757"/>
+<path d="M119.96 197.019C94.1814 195.182 75.6091 179.1 90.82 154.144C110.795 121.352 152.123 92.0668 185.713 75.1631C198.82 68.5371 212.531 63.1202 226.654 59.0091C248.201 52.7458 295.115 44.7897 303.869 74.0749C306.481 82.8049 303.99 96.589 299.54 104.448C299.637 107.423 301.088 111.945 301.548 115.089C302.491 117.652 302.999 120.119 303.772 122.682C305.441 123.504 310.205 124.568 312.188 125.076C316.275 126.092 332.598 131.098 334.944 133.685C338.257 135.45 342.392 137.627 345.028 140.287C348.8 143.092 348.341 147.759 345.366 150.976C337.821 159.101 325.899 163.309 315.743 167.13C313.784 167.855 307.738 169.5 306.578 170.225C304.135 168.315 301.717 166.477 299.371 164.421C300.411 162.753 301.427 160.842 302.394 159.125C303.893 159.681 305.513 160.044 307.061 160.431C305.997 157.336 304.377 153.66 303.095 150.589C301.91 147.735 300.411 143.89 298.984 141.206C281.815 143.358 264.693 145.728 247.572 148.34C238.407 149.67 226.049 151.145 217.15 153.08C202.786 155.691 187.768 159.633 174.71 166.356C158.265 174.796 132.293 188.773 123.201 205.387C121.266 203.355 120.976 199.921 120.008 197.213L119.96 197.019Z" fill="#5C2C1E"/>
+<path d="M119.96 197.019C94.1814 195.182 75.6091 179.1 90.82 154.144C110.795 121.352 152.123 92.0668 185.713 75.1631C198.82 68.5371 212.531 63.1202 226.654 59.0091C248.201 52.7458 295.115 44.7897 303.869 74.0749C306.481 82.8049 303.99 96.589 299.54 104.448C298.452 94.1707 297.267 80.5075 288.586 73.6638C277.244 64.6921 262.42 72.2612 254.706 82.0552C251.949 85.5133 249.797 89.4067 248.322 93.5903C241.913 94.9929 232.192 98.4994 226.025 100.942C194.443 113.493 163.61 131.049 137.178 152.427C130.697 157.674 122.959 164.687 118.316 171.555C115.97 175.037 114.785 178.689 115.849 182.848C117.034 187.588 118.654 192.304 119.96 197.019Z" fill="#FBE6DA"/>
+<path d="M303.772 122.682C270.666 117.676 237.826 127.567 207.671 140.577C203.027 142.609 198.384 144.712 193.814 146.865C191.42 148.001 184.89 152.161 182.666 150.613C181.432 148.485 183.778 147.082 185.471 146.115C216.352 128.8 251.272 112.936 287.401 113.396C291.874 113.444 297.291 113.952 301.548 115.089C302.491 117.652 302.999 120.119 303.772 122.682Z" fill="#D77757"/>
+<path d="M279.082 123.625C281.621 123.359 285.248 123.383 287.86 123.408C304.546 123.504 319.709 127.035 334.944 133.685C338.257 135.45 342.392 137.627 345.028 140.287C332.187 136.297 312.72 138.449 299.323 139.779C303.966 138.062 307.69 137.99 312.817 135.741C304.836 129.574 289.118 125.1 279.082 123.625Z" fill="#A3533A"/>
+<path d="M276.446 77.0494C284.886 76.3964 292.237 82.7081 292.914 91.1479C293.567 99.5876 287.28 106.963 278.84 107.665C270.376 108.342 262.976 102.03 262.299 93.5661C261.646 85.1022 267.982 77.7023 276.446 77.0494Z" fill="#D77757"/>
+<path d="M158.12 222.339C168.374 232.834 179.836 237.356 194.249 233.124C199.98 240.79 207.501 251.503 215.772 256.654C216.425 257.065 218.166 257.404 219.012 257.524C242.687 260.813 266.41 262.022 290.254 262.047C296.614 262.095 302.974 262.047 309.359 261.901C315.791 261.781 321.426 261.369 327.882 262.167C325.005 264.054 320.749 265.867 317.532 267.343L302.612 274.138C297.098 276.629 292.358 278.346 289.166 283.956C289.311 289.784 289.819 299.07 289.626 304.632C285.224 308.647 280.823 312.637 276.373 316.603C274.149 318.561 269.602 322.31 267.74 324.389C265.104 324.075 261.767 323.978 259.059 323.833L237.754 367.048C229.024 357.616 220.318 347.194 211.854 337.496C194.781 317.884 178.313 298.828 159.547 280.812C160.176 278.854 161.216 276.411 161.965 274.452L161.917 274.259C162.812 273.001 167.527 256.823 168.519 253.897C167.672 253.172 166.874 252.398 166.149 251.575C160.055 244.756 157.516 231.286 158.12 222.339Z" fill="#5C2C1E"/>
+<path d="M161.965 274.452C165.569 275.927 170.744 278.757 174.395 280.522C184.697 285.528 194.926 290.679 205.083 295.951C208.154 297.522 217.078 302.456 219.979 303.568C222.422 305.213 229.435 308.622 232.264 310.073L257.342 322.89L259.059 323.833L237.754 367.048C229.024 357.616 220.318 347.194 211.854 337.496C194.781 317.884 178.313 298.828 159.547 280.812C160.176 278.853 161.216 276.411 161.965 274.452Z" fill="#FBE6DA"/>
+<path d="M168.519 253.897C177.708 259.701 186.414 255.421 194.128 249.278C203.269 267.125 211.878 285.238 219.98 303.568C217.078 302.456 208.154 297.522 205.083 295.951C194.926 290.679 184.697 285.528 174.395 280.522C170.744 278.757 165.569 275.927 161.965 274.452L161.917 274.259C162.812 273.001 167.527 256.823 168.519 253.897Z" fill="#D77757"/>
+<path d="M257.342 322.89C267.982 310.388 278.211 296.192 289.166 283.956C289.311 289.784 289.819 299.07 289.625 304.632C285.224 308.647 280.823 312.637 276.373 316.603C274.149 318.561 269.602 322.31 267.74 324.389C265.104 324.075 261.767 323.978 259.059 323.833L257.342 322.89Z" fill="#D77757"/>
+<path d="M217.15 153.08C216.4 155.691 204.478 174.239 202.423 177.214C205.518 176.15 208.614 175.158 211.757 174.239C209.557 181.131 206.437 190.539 203.825 197.285C199.497 198.906 194.273 200.695 190.09 202.436C186.148 196.391 180.731 190.732 173.38 189.184C168.35 188.169 163.102 189.16 158.822 192.014C149.656 198.18 149.366 210.054 155.363 218.566C156.258 219.848 157.177 221.081 158.12 222.339C157.516 231.286 160.055 244.756 166.149 251.575C166.874 252.398 167.672 253.172 168.519 253.897C167.527 256.823 162.812 273.001 161.917 274.259C147.915 268.673 143.853 264.537 137.734 250.995C136.283 253.317 134.857 255.662 133.454 258.032C126.78 246.449 123.007 234.067 124.99 220.622L117.01 223.741C118.34 216.994 120.25 211.553 123.201 205.387C132.293 188.773 158.265 174.796 174.71 166.356C187.768 159.633 202.786 155.691 217.15 153.08Z" fill="#FBE6DA"/>
+<path d="M283.217 228.771C284.523 227.248 287.28 223.959 289.045 223.088C294.704 220.235 304.135 216.317 310.398 215.93C313.01 215.761 320.483 217.526 323.046 218.179C323.167 220.162 323.191 222.653 323.36 224.563C312.744 219.582 294.075 225.821 283.217 228.771Z" fill="#5C2C1E"/>
+<path d="M235.239 164.397C241.163 160.31 253.69 151.943 260.389 150.395C265.128 149.283 288.586 153.08 294.849 154.24C295.284 154.337 295.744 154.434 296.179 154.531C294.607 158.327 292.697 162.728 289.045 164.929C287.788 164.711 286.458 164.494 285.224 164.252C286.167 166.259 286.965 168.097 287.691 170.201L283.677 174.892C282.443 174.965 281.21 174.965 279.977 174.892C278.429 174.82 276.881 174.651 275.817 173.49C274.608 173.006 271.827 173.006 270.376 172.958C268.417 171.531 267.909 170.394 267.257 168.194C264.717 168.702 262.227 169.355 259.808 170.273C254.754 172.184 253.327 174.119 247.79 173.973C259.421 165.098 260.123 165.123 274.318 161.447C271.682 160.6 265.153 158.424 262.662 158.255C259.131 158.037 251.465 161.616 247.644 162.704C243.799 163.793 239.954 165.147 235.988 166.09L235.239 164.397Z" fill="#5C2C1E"/>
+<path d="M218.77 193.972C220.149 194.142 224.84 195.23 226.388 195.568C232.168 196.923 238.697 198.277 244.356 199.97C248.636 206.572 250.377 220.815 251.175 228.941C250.305 228.094 248.684 225.531 247.886 224.418C245.855 221.541 243.533 217.768 241.091 215.277C233.304 207.321 225.662 203.065 218.77 193.972Z" fill="#5C2C1E"/>
+<path d="M316.468 190.079C317.411 190.006 317.097 189.837 317.653 190.224C317.024 191.675 312.551 198.011 311.438 199.655C306.312 200.284 300.774 201.759 295.526 202.581C294.776 201.711 294.003 200.744 293.277 199.849C297.074 196.947 303.555 192.425 308.101 191.191C310.229 190.611 314.147 190.297 316.468 190.079Z" fill="#5C2C1E"/>
+<path d="M275.817 173.49C276.881 174.651 278.429 174.82 279.977 174.892C281.21 174.965 282.443 174.965 283.677 174.892C281.597 177.48 279.469 180.043 277.341 182.582C271.996 181.494 268.683 180.237 263.774 178.012C267.015 177.698 270.642 177.504 273.713 176.44C274.681 175.376 275.164 174.796 275.817 173.49Z" fill="#5C2C1E"/>
+<path d="M241.986 171.144C242.953 171.047 245.444 170.999 246.073 171.749C245.178 173.949 236.593 174.868 234.151 175.424L230.16 176.174C233.473 174.167 238.334 172.208 241.986 171.144Z" fill="#5C2C1E"/>
+<path d="M242.107 176.222L245.009 176.029C241.792 179.777 237.85 180.333 233.111 181.784L230.378 182.486C233.594 180.309 238.455 177.286 242.107 176.222Z" fill="#5C2C1E"/>
+<path d="M235.239 164.397L235.988 166.09C234.417 166.525 232.724 166.912 231.152 167.323C232.554 166.259 233.764 165.389 235.239 164.397Z" fill="#5C2C1E"/>
+<path d="M238.116 420.54C248.878 420.104 262.299 422.523 271.755 427.625C279.638 431.905 284.136 435.001 292.769 437.951C282.661 443.15 272.867 446.754 261.501 448.205C253.303 449.462 245.057 449.148 237.052 446.947C224.84 443.634 216.521 434.638 207.453 426.464C218.577 422.861 226.46 421.023 238.116 420.54Z" fill="#D77757"/>
+<path d="M150.333 411.979C153.26 411.81 156.113 411.568 158.991 411.665C173.234 412.076 188.711 417.444 199.255 427.238C206.002 433.502 210.137 439.741 217.658 445.665C203.027 449.535 185.108 448.471 171.953 440.684C164.988 436.573 161.748 432.728 157.492 426.053C155.484 422.039 152.534 415.606 150.333 411.979Z" fill="#D77757"/>
+<path d="M173.573 24.1861C173.646 24.1619 173.718 24.1619 173.791 24.1619C189.413 23.0495 196.498 30.6187 207.163 39.5905C193.959 47.0629 181.215 50.4727 166.028 50.2067C156.452 49.4328 151.494 46.9178 142.668 44.0643C139.741 43.1211 135.703 42.6859 132.583 42.0571C143.224 31.6344 158.822 25.3469 173.573 24.1861Z" fill="#D77757"/>
+<path d="M225.034 14.9967C233.522 15.0935 241.236 15.6738 248.805 19.9058C256.858 24.428 261.187 31.8278 266.241 39.1552C256.229 41.912 247.427 43.0244 237.101 42.6858C214.466 41.0898 213.015 30.7638 195.603 21.4051C205.905 16.5686 214.031 15.4562 225.034 14.9967Z" fill="#D77757"/>
+<path d="M316.928 407.481C324.835 406.296 334.726 409.585 342.319 411.568C345.149 412.318 348.728 412.632 351.654 412.801C340.603 423.345 327.109 431.833 311.704 433.864C301.064 436.524 286.99 428.375 277.51 423.998C289.166 415.751 302.563 408.932 316.928 407.481Z" fill="#D77757"/>
+<path d="M107.167 386.37C108.232 386.611 109.296 386.853 110.335 387.119C125.377 390.722 135.244 398.775 143.175 411.761C145.497 411.229 150.092 414.687 151.954 416.114C151.494 415.171 150.406 413.14 150.213 412.221L150.333 411.979C152.534 415.606 155.484 422.039 157.492 426.053C154.033 427.673 152.873 425.4 149.898 426.561C151.398 429.85 152.437 431.881 154.469 434.88C134.325 433.695 113.745 422.619 109.9 401.339C108.981 396.381 108.401 391.254 107.167 386.37Z" fill="#D77757"/>
+<path d="M143.175 411.761C145.497 411.229 150.092 414.687 151.954 416.114C151.494 415.171 150.406 413.14 150.213 412.221L150.334 411.979C152.534 415.606 155.484 422.039 157.492 426.053C154.033 427.673 152.873 425.4 149.898 426.561C147.649 422.208 145.642 416.598 143.175 411.761Z" fill="#5C2C1E"/>
+<path d="M321.426 38.0428C332.38 39.5179 345.753 45.2734 353.806 52.8667C366.986 65.345 366.599 74.7278 367.324 90.9786C367.034 90.906 366.72 90.8335 366.43 90.7609C350.566 86.2871 334.75 74.6311 329.309 58.7673C326.794 51.4883 325.271 44.8381 321.426 38.0428Z" fill="#D77757"/>
+<path d="M88.3292 82.7081C91.9566 82.4421 102.428 83.1918 106.321 83.5303C106.007 84.1591 105.644 84.7878 105.257 85.3924C96.8899 98.8621 86.322 109.357 71.0386 114.653C66.4197 116.249 62.2845 117.144 57.5447 118.232C53.0467 119.321 47.9926 121.207 43.7606 123.093C46.2756 114.726 52.2003 104.835 58.0284 98.4752C66.6132 89.044 75.5124 83.4336 88.3292 82.7081Z" fill="#D77757"/>
+<path d="M123.708 47.8609C134.832 46.41 142.716 52.2138 152.244 54.2452C145.932 61.5725 131.785 70.8344 122.765 73.7605C118.703 75.0906 116.043 75.7193 111.835 76.2755C101.46 76.9043 94.1089 74.9697 83.3234 76.1063C91.6664 63.4587 108.546 49.6746 123.708 47.8609Z" fill="#D77757"/>
+<path d="M268.732 20.0751C276.615 19.2045 289.577 22.1548 296.808 25.2502C306.215 29.2887 313.01 35.286 316.662 44.9832C318.234 49.0942 319.394 53.1811 321.063 57.2922C319.104 57.268 317.508 57.1954 315.549 57.0262C301.161 55.9138 283.701 50.1583 274.922 38.2121C269.917 31.3684 268.127 27.088 261.815 20.8247C264.258 20.4862 266.265 20.2444 268.732 20.0751Z" fill="#D77757"/>
+<path d="M372.983 71.8259C382.511 75.5984 394.288 86.2388 399.415 94.9929C407.177 108.293 406.089 117.555 402.704 131.605L401.954 134.483C401.253 134.072 400.575 133.637 399.898 133.201C386.332 124.399 375.184 111.219 374.627 94.5818C374.337 86.5773 374.627 79.7337 372.983 71.8259Z" fill="#D77757"/>
+<path d="M411.772 117.072C419.39 122.634 428.579 136.877 431.336 145.849C436.051 161.108 432.497 168.581 425.774 181.809L424.444 184.42C413.634 172.764 403.695 156.102 407.419 139.828C409.499 130.759 411.458 126.769 411.772 117.072Z" fill="#D77757"/>
+<path d="M438.228 170.249C439.34 170.926 441.299 174.36 441.952 175.594C446.692 184.178 449.376 193.731 449.739 203.525C450.15 218.058 443.137 226.353 433.802 236.244L432.4 237.961C424.129 223.258 420.647 204.83 428.966 189.62C433.077 182.123 435.955 178.762 438.228 170.249Z" fill="#D77757"/>
+<path d="M72.949 350.603C87.5795 359.043 98.0748 369.853 100.953 387.143C101.678 391.52 102.089 395.897 102.766 400.25C103.081 402.33 103.492 404.41 103.975 406.465C104.241 407.626 104.725 408.448 104.749 409.537L104.435 409.73L103.613 409.44C93.867 405.546 84.2665 399.21 77.8098 390.867C67.4354 377.47 70.9661 365.814 72.949 350.603Z" fill="#D77757"/>
+<path d="M69.2975 121.86C69.37 122.198 69.3942 122.198 69.3217 122.609C65.6701 139.368 55.5375 154.482 39.9639 162.245C33.4104 165.485 27.5582 168.629 21.8511 173.079C21.44 172.16 21.7786 169.427 21.9237 168.363C23.1812 159.706 25.4785 151.967 29.8798 144.35C38.9966 128.679 52.9984 125.777 69.2975 121.86Z" fill="#D77757"/>
+<path d="M44.7763 167.009L45.0906 167.226C45.405 170.709 45.405 174.215 45.0906 177.673C44.0266 190.103 39.045 201.953 29.9523 210.634C25.5753 214.842 20.642 218.373 16.4826 222.822C15.5878 223.79 14.6689 225.023 13.7016 225.845L13.4356 225.458C10.8964 215.447 10.6304 206.136 13.5565 196.173C18.393 179.777 30.8229 174.312 44.7763 167.009Z" fill="#D77757"/>
+<path d="M449.787 227.852C450.367 228.554 451.141 231.359 451.383 232.302C453.584 240.161 454.116 248.408 452.907 256.485C450.029 275.033 440.308 278.563 427.152 288.188C427.031 288.285 426.644 288.502 426.499 288.575C425.846 287.922 425.242 284.609 425.024 283.545C422.074 269.471 425.363 253.994 435.616 243.523C441.517 237.525 444.854 235.131 449.787 227.852Z" fill="#D77757"/>
+<path d="M427.708 333.676L427.878 333.869C426.935 341.632 420.478 353.409 415.375 359.43C401.93 375.294 390.951 372.295 372.911 373.722L372.741 373.577C372.741 373.408 372.741 373.19 372.814 373.045C379.198 358.898 390.999 345.598 406.307 341.148C414.094 338.875 420.429 337.496 427.708 333.676Z" fill="#D77757"/>
+<path d="M35.466 263.425C36.9895 264.61 40.0365 271.454 40.762 273.316C45.0181 284.101 45.7919 296.555 41.6083 307.51C38.779 314.934 35.5385 320.665 34.4019 328.766L31.5242 325.647C25.672 318.368 21.5851 310.46 20.0132 301.247C17.2322 284.754 26.7118 275.492 35.466 263.425Z" fill="#D77757"/>
+<path d="M47.9684 310.049C48.7906 310.629 49.4193 311.162 50.1206 311.863C60.6401 321.826 68.1609 335.755 66.2988 350.652C65.2832 358.584 64.3642 364.799 64.5577 373.021L61.4381 370.893C54.0382 365.282 48.6939 359.672 44.4135 351.401C36.1914 335.465 43.2528 324.728 47.9684 310.049Z" fill="#D77757"/>
+<path d="M445.289 283.327C446.716 292.347 444.37 303.81 440.549 312.08C433.319 327.848 419.68 329.831 404.832 335.102C404.42 334.498 404.541 334.304 404.662 333.385C406.452 318.948 412.981 305.696 425 297.111C428.966 294.258 432.714 292.251 436.849 289.712C439.679 287.946 442.702 285.455 445.289 283.327Z" fill="#D77757"/>
+<path d="M33.9908 215.858C34.2326 216.245 34.8614 218.107 35.0307 218.59C39.4319 232.471 38.1019 248.432 29.4445 260.426C24.6563 267.077 21.2466 270.752 17.4257 278.273L16.3859 276.363C11.8879 267.318 9.46962 256.339 10.9206 246.304C12.4683 235.567 19.0701 228.167 27.1471 221.541C29.4203 219.679 31.5967 217.647 33.9908 215.858Z" fill="#D77757"/>
+<path d="M393.03 379.163C393.877 379.018 393.538 378.897 394.143 379.211C393.828 380.155 392.112 382.355 391.434 383.274C386.114 390.505 379.875 396.913 372.112 401.532C358.594 409.609 349.985 406.828 336.08 403.418L331.195 402.499C341.497 391.158 356.829 379.768 372.693 379.671C380.093 379.598 385.51 380.203 393.03 379.163Z" fill="#D77757"/>
+<path d="M289.625 304.632C291.391 316.288 292.818 328.017 293.882 339.745C295.018 352.03 295.768 364.533 296.929 376.696C287.28 359.43 277.123 341.704 267.74 324.389C269.602 322.31 274.149 318.561 276.373 316.603C280.823 312.637 285.224 308.647 289.625 304.632Z" fill="#FBE6DA"/>
+<path d="M150.382 322.793C153.453 323.688 155.436 326.251 157.08 328.815C149.922 332.007 141.579 335.127 134.228 338.174C121.991 343.276 109.828 348.524 97.7121 353.892L90.7717 347.992C102.283 342.019 116.357 336.432 128.327 331.161C133.333 328.96 145.328 324.002 150.382 322.793Z" fill="#FBE6DA"/>
+<path d="M135.244 315.031C137.783 315.007 142.16 317.788 144.457 319.118C125.401 326.276 106.297 334.885 87.7488 343.3L86.1528 344.122C83.8071 342.381 81.5581 340.519 79.3091 338.681C84.1456 335.973 93.6252 332.055 98.8728 329.71C105.837 326.566 112.85 323.495 119.888 320.544C124.289 318.707 130.649 316.046 135.244 315.031Z" fill="#FBE6DA"/>
+<path d="M121.967 308.961C123.587 308.985 127.553 311.041 129.222 311.839C121.725 314.233 113.673 317.788 106.418 320.98C96.4062 325.357 86.4188 329.831 76.4797 334.353C76.2137 334.498 75.3915 334.981 75.1497 334.933C73.4811 334.667 70.5308 332.007 69.2491 330.943C70.7484 330.145 72.6347 329.347 74.2065 328.694C89.8527 322.165 105.644 313.556 121.967 308.961Z" fill="#FBE6DA"/>
+<path d="M143.877 298.635C146.609 298.393 149.947 298.538 152.389 299.868C154.614 301.053 155.509 303.592 153.864 305.672C151.784 308.308 147.746 309.299 144.554 309.662C141.434 310.025 137.686 309.977 135.026 308.26C131.398 305.938 133.309 302.311 136.404 300.69C139.04 299.336 141.047 298.949 143.877 298.635Z" fill="#FBE6DA"/>
+</symbol>
+  </defs>
+</svg>
+
+<div class="harness" role="toolbar" aria-label="Demo harness">
+  <div class="seg" id="presets">
+    <button data-p="window" aria-pressed="true">Window</button>
+    <button data-p="wide" aria-pressed="false">Wide pane</button>
+    <button data-p="tall" aria-pressed="false">Tall pane</button>
+    <button data-p="glance" aria-pressed="false">Glance</button>
+  </div>
+  <span class="size" id="sizelbl">1440 × 900</span>
+  <label><input type="checkbox" id="live" checked> Live data</label>
+</div>
+
+<div class="stagewrap">
+<div class="frame" id="frame">
+<div class="app" id="app">
+
+  <header class="rail">
+    <div class="wordmark">Admiralty</div>
+    <div class="fleets" role="tablist" aria-label="Fleets" id="fleettabs"></div>
+    <div class="totals" id="totals"></div>
+    <div class="spacer"></div>
+    <button class="kbchip" id="kbchip" aria-label="Knowledge base"><span class="dot"></span><span class="txt"><strong>KB in step</strong>142 pages</span><span class="short">KB</span></button>
+    <div class="lims" id="lims"></div>
+    <button class="ccver" id="ccver"><span><strong>2.1.280 untested</strong>Claude Code</span></button>
+    <button class="cmdk" id="cmdkbtn" aria-label="Command palette"><span>Commands</span><kbd>⌘K</kbd></button>
+    <button class="newbtn" id="newbtn" aria-haspopup="menu">New</button>
+  </header>
+
+  <div class="main" id="main">
+    <section class="chart" id="chart" aria-label="Fleet chart">
+      <svg class="map" id="map" role="group" aria-label="Fleet map"></svg>
+      <div class="cartouche" id="cartouche"></div>
+      <div class="legend" aria-label="Legend">
+        <div class="grp"><span>Colour is state</span>
+          <div class="lrow" id="legstate"></div></div>
+        <div class="grp"><span>Size is context used</span>
+          <div class="lrow"><svg width="62" height="22"><circle cx="8" cy="13" r="5" fill="#c3b6ac"/><circle cx="26" cy="12" r="8" fill="#c3b6ac"/><circle cx="50" cy="11" r="11" fill="#c3b6ac"/></svg><span>20 to 90%</span></div></div>
+        <div class="grp"><span>Ring is model</span>
+          <div class="lrow" id="legmodel"></div></div>
+      </div>
+      <div class="scale" id="scale"></div>
+    </section>
+    <aside class="side" id="side">
+      <section class="sect"><h3>Needs you <span class="count hot" id="ncount"></span></h3><div class="calls" id="calls"></div></section>
+      <section class="sect manifest"><h3>Manifest <span class="count" id="mcount"></span></h3><div id="manifest"></div></section>
+      <section class="sect stow"><h3>Uncharted <span class="count">2 stowaways</span></h3><div class="rows" id="stowlist"></div></section>
+      <section class="sect notices"><h3>Notices <span class="count" id="icount"></span></h3><div id="issuelist"></div></section>
+    </aside>
+    <svg class="leaders" id="leaders"></svg>
+  </div>
+
+  <section class="glance" id="glance" aria-label="Fleet glance"></section>
+
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="dtitle"></aside>
+  <div class="overlay" id="paloverlay"><div class="pal" role="dialog" aria-label="Command palette"><input id="palin" placeholder="Type a command or a member name" aria-label="Search commands"><ul id="pallist" role="listbox"></ul></div></div>
+  <div class="overlay" id="confoverlay"><div class="confirm" role="alertdialog" aria-labelledby="ctitle" aria-describedby="cdesc"><h3 id="ctitle"></h3><p id="cdesc"></p><div class="row2"><button class="btn" id="cno">Cancel</button><button class="btn dangerfill" id="cyes"></button></div></div></div>
+  <div class="menu" id="menu" role="menu"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+</div>
+</div>
+
+<script>
+(()=>{
+const Q = new URLSearchParams(location.search);
+const STATIC = Q.get('static') === '1';
+const PRESETS = {window:[1440,900], wide:[900,420], tall:[420,860], glance:[360,300]};
+let preset = PRESETS[Q.get('preset')] ? Q.get('preset') : 'window';
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+let live = !STATIC;
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, html) => { const e=document.createElement(tag); for(const k in attrs){ if(k==='class') e.className=attrs[k]; else e.setAttribute(k,attrs[k]); } if(html!=null) e.innerHTML=html; return e; };
+const NS='http://www.w3.org/2000/svg';
+const sv = (tag, attrs={}) => { const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtCode = s => esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+
+/* ---------------- mock data ---------------- */
+const MODELS = {opus:'Opus 5.5', sonnet:'Sonnet 5.5', haiku:'Haiku 5.5', fable:'Fable 5.2'};
+const STATE = {
+  needs:{label:'needs you', c:'var(--needs)', hex:'#ee8a63'},
+  busy:{label:'busy', c:'var(--busy)', hex:'#86c1a6'},
+  idle:{label:'idle', c:'var(--idle)', hex:'#c3b6ac'},
+  stopped:{label:'stopped', c:'var(--off)', hex:'#86736a'},
+  parked:{label:'parked', c:'var(--off)', hex:'#86736a'},
+  notstarted:{label:'not started', c:'var(--off)', hex:'#86736a'},
+  unknown:{label:'unknown', c:'var(--warn)', hex:'#e3cd98'},
+  failed:{label:'failed', c:'var(--error)', hex:'#eaa23c'},
+  pending:{label:'pending', c:'var(--warn)', hex:'#e3cd98'},
+  done:{label:'done', c:'var(--dim)', hex:'#a38b7d'},
+  dead:{label:'dead', c:'var(--error)', hex:'#eaa23c'},
+  legacy:{label:'legacy, live', c:'var(--warn)', hex:'#e3cd98'},
+};
+const M = m => m*60, H = h=>h*3600;
+let seq = 0;
+function mk(o){
+  const ctxMax = 200;
+  const ctx = o.ctx==null ? 0 : o.ctx;
+  return Object.assign({id:'m'+(seq++), crew:[], jobs:[], ctxMax, ctxK: Math.round(ctx*ctxMax/100),
+    tin: Math.round(ctx*9200 + 40000), tout: Math.round(ctx*1100 + 3000),
+    machine:'studio-m4', pane:'', sid: Math.random().toString(16).slice(2,10)}, o, {ctx});
+}
+const members = [
+  mk({fleet:'MAIN', role:'admiral', name:'ADMIRAL', state:'idle', age:M(40), topic:'1 crew busy', model:'opus', ctx:61, folder:'~/fleets/main', pane:'main:admiral.0', sid:'a1f3c2d9',
+     crew:[{label:'minutes-scribe', type:'kb-scribe', state:'busy', age:40, topic:'Take the minutes of the fleet review'}]}),
+  mk({fleet:'MAIN', squad:'ARGOS', role:'commodore', name:'COMMODORE', state:'busy', age:M(30), topic:"Reviewing BOLT's importer plan against the squadron brief", model:'opus', ctx:44, folder:'~/src/argos', pane:'argos:cmd.0', sid:'c0d3a7e1'}),
+  mk({fleet:'MAIN', squad:'ARGOS', role:'ship', name:'BOLT', state:'busy', age:M(50), topic:'2 crew busy, 1 failed', model:'sonnet', ctx:88, folder:'~/src/argos/importer', pane:'argos:bolt.0', sid:'b01750aa',
+     crew:[{label:'code-reviewer', type:'code-reviewer', state:'failed', age:M(4), topic:'review the importer diff'},{label:'general-purpose', type:'general-purpose', state:'busy', age:M(1), topic:'fix layout bug'}],
+     jobs:[{n:7, state:'pending', topic:'importer: parser edge cases'}]}),
+  mk({fleet:'MAIN', squad:'ARGOS', role:'ship', name:'BOOM', state:'idle', age:H(1), topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass', model:'sonnet', ctx:32, folder:'~/src/argos/probe', pane:'argos:boom.0', sid:'b00m3f9a'}),
+  mk({fleet:'MAIN', squad:'ARGOS', role:'ship', name:'INGEST', state:'busy', age:M(3), topic:'Indexing the October log batch', model:'haiku', ctx:23, folder:'~/src/argos/ingest', pane:'argos:ingest.0', sid:'16e57c02'}),
+  mk({fleet:'MAIN', squad:'KITS', role:'commodore', name:'COMMODORE', state:'needs', age:M(16), topic:'permission prompt: run `nimitz rm ef22ef22`?', model:'opus', ctx:52, folder:'~/src/kits', pane:'kits:cmd.0', sid:'k175c0dd',
+     ask:{kind:'permission', text:'Run `nimitz rm ef22ef22`?', detail:'Removes the dead stowaway "one-off probe".'}}),
+  mk({fleet:'MAIN', squad:'KITS', role:'ship', name:'DOCS', state:'stopped', age:H(1), topic:'Stopped after the docs build finished', model:'fable', ctx:12, folder:'~/src/kits/docs', pane:'', sid:'d0c5d0c5'}),
+  mk({fleet:'MAIN', squad:'KITS', role:'ship', name:'PIPELINE', state:'needs', age:M(13), topic:'question: ship the flaky test fix now or after the release?', model:'sonnet', ctx:67, folder:'~/src/kits/pipeline', pane:'kits:pipeline.0', sid:'919e11e0',
+     ask:{kind:'question', text:'Ship the flaky test fix now or after the release?'}}),
+  mk({fleet:'FORGE', role:'admiral', name:'ADMIRAL', state:'idle', age:H(2), topic:'All quiet', model:'opus', ctx:20, folder:'~/fleets/forge', machine:'forge-linux', pane:'forge:admiral.0'}),
+  mk({fleet:'FORGE', squad:'ANVIL', role:'commodore', name:'COMMODORE', state:'idle', age:H(3), topic:'Squadron brief up to date', model:'sonnet', ctx:28, folder:'~/src/anvil', machine:'forge-linux', pane:'anvil:cmd.0'}),
+  mk({fleet:'FORGE', squad:'ANVIL', role:'ship', name:'SMELT', state:'idle', age:H(3), topic:'Benchmarks committed; waiting for review', model:'sonnet', ctx:41, folder:'~/src/anvil/smelt', machine:'forge-linux', pane:'anvil:smelt.0'}),
+  mk({fleet:'LAB', role:'admiral', name:'ADMIRAL', state:'idle', age:M(25), topic:'1 ship busy', model:'opus', ctx:25, folder:'~/fleets/lab', pane:'lab:admiral.0'}),
+  mk({fleet:'LAB', squad:'BENCH', role:'commodore', name:'COMMODORE', state:'parked', age:H(5), topic:'Parked until the next experiment', model:'sonnet', ctx:15, folder:'~/src/bench', pane:''}),
+  mk({fleet:'LAB', squad:'BENCH', role:'ship', name:'PROBE', state:'busy', age:M(9), topic:'Sweeping sampler settings, run 4 of 12', model:'haiku', ctx:38, folder:'~/src/bench/probe', pane:'bench:probe.0'}),
+];
+members.forEach(m=>{ m.cost = +(m.tin/1e6*3 + m.tout/1e6*15).toFixed(2); });
+const stowaways = [
+  {id:'s0', name:'one-off probe', state:'dead', age:H(24), fix:'nimitz rm ef22ef22', sid:'ef22ef22', machine:'studio-m4', folder:'~/tmp/probe', topic:'No nimitz labels; the session has exited'},
+  {id:'s1', name:'[KITS]-LEAD', state:'legacy', age:H(8), fix:'nimitz adopt ab99ab9', sid:'ab99ab9', machine:'studio-m4', folder:'~/src/kits', topic:'A legacy lead session from before squadrons; still running'},
+];
+const issues = [
+  ['e','BOLT crew code-reviewer failed: tool call timed out','nimitz signal BOLT "retry code-reviewer"'],
+  ['e','Stowaway "one-off probe" is dead and still listed','nimitz rm ef22ef22'],
+  ['e','Stowaway "[KITS]-LEAD" has no nimitz labels','nimitz adopt ab99ab9'],
+  ['e','DOCS stopped with uncommitted changes in ~/src/kits/docs','nimitz relaunch MAIN/KITS/DOCS'],
+  ['e','2 stale copy rows for MAIN/ARGOS/BOOM','nimitz sweep MAIN'],
+  ['e','Herdr pane kits:docs.0 missing for DOCS','nimitz layout MAIN'],
+  ['e','LAB/BENCH commodore parked while PROBE is busy','nimitz start LAB/BENCH/COMMODORE'],
+  ['e','Machine forge-linux: last heartbeat 41m ago','nimitz machine check forge-linux'],
+  ['e','Job #7 pending for 52m with no taker','nimitz signal BOLT "take job 7"'],
+  ['w','Claude Code 2.1.280 is newer than the last tested 2.1.278','nimitz cc-validate'],
+  ['w','BOLT context at 88%; consider a compact or a relaunch','nimitz relaunch MAIN/ARGOS/BOLT'],
+  ['w','KB page "importer" not updated in 14 days','nimitz kb note "importer status"'],
+  ['w','FORGE has been idle for 3h','nimitz layout FORGE'],
+  ['w','5-hour usage above 60%','nimitz usage'],
+  ['w','2 copy rows older than 7 days in LAB','nimitz sweep LAB'],
+  ['w','ARGOS commodore brief references a deleted branch','nimitz signal MAIN/ARGOS/COMMODORE "refresh brief"'],
+];
+const account = {five:64, fiveReset:'1h 52m', week:38, weekReset:'Thu 09:00', cc:'2.1.280', tested:false};
+const kb = {state:'in step', pages:142, last:'3m ago', msg:'ingest(auto): probe logs rotate daily'};
+let fleet = 'MAIN';
+let selected = null;
+
+const path = m => [m.fleet, m.squad, m.name].filter(Boolean).join('/');
+const fmtAge = s => { s=Math.round(s); if(s<60) return s+'s'; const m=Math.floor(s/60); if(m<60) return m+'m'; const h=Math.floor(m/60); if(h<24) return h+'h'+(m%60&&h<10?' '+(m%60)+'m':''); return Math.floor(h/24)+'d'; };
+const fmtK = n => n>=1e6 ? (n/1e6).toFixed(2)+'M' : n>=1e3 ? Math.round(n/1e3)+'k' : n;
+const liveCount = () => members.filter(m=>['busy','idle','needs'].includes(m.state)).length;
+const needsList = () => members.filter(m=>m.state==='needs');
+
+/* ---------------- rope ring gauge ---------------- */
+function ropeGauge(pct, size=30, color='var(--brand)'){
+  const r = size/2-3, c = 2*Math.PI*r, cx=size/2;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
+    <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#4d3d34" stroke-width="4"/>
+    <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${color}" stroke-width="4" stroke-dasharray="${c*pct/100} ${c}" transform="rotate(-90 ${cx} ${cx})"/>
+    <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#221a16" stroke-width="4" stroke-dasharray="1.2 2.6" transform="rotate(-90 ${cx} ${cx})" opacity=".7"/>
+  </svg>`;
+}
+
+/* ---------------- rail ---------------- */
+function renderRail(){
+  const tabs = $('#fleettabs'); tabs.innerHTML='';
+  ['MAIN','FORGE','LAB'].forEach(f=>{
+    const ms = members.filter(m=>m.fleet===f);
+    const pip = ms.some(m=>m.state==='needs') ? 'needs' : ms.some(m=>m.state==='busy') ? 'busy' : '';
+    const b = el('button',{class:'fleettab', role:'tab', 'aria-selected': f===fleet}, `<span class="pip ${pip}"></span>${f}`);
+    b.onclick = ()=>{ fleet=f; renderAll(); };
+    tabs.append(b);
+  });
+  const n = needsList().length;
+  $('#totals').innerHTML = `
+    <button class="tot live" data-go="manifest"><b>${liveCount()}</b><span>live</span></button>
+    <button class="tot needs" data-go="needs"><b>${n}</b><span>need you</span></button>
+    <button class="tot err" data-go="notices"><b>9</b><span>errors</span></button>
+    <button class="tot warn" data-go="notices"><b>7</b><span>warnings</span></button>`;
+  $('#totals').querySelectorAll('button').forEach(b=> b.onclick = ()=>{
+    const g=b.dataset.go; if(g==='notices') openNotices(); else if(g==='needs'){ const f=needsList()[0]; if(f) openMember(f.id); } else openNotices('manifest'); });
+  $('#lims').innerHTML = `
+    <button class="limit" data-l="five">${ropeGauge(account.five,28, account.five>80?'var(--error)':'var(--brand)')}<span class="lt"><strong><span class="lw">5-hour</span><span class="ls">5h</span> ${account.five}%</strong><small>resets in ${account.fiveReset}</small></span></button>
+    <button class="limit" data-l="week">${ropeGauge(account.week,28,'var(--busy)')}<span class="lt"><strong><span class="lw">Weekly</span><span class="ls">Week</span> ${account.week}%</strong><small>resets ${account.weekReset}</small></span></button>`;
+  $('#lims').querySelectorAll('button').forEach(b=> b.onclick = openAccount);
+}
+
+/* ---------------- cartouche ---------------- */
+function renderCartouche(){
+  const ms = members.filter(m=>m.fleet===fleet);
+  const squads = [...new Set(ms.map(m=>m.squad).filter(Boolean))];
+  const busy = ms.filter(m=>m.state==='busy').length, idle = ms.filter(m=>m.state==='idle').length, nd = ms.filter(m=>m.state==='needs').length;
+  const desc = [`${squads.length} squadron${squads.length>1?'s':''}`, `${ms.length} members on ${ms[0].machine}`].join(', ');
+  const st = [nd?`${nd} need you`:null, busy?`${busy} busy`:null, idle?`${idle} idle`:null].filter(Boolean).join(', ');
+  $('#cartouche').innerHTML = `<div><h2>${fleet} fleet</h2><p>${desc}. ${st}.</p>
+    <div class="ops">
+      <button class="btn" data-op="up">Up</button>
+      <button class="btn" data-op="back">Bring back</button>
+      <button class="btn" data-op="sweep">Sweep</button>
+      <button class="btn" data-op="layout">Layout</button>
+      <button class="btn danger" data-op="rmmachine">Remove machine</button>
+    </div></div>
+    <button class="btn fleetmenu" id="fleetmenubtn" aria-haspopup="menu">Fleet actions</button>`;
+  $('#cartouche').querySelectorAll('[data-op]').forEach(b=> b.onclick = ()=> runAction(fleetAction(b.dataset.op, fleet)));
+  $('#fleetmenubtn').onclick = e => openMenu(e.currentTarget, ['up','back','sweep','layout','rmmachine'].map(o=>fleetAction(o,fleet)));
+  $('#scale').textContent = `Chart of the ${fleet} fleet, live`;
+}
+function fleetAction(op, f){
+  const ms = members.find(m=>m.fleet===f);
+  return ({
+    up:{label:`Up: start everything in ${f}`, short:'Up', cmd:`nimitz up ${f}`, grp:f},
+    back:{label:`Bring back ${f} after an update or reboot`, short:'Bring back', cmd:`nimitz back ${f}`, grp:f},
+    sweep:{label:`Sweep stale copies in ${f}`, short:'Sweep', cmd:`nimitz sweep ${f}`, grp:f},
+    layout:{label:`Lay out ${f} workspaces and tabs`, short:'Layout', cmd:`nimitz layout ${f}`, grp:f},
+    rmmachine:{label:`Remove machine ${ms.machine} from ${f}`, short:'Remove machine', cmd:`nimitz machine rm ${ms.machine} --force`, grp:f, danger:true,
+      warn:`This removes ${ms.machine} from ${f} and stops every session on it.`},
+  })[op];
+}
+
+/* ---------------- map layout + render ---------------- */
+let geo = {}; // id -> {x,y,r}
+let links = []; // {a,b,el}
+const nodeEls = {};
+function nodeR(m, S){
+  if(m.role==='admiral') return Math.max(26, Math.min(54, S*0.068));
+  const k = Math.max(.55, Math.min(1.25, S/700));
+  return (7 + (m.ctx/100)*15) * k;
+}
+function layout(w, h){
+  const ms = members.filter(m=>m.fleet===fleet);
+  const S = Math.min(w, h);
+  const compact = S < 440;
+  // reserve room for cartouche (top-left) and legend (bottom-left) in window
+  const cx = w/2 + (w>1000 ? 30 : 0), cy = h/2 + (compact ? 14 : 8);
+  const squads = [...new Set(ms.map(m=>m.squad).filter(Boolean))];
+  const aspect = w/h;
+  const Rx = Math.min(w*0.27, S*0.40*Math.min(aspect,1.6)), Ry = S*(compact?0.25:0.22);
+  const g = {};
+  const adm = ms.find(m=>m.role==='admiral');
+  g[adm.id] = {x:cx, y:cy, r:nodeR(adm,S)};
+  const angles = squads.length===1 ? [Math.PI] : squads.length===2 ? [Math.PI*1.0, 0] : squads.map((_,i)=>Math.PI + i*2*Math.PI/squads.length);
+  const sqInfo = [];
+  squads.forEach((sq,i)=>{
+    const a = squads.length===1 ? (aspect>1.2? Math.PI : -Math.PI/2) : angles[i];
+    const sx = cx + Math.cos(a)*Rx, sy = cy + Math.sin(a)*Ry*0.6 + (squads.length===2? (i? -S*0.03 : S*0.03):0);
+    const cmd = ms.find(m=>m.squad===sq && m.role==='commodore');
+    g[cmd.id] = {x:sx, y:sy, r:nodeR(cmd,S)};
+    const ships = ms.filter(m=>m.squad===sq && m.role==='ship');
+    const r2 = Math.max(56, Math.min(S*0.20, compact? 74 : 150));
+    const spread = Math.min(Math.PI*0.95, Math.PI*0.36*ships.length);
+    ships.forEach((s,j)=>{
+      const t = ships.length===1 ? 0 : (j/(ships.length-1) - .5);
+      const aa = a + t*spread;
+      g[s.id] = {x: sx + Math.cos(aa)*r2*(aspect>1.3&&!compact?1.15:1), y: sy + Math.sin(aa)*r2*.92, r:nodeR(s,S)};
+    });
+    sqInfo.push({sq, x:sx, y:sy, a, cmd, n:ships.length});
+  });
+  // stowaways drift at the chart's bottom edge (main fleet only)
+  if(fleet==='MAIN' && w>=520){
+    stowaways.forEach((s,i)=>{ g[s.id] = {x: w - (compact? 112 : 200), y: h - (compact? 16 + (1-i)*22 : 34 + (1-i)*30), r: compact?5:7}; });
+  }
+  return {g, sqInfo, cx, cy, S, compact, R:Math.max(Rx,Ry)};
+}
+
+function renderMap(){
+  const svg = $('#map');
+  const w = svg.clientWidth || 800, h = svg.clientHeight || 600;
+  const L = layout(w,h);
+  geo = L.g;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = '';
+  const ms = members.filter(m=>m.fleet===fleet);
+  // chart furniture: range rings and compass ticks around the admiral
+  const fur = sv('g',{'aria-hidden':'true'});
+  const ringR = [L.R*0.42, L.R*0.78, L.R*1.18, L.R*1.62];
+  ringR.forEach((r,i)=> fur.append(sv('circle',{cx:L.cx, cy:L.cy, r, class:'ringgrid'+(i%2?' dash':'')})));
+  const outer = Math.min(L.R*1.62, Math.hypot(w,h));
+  const comp = sv('g',{class:'compass'});
+  for(let d=0; d<360; d+=5){
+    const a = (d-90)*Math.PI/180, len = d%30===0 ? 9 : 4;
+    const r0 = ringR[2];
+    comp.append(sv('line',{x1:L.cx+Math.cos(a)*r0, y1:L.cy+Math.sin(a)*r0, x2:L.cx+Math.cos(a)*(r0+len), y2:L.cy+Math.sin(a)*(r0+len), class:'tick'}));
+    if(d%90===0 && !L.compact){ const t=sv('text',{x:L.cx+Math.cos(a)*(r0+22), y:L.cy+Math.sin(a)*(r0+22)+4, 'text-anchor':'middle'}); t.textContent = d===0?'N':d===90?'E':d===180?'S':'W'; comp.append(t); }
+  }
+  fur.append(comp);
+  svg.append(fur);
+  // squadron water labels
+  if(!L.compact) L.sqInfo.forEach(s=>{
+    const cmdG = geo[s.cmd.id];
+    const k = 0.42, x = s.x + (L.cx - s.x)*k, y = s.y + (L.cy - s.y)*k - 14;
+    const t = sv('text',{x, y, 'text-anchor':'middle', class:'sqlabel'});
+    t.textContent = s.sq.charAt(0)+s.sq.slice(1).toLowerCase()+' squadron';
+    svg.append(t);
+  });
+  // links
+  const lg = sv('g'); svg.append(lg);
+  links = [];
+  const adm = ms.find(m=>m.role==='admiral');
+  ms.forEach(m=>{
+    let parent = null;
+    if(m.role==='commodore') parent = adm;
+    if(m.role==='ship') parent = ms.find(x=>x.squad===m.squad && x.role==='commodore');
+    if(!parent) return;
+    const a = geo[parent.id], b = geo[m.id];
+    const ln = sv('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'link'+(m.state==='busy'||m.state==='needs'?' hot':'')});
+    lg.append(ln); links.push({a:parent, b:m, el:ln});
+  });
+  if(fleet==='MAIN' && geo[stowaways[0].id]){ const s0=geo[stowaways[0].id]; const t=sv('text',{x:s0.x-(L.compact?6:8), y:s0.y-(L.compact?14:20), class:'sqlabel', 'font-size':L.compact?13:15}); t.textContent='Uncharted'; svg.append(t); }
+  // particles layer
+  const pg = sv('g',{id:'particles'}); svg.append(pg);
+  // nodes
+  const ng = sv('g'); svg.append(ng);
+  ms.forEach(m=> ng.append(drawNode(m, geo[m.id], L)));
+  if(fleet==='MAIN') stowaways.forEach(s=> geo[s.id] && ng.append(drawStow(s, geo[s.id], L)));
+  if(STATIC) seedStaticParticles();
+  drawLeaders();
+}
+function modelRing(model, r){
+  const g = sv('g');
+  const rr = r + 4.5;
+  const c = sv('circle',{r:rr, class:'mring'});
+  if(model==='sonnet') c.setAttribute('stroke-dasharray','5 3');
+  if(model==='haiku') c.setAttribute('stroke-dasharray','1.4 3.2'), c.setAttribute('stroke-linecap','round'), c.setAttribute('stroke-width','1.8');
+  g.append(c);
+  if(model==='fable') g.append(sv('circle',{r:rr+3, class:'mring'}));
+  return g;
+}
+function drawNode(m, p, L){
+  const st = STATE[m.state];
+  const g = sv('g',{class:'node '+(m.state==='needs'?'needs ':'')+(['stopped','parked','notstarted'].includes(m.state)?'dimmed ':'')+(selected===m.id?'selected':''), transform:`translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, tabindex:'0', role:'button',
+    'aria-label': `${path(m)}, ${st.label} ${fmtAge(m.age)}, ${MODELS[m.model]}, context ${m.ctx}%`, 'data-id':m.id});
+  g.append(sv('circle',{r:p.r+16, class:'hit'}));
+  if(m.role==='admiral'){
+    // the admiral is the logo itself, inside its rope ring
+    g.append(sv('circle',{r:p.r+10, class:'sel'}));
+    const u = sv('use',{href:'#logo', x:-p.r*1.08, y:-p.r*1.08, width:p.r*2.16, height:p.r*2.16});
+    g.append(u);
+    // context arc around the ring
+    const rr = p.r*1.08+5, c = 2*Math.PI*rr;
+    g.append(sv('circle',{r:rr, fill:'none', stroke:'#4d3d34', 'stroke-width':3}));
+    g.append(sv('circle',{r:rr, fill:'none', stroke:st.hex, 'stroke-width':3, 'stroke-dasharray':`${c*m.ctx/100} ${c}`, transform:'rotate(-90)', 'stroke-linecap':'round'}));
+  } else {
+    const ph = -(performance.now()%2400);
+    g.append(sv('circle',{r:p.r, class:'halo', style:`animation-delay:${ph}ms`}));
+    g.append(sv('circle',{r:p.r, class:'halo h2', style:`animation-delay:${ph+1200}ms`}));
+    g.append(sv('circle',{r:p.r+9, class:'sel'}));
+    g.append(modelRing(m.model, p.r));
+    const body = sv('circle',{r:p.r, class:'body', fill: ['stopped','parked','notstarted'].includes(m.state) ? 'none' : st.hex});
+    if(['stopped','parked','notstarted'].includes(m.state)){ body.setAttribute('stroke', st.hex); body.setAttribute('stroke-width','2'); }
+    g.append(body);
+  }
+  // crew satellites
+  (m.crew||[]).forEach((c,i)=>{
+    const rr = (m.role==='admiral'? p.r*1.08+12 : p.r+11), a = -Math.PI/4 + i*0.62;
+    g.append(sv('circle',{cx:Math.cos(a)*rr, cy:Math.sin(a)*rr, r:2.8, class:'crewdot', fill: STATE[c.state].hex}));
+  });
+  // labels
+  const off = m.role==='admiral' ? p.r*1.08 + 22 : p.r + (m.model==='fable'?13:10) + 12;
+  const nm = sv('text',{y:off, 'text-anchor':'middle', class:'name'});
+  nm.textContent = m.role==='admiral' ? 'ADMIRAL' : (L.compact && m.role==='commodore') ? m.squad : m.name;
+  g.append(nm);
+  const meta = sv('text',{y:off+14, 'text-anchor':'middle', class:'meta'});
+  const s1 = sv('tspan',{class:'st', fill:st.hex}); s1.textContent = `${st.label} ${fmtAge(m.age)}`;
+  meta.append(s1);
+  if(!L.compact){ const s2 = sv('tspan',{}); s2.textContent = `   ${m.ctx}%`; meta.append(s2); }
+  if(L.compact) s1.textContent = st.label;
+  if(!L.compact || m.state==='needs' || m.role==='admiral') g.append(meta);
+  g.addEventListener('click', ()=> openMember(m.id));
+  g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openMember(m.id); } });
+  nodeEls[m.id] = g;
+  return g;
+}
+function drawStow(s, p, L){
+  const st = STATE[s.state];
+  const g = sv('g',{class:'node', transform:`translate(${p.x},${p.y})`, tabindex:'0', role:'button', 'aria-label':`Stowaway ${s.name}, ${st.label}`, 'data-id':s.id});
+  g.append(sv('circle',{r:p.r+14, class:'hit'}));
+  g.append(sv('circle',{r:p.r+7, class:'sel'}));
+  g.append(sv('circle',{r:p.r, fill:'none', stroke:st.hex, 'stroke-width':1.6, 'stroke-dasharray':'2.5 2.5'}));
+  const t = sv('text',{x:p.r+8, y:4, class:'meta'}); t.innerHTML = `<tspan font-style="italic" font-family="Newsreader, serif" font-size="13" fill="#d8bfb0">${esc(s.name)}</tspan><tspan fill="${st.hex}" dx="6">${L.compact?'':st.label}</tspan>`;
+  g.append(t);
+  g.addEventListener('click', ()=> openStow(s.id));
+  g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openStow(s.id);} });
+  return g;
+}
+
+/* ---------------- particles (messages along links) ---------------- */
+let parts = [];
+function spawnParticle(link, reverse){
+  const pg = document.getElementById('particles'); if(!pg) return;
+  const c = sv('circle',{r:2.4, class:'particle'+(link.b.state==='needs'?' needs':'')});
+  pg.append(c);
+  parts.push({link, t:0, dur: 1600 + Math.random()*900, el:c, rev: reverse});
+}
+function seedStaticParticles(){
+  links.filter(l=>l.b.state==='busy'||l.b.state==='needs').forEach((l,i)=>{
+    const pg=document.getElementById('particles'); const a=geo[l.a.id], b=geo[l.b.id], t=.35+.2*(i%2);
+    pg.append(sv('circle',{r:2.4, class:'particle'+(l.b.state==='needs'?' needs':''), cx:a.x+(b.x-a.x)*t, cy:a.y+(b.y-a.y)*t}));
+  });
+}
+let lastSpawn = 0;
+function frame(ts){
+  if(!STATIC){
+    if(live && !RM.matches && ts - lastSpawn > 650){
+      lastSpawn = ts;
+      const hot = links.filter(l=> l.b.state==='busy' || l.b.state==='needs' || l.a.state==='busy');
+      if(hot.length) spawnParticle(hot[Math.floor(Math.random()*hot.length)], Math.random()<.5);
+    }
+    parts = parts.filter(p=>{
+      p.t += 16/p.dur;
+      const a = geo[p.link.a.id], b = geo[p.link.b.id];
+      if(!a || !b || p.t>=1 || !p.el.isConnected){ p.el.remove(); return false; }
+      const e = p.t<.5 ? 2*p.t*p.t : 1-Math.pow(-2*p.t+2,2)/2;
+      const t = p.rev ? 1-e : e;
+      p.el.setAttribute('cx', a.x + (b.x-a.x)*t); p.el.setAttribute('cy', a.y + (b.y-a.y)*t);
+      p.el.setAttribute('opacity', Math.min(1, Math.sin(p.t*Math.PI)*1.6));
+      return true;
+    });
+    drawLeaders();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- leader lines from needs-you nodes to their callout ---------------- */
+function drawLeaders(){
+  const svg = $('#leaders'); if(!svg || getComputedStyle(svg).display==='none') return;
+  const main = $('#main').getBoundingClientRect(), chart = $('#chart').getBoundingClientRect();
+  const sideR = $('#side').getBoundingClientRect();
+  let out = '';
+  document.querySelectorAll('.call[data-id]').forEach(card=>{
+    const id = card.dataset.id, p = geo[id];
+    if(!p || card.classList.contains('gone')) return;
+    const m = members.find(x=>x.id===id); if(!m || m.fleet!==fleet) return;
+    const r = card.getBoundingClientRect();
+    const x1 = chart.left - main.left + p.x + p.r + 4, y1 = chart.top - main.top + p.y;
+    const x2 = r.left - main.left, y2 = Math.min(Math.max(r.top - main.top + 22, sideR.top-main.top+8), sideR.bottom-main.top-8);
+    if(r.bottom < sideR.top || r.top > sideR.bottom) return;
+    const mx = (x1 + x2)/2;
+    out += `<path class="leader" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/><circle class="leaderdot" cx="${x1}" cy="${y1}" r="2.5"/><circle class="leaderdot" cx="${x2}" cy="${y2}" r="3"/>`;
+  });
+  if(svg._last !== out){ svg.innerHTML = out; svg._last = out; }
+}
+
+/* ---------------- needs-you callouts ---------------- */
+function askActions(m, compact){
+  if(m.ask.kind==='permission') return `<button class="btn primary" data-a="approve">Approve</button><button class="btn" data-a="deny">Deny</button><button class="btn ghost" data-a="open">Open pane</button>`;
+  return `<button class="btn primary" data-a="answer">Answer</button><button class="btn" data-a="open">Open pane</button>`;
+}
+function renderCalls(enterId){
+  const box = $('#calls');
+  const list = needsList();
+  $('#ncount').textContent = list.length ? list.length : '';
+  // keep cards that are animating away
+  const existing = {}; box.querySelectorAll('.call[data-id]').forEach(c=> existing[c.dataset.id]=c);
+  list.forEach(m=>{
+    if(existing[m.id]){ existing[m.id].querySelector('.age').textContent = fmtAge(m.age); delete existing[m.id]; return; }
+    const card = el('article',{class:'call', 'data-id':m.id, 'aria-label':`${path(m)} needs you`});
+    card.innerHTML = `<div class="who"><span>${m.role==='admiral'?'ADMIRAL':m.name}</span><span class="path">${esc([m.fleet,m.squad].filter(Boolean).join('/'))}</span><span class="age">${fmtAge(m.age)}</span></div>
+      <p class="q"><span class="kind">${m.ask.kind==='permission'?'Permission prompt':'Question'}</span>${fmtCode(m.ask.text)}</p>
+      <div class="acts">${askActions(m)}<button class="btn ghost" data-a="detail" aria-label="Details for ${esc(m.name)}">Details</button></div>
+      <form class="answer"><input placeholder="Your answer" aria-label="Answer for ${esc(m.name)}"><button class="btn primary" type="submit">Send</button></form>`;
+    wireAsk(card, m);
+    box.append(card);
+    if(m.id===enterId && !STATIC){
+      // pull the card from its node toward the edge
+      const p = geo[m.id], chart=$('#chart').getBoundingClientRect();
+      box.append(card);
+      const r = card.getBoundingClientRect();
+      let fx=-220, fy=0;
+      if(p && m.fleet===fleet){ fx = chart.left + p.x - r.left; fy = chart.top + p.y - r.top - 20; }
+      pullIn(card, fx, fy);
+    }
+  });
+  Object.values(existing).forEach(c=>{ if(!c.classList.contains('gone')) c.remove(); });
+  if(!list.length && !box.querySelector('.call')) box.innerHTML = '<p class="empty">Nothing is waiting on you. Prompts and questions will land here.</p>';
+  else box.querySelector('.empty')?.remove();
+}
+// one orchestrated arrival: the card is pulled out of its node toward the edge
+function pullIn(node, fx, fy){
+  if(RM.matches || !node.animate) return;
+  node.animate([
+    {opacity:0, transform:`translate(${fx}px,${fy}px) scale(.4)`},
+    {opacity:1, offset:.6},
+    {opacity:1, transform:'none'}
+  ], {duration:900, easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+function wireAsk(card, m){
+  card.querySelectorAll('[data-a]').forEach(b=> b.onclick = e=>{
+    e.stopPropagation();
+    const a = b.dataset.a;
+    if(a==='approve') resolve(m, `Approved: ${m.ask.text.replace(/`/g,'')}`);
+    if(a==='deny') resolve(m, `Denied ${m.name}'s request`);
+    if(a==='open') toast(`Opened ${path(m)} in pane ${m.pane}`);
+    if(a==='detail') openMember(m.id);
+    if(a==='answer'){ card.classList.add('answering'); card.querySelector('.answer input')?.focus(); }
+  });
+  const f = card.querySelector('.answer');
+  if(f) f.onsubmit = e=>{ e.preventDefault(); const v = f.querySelector('input').value.trim() || 'Ship it after the release'; resolve(m, `Answered ${m.name}: "${v}"`); };
+}
+function resolve(m, msg){
+  if(m.state!=='needs') return;
+  m.state = 'busy'; m.age = 0; m.topic = m.ask.kind==='permission' ? 'Running the approved command' : 'Acting on your answer'; delete m.ask;
+  const cards = document.querySelectorAll(`.call[data-id="${m.id}"], .g-item[data-id="${m.id}"]`);
+  cards.forEach(c=>{ c.classList.add('gone'); setTimeout(()=>c.remove(), STATIC?0:550); });
+  toast(msg);
+  setTimeout(()=>{ renderAll(); }, STATIC?0:420);
+  if(selected===m.id) setTimeout(()=>openMember(m.id), 450);
+}
+
+/* ---------------- side lists ---------------- */
+function renderSideLists(){
+  $('#stowlist').innerHTML = '';
+  stowaways.forEach(s=>{
+    const b = el('div',{class:'issue'});
+    b.innerHTML = `<span class="sev" style="background:${STATE[s.state].hex};border-radius:50%"></span><div class="msg"><b>${esc(s.name)}</b> <span style="color:${STATE[s.state].hex}">${STATE[s.state].label} ${fmtAge(s.age)}</span></div>
+      <span></span><div class="fix"><button class="btn" data-a="adopt">Adopt</button><button class="btn danger" data-a="rm">Remove</button><button class="btn ghost" data-a="d">Details</button></div>`;
+    b.querySelector('[data-a=adopt]').onclick = ()=> runAction(stowAction('adopt', s));
+    b.querySelector('[data-a=rm]').onclick = ()=> runAction(stowAction('rm', s));
+    b.querySelector('[data-a=d]').onclick = ()=> openStow(s.id);
+    $('#stowlist').append(b);
+  });
+  $('#icount').textContent = '9 errors, 7 warnings';
+  $('#issuelist').innerHTML = issueHTML(4) + `<button class="more" id="allissues">Show all 16 notices</button>`;
+  wireIssues($('#issuelist'));
+  $('#allissues').onclick = ()=> openNotices();
+  // manifest (tall pane): every member, grouped by squadron
+  const ms = members.filter(m=>m.fleet===fleet);
+  $('#mcount').textContent = `${fleet}, ${ms.length} members`;
+  const groups = [[`${fleet} fleet`, ms.filter(m=>!m.squad)]];
+  [...new Set(ms.map(m=>m.squad).filter(Boolean))].forEach(sq=> groups.push([sq.charAt(0)+sq.slice(1).toLowerCase()+' squadron', ms.filter(m=>m.squad===sq)]));
+  const man = $('#manifest'); man.innerHTML='';
+  groups.forEach(([t, list])=>{
+    man.append(el('div',{style:'color:var(--dim);font-size:12.5px;margin:8px 8px 2px;font-family:var(--f-chart);font-style:italic;font-size:14px'}, esc(t)));
+    const rows = el('div',{class:'rows'});
+    list.forEach(m=>{
+      const st = STATE[m.state];
+      const r = el('button',{class:'row'});
+      r.innerHTML = `<span class="sw" style="background:${st.hex}"></span><span style="min-width:0"><span class="ttl">${m.role==='admiral'?'ADMIRAL':m.name}</span> <span style="color:${st.hex};font-size:12.5px">${st.label} ${fmtAge(m.age)}</span><span class="sub" style="display:block">${fmtCode(m.topic)}</span></span><span class="rt">${MODELS[m.model].split(' ')[0]}<br>${m.ctx}%</span>`;
+      r.onclick = ()=> openMember(m.id);
+      rows.append(r);
+    });
+    man.append(rows);
+  });
+}
+function issueHTML(n){
+  return issues.slice(0,n).map(([s,msg,fix],i)=>`<div class="issue"><span class="sev" style="background:${s==='e'?'var(--error)':'var(--warn)'}" title="${s==='e'?'error':'warning'}"></span><div class="msg">${esc(msg)}</div><span></span>
+    <div class="fix"><code title="${esc(fix)}">${esc(fix)}</code><button class="btn" data-fix="${i}">Run fix</button></div></div>`).join('');
+}
+function wireIssues(root){
+  root.querySelectorAll('[data-fix]').forEach(b=> b.onclick = ()=>{
+    const fix = issues[+b.dataset.fix][2];
+    runAction({label:`Run ${fix}`, cmd:fix, danger:/\brm\b|--force/.test(fix), warn:`This runs ${fix}.`});
+  });
+}
+
+/* ---------------- glance ---------------- */
+function renderGlance(enterId){
+  const g = $('#glance');
+  const n = needsList();
+  const busy = members.filter(m=>m.state==='busy').length;
+  // ring summary: one bead per member on the rope ring, coloured by state
+  const size = 64, R = 29;
+  let beads = '';
+  members.forEach((m,i)=>{ const a = -Math.PI/2 + i*2*Math.PI/members.length; beads += `<circle cx="${size/2+Math.cos(a)*R}" cy="${size/2+Math.sin(a)*R}" r="${m.state==='needs'?4.6:3.4}" fill="${['stopped','parked'].includes(m.state)?'#221a16':STATE[m.state].hex}" stroke="${STATE[m.state].hex}" stroke-width="1.4"/>`; });
+  g.innerHTML = `<div class="g-top">
+      <button class="g-ring" aria-label="Open the fleet list" id="gring"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><use href="#logo" x="11" y="11" width="${size-22}" height="${size-22}"/><circle cx="${size/2}" cy="${size/2}" r="${R}" fill="none" stroke="#4d3d34" stroke-width="1"/>${beads}</svg></button>
+      <div class="g-head"><div class="g-big ${n.length?'':'calm'}"><b>${n.length}</b><span>${n.length===1?'needs you':n.length?'need you':'all clear'}</span></div>
+      <div class="g-health"><span><b>${liveCount()}</b> live</span><span><b>${busy}</b> busy</span><span class="e"><b>9</b> errors</span><span class="w"><b>7</b> warnings</span></div></div>
+    </div>
+    <div class="g-list" id="glist"></div>
+    <div class="g-lims">
+      <button class="g-lim" data-l><div class="hd"><span>5-hour <b>${account.five}%</b></span><span class="rs">${account.fiveReset}</span></div><div class="meter"><i style="width:${account.five}%;background:var(--brand)"></i></div></button>
+      <button class="g-lim" data-l><div class="hd"><span>Weekly <b>${account.week}%</b></span><span class="rs">${account.weekReset}</span></div><div class="meter"><i style="width:${account.week}%;background:var(--busy)"></i></div></button>
+    </div>`;
+  const list = $('#glist');
+  if(!n.length) list.innerHTML = '<p class="g-calm">Nothing is waiting on you.</p>';
+  n.forEach(m=>{
+    const it = el('div',{class:'g-item', 'data-id':m.id});
+    if(m.id===enterId && !STATIC) requestAnimationFrame(()=> pullIn(it, -80, 0));
+    it.innerHTML = `<div class="l1"><b>${m.role==='admiral'?'ADMIRAL':m.name}</b><span style="color:var(--dim)">${esc([m.fleet,m.squad].filter(Boolean).join('/'))}</span><span class="age">${fmtAge(m.age)}</span></div>
+      <div class="l2" title="${esc(m.ask.text.replace(/`/g,''))}">${fmtCode(m.ask.text)}</div>
+      <div class="acts">${m.ask.kind==='permission' ? '<button class="btn primary" data-a="approve">Approve</button><button class="btn" data-a="deny">Deny</button>' : '<button class="btn primary" data-a="detail">Answer</button>'}<button class="btn ghost" data-a="open">Open</button></div>`;
+    wireAsk(it, m);
+    list.append(it);
+  });
+  $('#gring').onclick = ()=> openNotices('manifest');
+  g.querySelectorAll('[data-l]').forEach(b=> b.onclick = openAccount);
+}
+
+/* ---------------- drawer ---------------- */
+function openDrawer(html){
+  const d = $('#drawer');
+  d.innerHTML = html;
+  d.classList.add('open'); d.setAttribute('aria-hidden','false');
+  $('#scrim').classList.add('on');
+  d.querySelector('.close').onclick = closeDrawer;
+  setTimeout(()=> d.querySelector('.close').focus({preventScroll:true}), STATIC?0:60);
+}
+function closeDrawer(){
+  const d=$('#drawer'); d.classList.remove('open'); d.setAttribute('aria-hidden','true'); $('#scrim').classList.remove('on');
+  const prev = selected; selected = null;
+  document.querySelectorAll('.node.selected').forEach(n=>n.classList.remove('selected'));
+  if(prev && nodeEls[prev]) nodeEls[prev].focus({preventScroll:true});
+}
+function memberActions(m){
+  const p = path(m);
+  const A = [];
+  A.push({k:'open', label:`Open ${p}`, short:'Open', cmd:`nimitz open ${p}`});
+  A.push({k:'msg', label:`Message ${p}`, short:'Message', cmd:`nimitz signal ${p}`, prompt:true});
+  if(['stopped','parked','notstarted'].includes(m.state)) A.push({k:'start', label:`Start ${p}`, short:'Start', cmd:`nimitz start ${p}`});
+  A.push({k:'relaunch', label:`Relaunch ${p}`, short:'Relaunch', cmd:`nimitz relaunch ${p}`});
+  if(!['stopped','parked','notstarted'].includes(m.state)) A.push({k:'stop', label:`Stop ${p}`, short:'Stop', cmd:`nimitz stop ${p}`, danger:true, warn:`${p} stops now. Any running crew is cut off mid-task.`});
+  A.forEach(a=>{ a.grp = p; a.member = m; });
+  return A;
+}
+function stowAction(k, s){
+  return k==='adopt' ? {label:`Adopt stowaway ${s.name}`, short:'Adopt', cmd:`nimitz adopt ${s.sid}`, grp:'Stowaways'}
+    : {label:`Remove stowaway ${s.name}`, short:'Remove', cmd:`nimitz rm ${s.sid} --force`, grp:'Stowaways', danger:true, warn:`This ends session ${s.sid} and removes it from the fleet's records.`};
+}
+function openMember(id){
+  const m = members.find(x=>x.id===id); if(!m) return;
+  if(m.fleet!==fleet){ fleet = m.fleet; renderAll(); }
+  selected = id;
+  document.querySelectorAll('.node.selected').forEach(n=>n.classList.remove('selected'));
+  nodeEls[id]?.classList.add('selected');
+  const st = STATE[m.state];
+  const acts = memberActions(m);
+  const crew = m.crew.length || m.jobs.length ? `<div class="dsec"><h4>Crew and jobs</h4><div class="crew">${m.crew.map(c=>`<div><span class="sw" style="background:${STATE[c.state].hex}"></span><span class="lbl">${esc(c.label)}</span><span style="color:${STATE[c.state].hex};font-size:12.5px">${STATE[c.state].label} ${fmtAge(c.age)}</span><span class="tp">${esc(c.topic)}</span></div>`).join('')}${m.jobs.map(j=>`<div><span class="sw" style="background:none;border:1.5px solid var(--warn)"></span><span class="lbl">Job #${j.n}</span><span style="color:var(--warn);font-size:12.5px">${j.state}</span><span class="tp">${esc(j.topic)}</span></div>`).join('')}</div></div>` : '';
+  const ask = m.ask ? `<div class="ask call" data-id="${m.id}-d"><span class="kind" style="color:var(--needs);font-size:12.5px">${m.ask.kind==='permission'?'Permission prompt':'Question'}, waiting ${fmtAge(m.age)}</span><p style="margin-top:4px">${fmtCode(m.ask.text)}</p>${m.ask.detail?`<p style="color:var(--muted);font-size:13px">${esc(m.ask.detail)}</p>`:''}<div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">${askActions(m)}</div><form class="answer"><input placeholder="Your answer" aria-label="Answer"><button class="btn primary" type="submit">Send</button></form></div>` : '';
+  const ctxPct = m.ctx, ctxCol = ctxPct>85 ? 'var(--error)' : ctxPct>70 ? 'var(--warn)' : 'var(--idle)';
+  openDrawer(`<div class="dhead"><div class="t"><h2 id="dtitle">${m.role==='admiral'?'Admiral':m.name.charAt(0)+m.name.slice(1).toLowerCase()}</h2><div class="path">${esc(path(m))}, ${m.role}</div></div><button class="close" aria-label="Close details">×</button></div>
+    <div class="dbody">
+      <div><span class="state" style="color:${st.hex}"><span class="sw" style="background:${st.hex}"></span>${st.label} for ${fmtAge(m.age)}</span></div>
+      <p class="topic">${fmtCode(m.topic)}</p>
+      ${ask}
+      <div class="dsec"><h4>Actions</h4><div class="dacts">${acts.map((a,i)=>`<button class="btn ${a.danger?'danger':''} ${i===0?'primary':''}" data-i="${i}">${a.short}</button>`).join('')}</div></div>
+      <div class="dsec"><div class="ctxline"><span>Context window</span><span>${m.ctxK}k of ${m.ctxMax}k, ${ctxPct}%</span></div><div class="meter"><i style="width:${ctxPct}%;background:${ctxCol}"></i></div></div>
+      <dl class="dl">
+        <dt>Model</dt><dd>${MODELS[m.model]}</dd>
+        <dt>Tokens in</dt><dd>${fmtK(m.tin)}</dd>
+        <dt>Tokens out</dt><dd>${fmtK(m.tout)}</dd>
+        <dt>Cost</dt><dd>$${m.cost.toFixed(2)} this session</dd>
+        <dt>Machine</dt><dd>${esc(m.machine)}</dd>
+        <dt>Folder</dt><dd><code>${esc(m.folder)}</code></dd>
+        <dt>Pane</dt><dd>${m.pane?`<code>${esc(m.pane)}</code>`:'<span style="color:var(--dim)">none, not running</span>'}</dd>
+        <dt>Session</dt><dd><code>${esc(m.sid)}</code></dd>
+      </dl>
+      ${crew}
+    </div>`);
+  $('#drawer').querySelectorAll('[data-i]').forEach(b=> b.onclick = ()=> runAction(acts[+b.dataset.i]));
+  const askBox = $('#drawer .ask'); if(askBox) wireAsk(askBox, m);
+}
+function openStow(id){
+  const s = stowaways.find(x=>x.id===id); const st = STATE[s.state];
+  openDrawer(`<div class="dhead"><div class="t"><h2 id="dtitle">${esc(s.name)}</h2><div class="path">Stowaway, no nimitz labels</div></div><button class="close" aria-label="Close details">×</button></div>
+    <div class="dbody"><div><span class="state" style="color:${st.hex}"><span class="sw" style="border:1.5px dashed ${st.hex}"></span>${st.label} ${fmtAge(s.age)}</span></div>
+    <p class="topic">${esc(s.topic)}</p>
+    <div class="dsec"><h4>Suggested fix</h4><code>${esc(s.fix)}</code></div>
+    <div class="dsec"><h4>Actions</h4><div class="dacts"><button class="btn primary" data-a="adopt">Adopt into a squadron</button><button class="btn danger" data-a="rm">Remove</button></div></div>
+    <dl class="dl"><dt>Machine</dt><dd>${s.machine}</dd><dt>Folder</dt><dd><code>${esc(s.folder)}</code></dd><dt>Session</dt><dd><code>${s.sid}</code></dd></dl></div>`);
+  $('#drawer [data-a=adopt]').onclick = ()=> runAction(stowAction('adopt', s));
+  $('#drawer [data-a=rm]').onclick = ()=> runAction(stowAction('rm', s));
+}
+function openNotices(which){
+  if(which==='manifest'){
+    const html = ['MAIN','FORGE','LAB'].map(f=>`<div class="dsec"><h4>${f} fleet</h4><div class="rows">${members.filter(m=>m.fleet===f).map(m=>`<button class="row" data-id="${m.id}"><span class="sw" style="background:${STATE[m.state].hex}"></span><span style="min-width:0"><span class="ttl">${esc(path(m))}</span><span class="sub" style="display:block">${STATE[m.state].label} ${fmtAge(m.age)}</span></span><span class="rt">${m.ctx}%</span></button>`).join('')}</div></div>`).join('');
+    openDrawer(`<div class="dhead"><div class="t"><h2 id="dtitle">All fleets</h2><div class="path">${liveCount()} live sessions across 3 fleets</div></div><button class="close" aria-label="Close">×</button></div><div class="dbody">${html}</div>`);
+    $('#drawer').querySelectorAll('[data-id]').forEach(b=> b.onclick = ()=> openMember(b.dataset.id));
+    return;
+  }
+  openDrawer(`<div class="dhead"><div class="t"><h2 id="dtitle">Notices</h2><div class="path">9 errors, 7 warnings, each with its fix</div></div><button class="close" aria-label="Close">×</button></div>
+    <div class="dbody"><div class="dsec"><h4>Stowaways</h4><div class="rows">${stowaways.map(s=>`<button class="row" data-s="${s.id}"><span class="sw" style="border:1.5px dashed ${STATE[s.state].hex}"></span><span><span class="ttl">${esc(s.name)}</span> <span class="sub">${STATE[s.state].label} ${fmtAge(s.age)}</span></span><span class="rt">Adopt or remove</span></button>`).join('')}</div></div>
+    <div class="dsec"><h4>Errors and warnings</h4>${issueHTML(issues.length)}</div></div>`);
+  wireIssues($('#drawer'));
+  $('#drawer').querySelectorAll('[data-s]').forEach(b=> b.onclick = ()=> openStow(b.dataset.s));
+}
+function openAccount(){
+  openDrawer(`<div class="dhead"><div class="t"><h2 id="dtitle">Account</h2><div class="path">Plan limits and Claude Code</div></div><button class="close" aria-label="Close">×</button></div>
+    <div class="dbody">
+      <div class="dsec"><div class="ctxline"><span>5-hour window</span><span>${account.five}%, resets in ${account.fiveReset}</span></div><div class="meter"><i style="width:${account.five}%;background:var(--brand)"></i></div></div>
+      <div class="dsec"><div class="ctxline"><span>Weekly</span><span>${account.week}%, resets ${account.weekReset}</span></div><div class="meter"><i style="width:${account.week}%;background:var(--busy)"></i></div></div>
+      <div class="dsec"><h4>Claude Code</h4><p style="margin:0 0 8px">Version ${account.cc}. <span style="color:var(--warn)">Not yet tested by nimitz</span>; the last tested version is 2.1.278.</p><button class="btn" id="ccv">Validate this version</button></div>
+      <div class="dsec"><h4>Knowledge base</h4><p style="margin:0 0 4px"><span style="color:var(--busy)">In step</span>, ${kb.pages} pages.</p><p style="margin:0 0 10px;color:var(--muted);font-size:13px">Last commit ${kb.last}: <code>${esc(kb.msg)}</code></p><div class="dacts"><button class="btn primary" id="kbask">Ask the KB</button><button class="btn" id="kbnote">Add a KB note</button></div></div>
+    </div>`);
+  $('#ccv').onclick = ()=> runAction({label:'Validate Claude Code', cmd:'nimitz cc-validate'});
+  $('#kbask').onclick = ()=> runAction(GLOBAL.find(a=>a.k==='kbask'));
+  $('#kbnote').onclick = ()=> runAction(GLOBAL.find(a=>a.k==='kbnote'));
+}
+
+/* ---------------- actions, confirm, palette ---------------- */
+const GLOBAL = [
+  {k:'newfleet', label:'New fleet', cmd:'nimitz fleet new', grp:'Create'},
+  {k:'newsq', label:'New squadron', cmd:'nimitz squadron new', grp:'Create'},
+  {k:'newship', label:'New ship', cmd:'nimitz ship new', grp:'Create'},
+  {k:'kbask', label:'Ask the KB', cmd:'nimitz kb ask', grp:'Knowledge base', prompt:true},
+  {k:'kbnote', label:'Add a KB note', cmd:'nimitz kb note', grp:'Knowledge base', prompt:true},
+];
+function runAction(a){
+  if(!a) return;
+  if(a.danger){ confirmAction(a); return; }
+  if(a.prompt){ const v = 'sent'; toast(`${a.label}: ${a.cmd}`); return; }
+  toast(`Sent: ${a.cmd}`);
+  if(a.k==='start' && a.member){ a.member.state='idle'; a.member.age=0; renderAll(); openMember(a.member.id); }
+  if(a.k==='relaunch' && a.member){ a.member.state='busy'; a.member.age=0; a.member.ctx=4; a.member.ctxK=8; renderAll(); openMember(a.member.id); }
+}
+let confirmCb = null, lastFocus = null;
+function confirmAction(a){
+  lastFocus = document.activeElement;
+  $('#ctitle').textContent = a.label + '?';
+  $('#cdesc').innerHTML = `${esc(a.warn || 'This cannot be undone.')} It runs <code>${esc(a.cmd)}</code>.`;
+  $('#cyes').textContent = a.short || 'Confirm';
+  $('#confoverlay').classList.add('on');
+  setTimeout(()=> $('#cno').focus(), 30);
+  confirmCb = ()=>{
+    toast(`Done: ${a.cmd}`);
+    if(a.k==='stop' && a.member){ a.member.state='stopped'; a.member.age=0; a.member.pane=''; if(a.member.ask) delete a.member.ask; renderAll(); openMember(a.member.id); }
+  };
+}
+function closeConfirm(){ $('#confoverlay').classList.remove('on'); confirmCb=null; lastFocus?.focus?.(); }
+$('#cno').onclick = closeConfirm;
+$('#cyes').onclick = ()=>{ const cb=confirmCb; closeConfirm(); cb&&cb(); };
+$('#confoverlay').onclick = e=>{ if(e.target.id==='confoverlay') closeConfirm(); };
+
+function allActions(){
+  const A = [];
+  needsList().forEach(m=>{
+    if(m.ask.kind==='permission'){ A.push({label:`Approve ${path(m)}: ${m.ask.text.replace(/`/g,'')}`, grp:'Needs you', run:()=>resolve(m,`Approved ${m.name}`)}); A.push({label:`Deny ${path(m)}`, grp:'Needs you', run:()=>resolve(m,`Denied ${m.name}'s request`)}); }
+    else A.push({label:`Answer ${path(m)}: ${m.ask.text}`, grp:'Needs you', run:()=>openMember(m.id)});
+  });
+  A.push(...GLOBAL);
+  ['MAIN','FORGE','LAB'].forEach(f=> ['up','back','sweep','layout','rmmachine'].forEach(o=> A.push(fleetAction(o,f))));
+  members.forEach(m=> memberActions(m).forEach(a=> A.push(a)));
+  stowaways.forEach(s=>{ A.push(stowAction('adopt',s)); A.push(stowAction('rm',s)); });
+  A.push({label:'Show all notices', grp:'View', run:()=>openNotices()});
+  A.push({label:'Show account limits', grp:'View', run:openAccount});
+  return A;
+}
+let palItems = [], palSel = 0;
+function openPalette(){ lastFocus = document.activeElement; $('#paloverlay').classList.add('on'); $('#palin').value=''; filterPal(); setTimeout(()=>$('#palin').focus(),20); }
+function closePalette(){ $('#paloverlay').classList.remove('on'); lastFocus?.focus?.(); }
+function filterPal(){
+  const q = $('#palin').value.toLowerCase().trim();
+  const words = q.split(/\s+/).filter(Boolean);
+  palItems = allActions().filter(a=> words.every(w=> (a.label+' '+(a.grp||'')+' '+(a.cmd||'')).toLowerCase().includes(w)));
+  palSel = 0; drawPal();
+}
+function drawPal(){
+  const ul = $('#pallist');
+  ul.innerHTML = palItems.slice(0,80).map((a,i)=>`<li role="option" id="po${i}" aria-selected="${i===palSel}" class="${a.danger?'danger':''}" data-i="${i}"><span class="lbl">${esc(a.label)}</span><span class="grp">${esc(a.grp||'')}</span></li>`).join('') || '<li style="color:var(--dim)">No matching command</li>';
+  ul.querySelectorAll('li[data-i]').forEach(li=>{ li.onclick=()=>pickPal(+li.dataset.i); li.onmousemove=()=>{ if(palSel!==+li.dataset.i){ palSel=+li.dataset.i; drawPal(); } }; });
+  $('#po'+palSel)?.scrollIntoView({block:'nearest'});
+  $('#palin').setAttribute('aria-activedescendant','po'+palSel);
+}
+function pickPal(i){ const a = palItems[i]; if(!a) return; closePalette(); if(a.run) a.run(); else runAction(a); }
+$('#palin').oninput = filterPal;
+$('#palin').onkeydown = e=>{
+  if(e.key==='ArrowDown'){ e.preventDefault(); palSel=Math.min(palItems.length-1, palSel+1); drawPal(); }
+  if(e.key==='ArrowUp'){ e.preventDefault(); palSel=Math.max(0, palSel-1); drawPal(); }
+  if(e.key==='Enter'){ e.preventDefault(); pickPal(palSel); }
+};
+$('#paloverlay').onclick = e=>{ if(e.target.id==='paloverlay') closePalette(); };
+$('#cmdkbtn').onclick = openPalette;
+document.addEventListener('keydown', e=>{
+  if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); $('#paloverlay').classList.contains('on') ? closePalette() : openPalette(); }
+  if(e.key==='Escape'){
+    if($('#confoverlay').classList.contains('on')) closeConfirm();
+    else if($('#paloverlay').classList.contains('on')) closePalette();
+    else if($('#menu').classList.contains('on')) closeMenu();
+    else if($('#drawer').classList.contains('open')) closeDrawer();
+  }
+});
+$('#scrim').onclick = closeDrawer;
+$('#kbchip').onclick = openAccount;
+$('#ccver').onclick = openAccount;
+
+function openMenu(anchor, items){
+  const menu = $('#menu'); const app = $('#app').getBoundingClientRect(), r = anchor.getBoundingClientRect();
+  menu.innerHTML = items.map((a,i)=>`<button role="menuitem" class="${a.danger?'danger':''}" data-i="${i}">${esc(a.short||a.label)}</button>`).join('');
+  menu.style.left = Math.min(r.left - app.left, app.width - 200) + 'px';
+  menu.style.top = (r.bottom - app.top + 6) + 'px';
+  menu.classList.add('on');
+  menu.querySelectorAll('button').forEach(b=> b.onclick = ()=>{ closeMenu(); runAction(items[+b.dataset.i]); });
+  menu.querySelector('button').focus();
+  setTimeout(()=> document.addEventListener('click', outside, {once:true}), 0);
+  function outside(e){ if(!menu.contains(e.target)) closeMenu(); else document.addEventListener('click', outside, {once:true}); }
+}
+function closeMenu(){ $('#menu').classList.remove('on'); }
+$('#newbtn').onclick = e=>{ e.stopPropagation(); openMenu(e.currentTarget, GLOBAL); };
+
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }
+
+/* ---------------- legend ---------------- */
+function renderLegend(){
+  $('#legstate').innerHTML = ['needs','busy','idle','stopped'].map(s=>`<span class="k"><span class="sw" style="background:${['stopped'].includes(s)?'none':STATE[s].hex};${s==='stopped'?'border:1.5px solid '+STATE[s].hex:''}"></span>${s==='needs'?'needs you':STATE[s].label}</span>`).join('');
+  const ring = k => `<svg width="22" height="22"><circle cx="11" cy="11" r="5" fill="#c3b6ac"/><circle cx="11" cy="11" r="${k==='fable'?7.5:9}" fill="none" stroke="#fbe6da" stroke-opacity=".6" stroke-width="${k==='haiku'?1.8:1.4}" ${k==='sonnet'?'stroke-dasharray="5 3"':''} ${k==='haiku'?'stroke-dasharray="1.4 3.2" stroke-linecap="round"':''}/>${k==='fable'?'<circle cx="11" cy="11" r="10.3" fill="none" stroke="#fbe6da" stroke-opacity=".6" stroke-width="1.2"/>':''}</svg>`;
+  $('#legmodel').innerHTML = ['opus','sonnet','haiku','fable'].map(k=>`<span class="k">${ring(k)}${MODELS[k].split(' ')[0]}</span>`).join('');
+}
+
+/* ---------------- render all ---------------- */
+function renderAll(enterId){
+  renderRail(); renderCartouche(); renderMap(); renderCalls(enterId); renderSideLists(); renderGlance(enterId);
+}
+
+/* ---------------- live mock ---------------- */
+const POOL = [
+  {name:'BOOM', fleet:'MAIN', ask:{kind:'permission', text:'Run `git push origin dev`?', detail:'Pushes 3 commits to the shared dev branch.'}},
+  {name:'PROBE', fleet:'LAB', ask:{kind:'question', text:'Run 4 diverged. Keep sweeping or stop and report?'}},
+  {name:'INGEST', fleet:'MAIN', ask:{kind:'question', text:'3 files in the October batch are corrupt. Skip them or stop?'}},
+  {name:'SMELT', fleet:'FORGE', ask:{kind:'permission', text:'Run `cargo bench --all`? It takes about 20 minutes.'}},
+];
+let tick = 0;
+function liveTick(){
+  if(!live) return;
+  tick++;
+  members.forEach(m=>{
+    m.age += 3;
+    if(m.state==='busy'){ const d = Math.round(Math.random()*3); m.ctxK = Math.min(m.ctxMax, m.ctxK + d); m.ctx = Math.round(m.ctxK/m.ctxMax*100); m.tin += 2000+Math.round(Math.random()*9000); m.tout += 200+Math.round(Math.random()*900); m.cost = +(m.tin/1e6*3 + m.tout/1e6*15).toFixed(2); }
+  });
+  stowaways.forEach(s=> s.age += 3);
+  let enter = null;
+  if(tick % 4 === 2 && needsList().length < 4){
+    const cand = POOL.map(p=> ({p, m: members.find(m=>m.name===p.name && m.fleet===p.fleet)})).filter(x=>x.m && x.m.state!=='needs' && x.m.state!=='stopped');
+    if(cand.length){
+      const {p, m} = cand[Math.floor(Math.random()*cand.length)];
+      m.state='needs'; m.age=0; m.ask = JSON.parse(JSON.stringify(p.ask)); m.topic = (m.ask.kind==='permission'?'permission prompt: ':'question: ') + m.ask.text.toLowerCase();
+      enter = m.id;
+    }
+  } else {
+    const pool = members.filter(m=> m.state==='busy' || m.state==='idle');
+    const m = pool[Math.floor(Math.random()*pool.length)];
+    if(m){ m.state = m.state==='busy' ? 'idle' : 'busy'; m.age = 0; }
+  }
+  renderAll(enter);
+  if(enter && nodeEls[enter]){ nodeEls[enter].classList.add('arrive'); }
+  if(selected && $('#drawer').classList.contains('open') && !$('#drawer').contains(document.activeElement) ) {
+    const m = members.find(x=>x.id===selected); if(m) { const sc = $('#drawer .dbody')?.scrollTop||0; openMember(selected); $('#drawer .dbody').scrollTop = sc; }
+  }
+}
+
+/* ---------------- harness ---------------- */
+function applyPreset(p){
+  preset = p;
+  const [w,h] = PRESETS[p];
+  const f = $('#frame'); f.style.width = w+'px'; f.style.height = h+'px';
+  $('#sizelbl').textContent = `${w} × ${h}`;
+  document.querySelectorAll('#presets button').forEach(b=> b.setAttribute('aria-pressed', b.dataset.p===p));
+}
+document.querySelectorAll('#presets button').forEach(b=> b.onclick = ()=> applyPreset(b.dataset.p));
+$('#live').onchange = e=>{ live = e.target.checked; };
+
+if(STATIC) document.body.classList.add('static');
+applyPreset(preset);
+renderLegend();
+renderAll();
+let rT;
+new ResizeObserver(()=>{ cancelAnimationFrame(rT); rT = requestAnimationFrame(()=>{ renderMap(); }); }).observe($('#chart'));
+document.fonts?.ready.then(()=>{ renderMap(); drawLeaders(); });
+if(!STATIC){ setInterval(liveTick, 3000); requestAnimationFrame(frame); }
+})();
+</script>
+</body>
+</html>
