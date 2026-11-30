@@ -53,42 +53,49 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 /* ---------- app shell ---------- */
 .app{container:app/size;width:100%;height:100%;position:relative;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;isolation:isolate}
 .hd{--b:44px;flex:none;background:var(--bg-hd);border-bottom:1px solid var(--line);padding:5px 10px 6px;display:flex;flex-direction:column;gap:5px;position:relative;z-index:6}
-/* one button style everywhere: header menu, pane jump, expand, squadron fold */
-.ib{flex:none;display:grid;place-items:center;padding:0;border-radius:7px;border:1px solid #ffffff42;background:#ffffff14;color:var(--ink);transition:background-color .15s,border-color .15s,opacity var(--dur) var(--ease)}
-.ib:hover:not(:disabled){background:#ffffff2e;border-color:#ffffff80}
-.ib[aria-expanded=true].menubtn{background:var(--ink);border-color:var(--ink);color:#272822}
-.ib:disabled{opacity:.3;cursor:default;background:none;border-style:dashed}
-.ib.lg{width:34px;height:34px} .ib.lg svg{width:19px;height:19px}
-.ib.sm{width:22px;height:20px;border-radius:6px} .ib.sm svg{width:12px;height:12px}
-/* row 1: logo (the size of a member badge), the fleet switcher, then the usage pair and the menu */
-.hd1{display:flex;align-items:center;gap:10px;height:var(--b)}
-.hd1 .logo{width:var(--b);height:var(--b);flex:none}
+/* one small round button for the card: jump to pane, fold a squadron, fold a crew */
+.ib{flex:none;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #ffffff4d;background:#1A1B17;color:var(--ink);transition:background-color .15s,border-color .15s,opacity var(--dur) var(--ease)}
+.ib:hover:not(:disabled){background:#45463B;border-color:var(--ink)}
+.ib:disabled{opacity:.32;cursor:default;background:none;border-style:dashed}
+/* row 1: the logo (it is the menu), the fleet switcher, the usage ring */
+.hd1{display:flex;align-items:center;gap:11px;height:var(--b)}
+.logobtn{width:var(--b);height:var(--b);flex:none;border-radius:50%;box-shadow:0 1px 3px #0009;transition:box-shadow .15s}
+.logobtn svg{display:block;width:100%;height:100%}
+.logobtn:hover{box-shadow:0 0 0 2px #ffffff66,0 1px 3px #0009}
+.logobtn[aria-expanded=true]{box-shadow:0 0 0 2px var(--ink),0 1px 3px #0009}
+.logobtn:focus-visible,.bdg:focus-visible{outline-offset:2px;border-radius:50%}
 .hd1 .sp{flex:1}
-.tabs{display:flex;align-items:stretch;gap:13px;min-width:0;height:32px}
-.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:5px;height:32px;padding:0 1px;white-space:nowrap;flex:none}
-.ftab b,.fdrop b,.pop b{font-weight:700;font-size:13px;font-stretch:108%;letter-spacing:.04em;color:var(--ink-3)}
+.tabs{display:flex;align-items:stretch;gap:14px;min-width:0;height:40px}
+.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:6px;height:40px;padding:0 1px;white-space:nowrap;flex:none}
+.fcol{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.ftab b,.fdrop b,.pop b{font-weight:700;font-size:13px;line-height:1;font-stretch:108%;letter-spacing:.04em;color:var(--ink-3)}
 .ftab[aria-selected=true] b,.fdrop b,.pop b{color:var(--ink)}
-.ftab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:1px;background:var(--ink)}
+.ftab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:1px;background:var(--ink)}
 .ftab:hover b{color:var(--ink)}
-.fn{min-width:15px;height:15px;padding:0 4px;border-radius:8px;font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums;display:grid;place-items:center}
-.fn:empty{display:none}
-.fn.nb-needs{background:var(--needs);color:var(--on-needs)}
-.fn.nb-error{background:var(--error);color:#2a1500}
+.ftab:not([aria-selected=true]) .fcs{opacity:.7}
+/* a fleet's ship states: one small disc per state, with the count */
+.fcs{display:flex;gap:2px;min-height:14px}
+.fc{min-width:14px;height:14px;padding:0 3px;border-radius:7px;font-style:normal;font-size:9px;font-weight:800;font-variant-numeric:tabular-nums;line-height:14px;text-align:center;color:#1A1B17}
+.fc-needs{background:var(--needs)} .fc-busy{background:var(--busy)} .fc-idle{background:var(--idle)} .fc-error{background:var(--error)}
 .fdrop{display:none}
 .fdrop .cv{width:10px;height:10px;color:var(--ink-2);margin-left:1px}
 .pop,.upop{position:absolute;background:var(--card-hi);border:1px solid var(--line-2);border-radius:9px;padding:4px;z-index:8;box-shadow:0 18px 40px #000a;transform:translateY(-6px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
 .pop.on,.upop.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
-.pop{left:58px;top:46px;width:min(250px,calc(100% - 66px))}
-.pop button{display:flex;width:100%;align-items:center;gap:7px;padding:7px 8px;border-radius:6px;text-align:left}
+.pop{left:58px;top:48px;width:min(260px,calc(100% - 66px))}
+.pop button{display:flex;width:100%;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;text-align:left}
 .pop button:hover,.pop button[aria-selected=true]{background:#ffffff12}
 .pop b{width:52px}
 .pop .w{margin-left:auto;color:var(--ink-3);font-size:10.5px}
-/* usage: two rings in the cards' gauge language. A plain ring is a percentage, a ticked dial is time. */
-.usage{display:flex;align-items:center;gap:6px;padding:2px;border-radius:18px}
-.usage .gg{width:30px;height:30px;font-size:9.5px;--rt:3.2px}
-.usage .gg.hot{--gc:var(--error);color:var(--error)}
-.usage .gg.crit{--gc:var(--needs);color:var(--needs)}
-.upop{right:8px;top:46px;width:min(264px,calc(100% - 16px));padding:8px 10px;font-size:11.5px;color:var(--ink-2)}
+/* usage: one ring button. The arc is the limit used; inside, the percentage over the time left */
+.usage{flex:none;border-radius:50%;transition:box-shadow .15s}
+.usage:hover,.usage[aria-expanded=true]{box-shadow:0 0 0 2px #ffffff55}
+.usage .gg{width:40px;height:40px;--rt:3.6px}
+.usage .uv{display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.usage .uv b{font-size:11px;font-weight:800;font-stretch:84%;color:var(--ink)}
+.usage .uv i{font-style:normal;font-size:8.5px;font-weight:600;font-stretch:88%;color:var(--ink-2)}
+.usage .gg.hot{--gc:var(--error)} .usage .gg.hot b{color:var(--error)}
+.usage .gg.crit{--gc:var(--needs)} .usage .gg.crit b{color:var(--needs)}
+.upop{right:8px;top:48px;width:min(264px,calc(100% - 16px));padding:8px 10px;font-size:11.5px;color:var(--ink-2)}
 .upop p{margin:0;display:flex;gap:8px;align-items:baseline;padding:2px 0}
 .upop p b{color:var(--ink);font-weight:700;width:52px;flex:none}
 .upop p i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;width:30px;flex:none;color:var(--ink)}
@@ -142,8 +149,8 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .fold.on{grid-template-rows:1fr;opacity:1}
 
 /* ---------- body and tree ---------- */
-.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:5px 8px 28px;scrollbar-width:thin;scrollbar-color:#5C5D50 transparent}
-.body{--b:44px;--g:3px;--B:calc(var(--b) + 2*var(--g));--c:calc(var(--g) + var(--b)/2)}   /* badge, gap, body end, badge centre */
+.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:5px 8px 20px;scrollbar-width:thin;scrollbar-color:#5C5D50 transparent}
+.body{--b:44px;--g:4px;--B:calc(var(--b) + 2*var(--g));--c:calc(var(--g) + var(--b)/2);--pb:22px;--R:calc(var(--pb)/2 + 4px)}   /* badge, gap, body end, badge centre, pane button, right corner */
 .tree,.kids{list-style:none;margin:0;padding:0}
 .kids{padding-left:calc(var(--c) + 12px)}
 .node{--gap:5px;--elb:calc(var(--gap) + var(--B)/2);--ew:calc(12px + var(--g));position:relative;display:grid;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr);transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
@@ -168,12 +175,12 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .rk-commodore>.node-in>.kids{padding-bottom:7px}
 
 /* ---------- member card: a round rank badge, concentric with the round end of the body that grows out of it ---------- */
-.card{--sx:calc(6px - var(--B));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--B);padding:3px 5px 3px calc(var(--B) + 6px);
+.card{--sx:calc(6px - var(--B));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--B);padding:4px 4px 4px calc(var(--B) + 6px);
   transition:margin var(--dur) var(--ease),padding var(--dur) var(--ease),min-height var(--dur) var(--ease)}
 .node.kv>.node-in>.card{--sx:calc(var(--c) + 6px - var(--B))}
 /* the body: status lives here, as its colour */
-.card::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:calc(var(--B)/2) 10px 10px calc(var(--B)/2);background:var(--card);border:1px solid var(--line);
-  clip-path:inset(0 0 0 0 round calc(var(--B)/2) 10px 10px calc(var(--B)/2));
+.card::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:calc(var(--B)/2) var(--R) var(--R) calc(var(--B)/2);background:var(--card);border:1px solid var(--line);
+  clip-path:inset(0 0 0 0 round calc(var(--B)/2) var(--R) var(--R) calc(var(--B)/2));
   transition:clip-path var(--dur) var(--ease),opacity var(--dur) var(--ease),background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
 .rk-stow>.node-in>.card::before{border-style:dashed}
 .node[data-st=needs]>.node-in>.card::before{background-color:color-mix(in srgb,var(--needs) 30%,var(--card));border-color:color-mix(in srgb,var(--needs) 85%,var(--line))}
@@ -192,17 +199,20 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .card::after{content:"";position:absolute;left:calc(var(--c) - .75px);top:calc(var(--g) + var(--b));bottom:0;border-left:1.5px solid transparent;pointer-events:none}
 .node.kv>.node-in>.card::after{border-left-color:var(--mt)}
 /* rank badge */
-.bdg{position:absolute;left:var(--g);top:var(--g);width:var(--b);height:var(--b);border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0008;transition:transform var(--dur) var(--ease),top var(--dur) var(--ease)}
+/* the badge is also the button that opens and closes the card's details */
+.bdg{position:absolute;left:var(--g);top:var(--g);width:var(--b);height:var(--b);border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0008;transition:transform var(--dur) var(--ease),top var(--dur) var(--ease),box-shadow .15s}
+.bdg:hover{box-shadow:0 0 0 2px #ffffff70,0 0 10px #ffffff40,0 1px 3px #0008}
+.node.open>.node-in>.card>.bdg{box-shadow:0 0 0 2px var(--ink),0 1px 3px #0008}
 .bx{display:block;width:100%;height:100%;border-radius:50%}
-/* squadron fold: sits on the commodore's badge where the trunk leaves it. Same button, in the commodore's gold. */
-.ib.tog{position:absolute;left:calc(var(--c) - 11px);top:calc(var(--g) + var(--b) - 13px);width:22px;height:22px;z-index:2;background:var(--mt-commodore);border-color:#F1DFA6;color:#1A1B17;box-shadow:0 1px 4px #000b}
-.ib.tog:hover:not(:disabled){background:#E2CC8B;border-color:#fff}
-.ib.tog::after{content:"";position:absolute;inset:-5px}
-.ib.tog svg{width:13px;height:13px;stroke-width:2.4;transform:rotate(180deg);transition:transform var(--dur) var(--ease)}
-.node.ribbed>.node-in>.card .tog svg{transform:none}
+/* fold button: the same small round button on a commodore's badge (folds the squadron to a ribbon) and on a ship's (folds its crew) */
+.ib.tog{position:absolute;left:calc(var(--c) - 8.5px);top:calc(var(--g) + var(--b) - 11px);width:17px;height:17px;z-index:2;border-color:var(--ink-2);box-shadow:0 1px 3px #000b}
+.ib.tog::after{content:"";position:absolute;inset:-6px}
+.ib.tog svg{width:10px;height:10px;stroke-width:2.2;transform:rotate(180deg);transition:transform var(--dur) var(--ease)}
+.node.ribbed>.node-in>.card .tog svg,.node.cfold>.node-in>.card .tog svg{transform:none}
 .tog[hidden]{display:none}
-/* top line: the name, context used, run time, and the pane button. bottom line: the task or the question, and the expand button */
-.l1{display:flex;align-items:center;gap:6px;height:22px;cursor:pointer}
+/* top line, left to right: name, status icon, context capsule, run-time capsule; the pane button sits in the corner.
+   bottom line: the task, or the question */
+.l1{display:flex;align-items:center;gap:5px;height:var(--pb);cursor:pointer}
 .path{display:flex;align-items:baseline;min-width:0;flex:0 1 auto;white-space:nowrap}
 .pp{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;font-stretch:86%;color:var(--ink-3);transition:font-size var(--dur) var(--ease)}
 .pf{display:none}
@@ -214,13 +224,17 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .rk-commodore>.node-in>.card .nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rk-stow .nm{font-weight:600;letter-spacing:0}
 .sp{flex:1}
-/* gauges: a plain ring is a percentage, a ticked dial is time; the value is written beside it */
-.mtr{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;font-stretch:90%;font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap;transition:opacity var(--dur) var(--ease)}
-.rg{--p:0;--gc:var(--ink-2);flex:none;width:13px;height:13px;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff38 0);
-  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}
-.rg.dial{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff66 0 9deg,transparent 9deg 30deg)}
-.mtr.hot{color:var(--error)} .mtr.hot .rg{--gc:var(--error)}
-.node[data-st=needs]>.node-in>.card .mtr{color:var(--ink)}
+/* capsules: context used (a bar and the %), run time (a dial and the time), and a crew row's state and time */
+.cap{flex:none;display:inline-flex;align-items:center;gap:4px;height:17px;padding:0 5px;border-radius:9px;background:#0000003d;border:1px solid #ffffff2b;font-size:10px;font-weight:600;font-stretch:90%;font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap;transition:opacity var(--dur) var(--ease)}
+.cbar{flex:none;width:14px;height:4px;border-radius:2px;background:#ffffff33;overflow:hidden}
+.cbar b{display:block;height:100%;border-radius:2px;background:var(--busy);transition:width var(--dur) var(--ease)}
+.cap.hot{color:var(--error);border-color:color-mix(in srgb,var(--error) 55%,transparent)} .cap.hot .cbar b{background:var(--error)}
+.rg{--p:0;--gc:var(--ink-2);flex:none;width:10px;height:10px;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff38 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.1px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.1px))}
+.rg.dial{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff66 0 10deg,transparent 10deg 30deg)}
+.node[data-st=needs]>.node-in>.card .cap{color:var(--ink)}
+.pane{width:var(--pb);height:var(--pb)}
+.pane svg{width:12px;height:12px}
 .gg{--p:0;--gc:var(--ink-2);position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center;font-size:8.5px;font-weight:700;font-stretch:80%;font-variant-numeric:tabular-nums;color:var(--ink)}
 .gg::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff2e 0);
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px))}
@@ -239,13 +253,16 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .st-busy .dot{animation:pulse 1.8s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.st-busy .dot{animation:none}}
-/* the state dot only shows on a stub; a full card says its state with its colour */
-.sst{display:inline-flex;align-items:center;flex:none;max-width:0;opacity:0;overflow:hidden;transition:max-width var(--dur) var(--ease),opacity var(--dur) var(--ease)}
-.chev svg{transition:transform var(--dur) var(--ease)}
-.node.open>.node-in>.card .chev svg{transform:rotate(180deg)}
-.node.open>.node-in>.card .chev{background:#ffffff2e;border-color:#ffffff80}
-.pane:not(:disabled){color:var(--ink)}
-.l2{display:flex;align-items:center;gap:7px;height:22px;cursor:pointer}
+/* status icon after the name, with the TUI's meanings: busy spins, needs-you pulses, idle is a ring, stopped a square, an error a triangle */
+.sst{display:inline-flex;align-items:center;justify-content:center;flex:none;width:12px;height:12px}
+.sst .dot{width:9px;height:9px}
+.sst.st-busy .dot{width:11px;height:11px;background:none;border:2px solid color-mix(in srgb,var(--busy) 28%,transparent);border-top-color:var(--busy);animation:spin .9s linear infinite}
+.sst.st-needs .dot{width:9px;height:9px;clip-path:none;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 35%,transparent);animation:npulse 1.2s ease-in-out infinite}
+.sst.st-error .dot{width:10px;height:9px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes npulse{50%{transform:scale(.62);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.sst .dot{animation:none!important}}
+.l2{display:flex;align-items:center;gap:7px;height:22px;padding-right:6px;cursor:pointer}
 .tp{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
 .node[data-st=needs]>.node-in>.card .tp{color:var(--ink);font-weight:600}
 .tp code,.q code{font-family:var(--mono);font-size:.9em;color:var(--ink)}
@@ -282,12 +299,11 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .node[data-mode=stub]>.node-in>.card .nm{font-size:11px;color:var(--ink-2)}
 .node[data-mode=stub]>.node-in>.card .pp{font-size:10px}
 .node[data-mode=stub]>.node-in>.card .ps{font-size:11px;color:var(--ink-2)}
-.node[data-mode=stub]>.node-in>.card .sst{max-width:12px;opacity:1}
-.node[data-mode=stub]>.node-in>.card :is(.mtr,.ib,.tp){opacity:0;pointer-events:none}
+.node[data-mode=stub]>.node-in>.card :is(.cap,.ib,.tp){opacity:0;pointer-events:none}
 .node[data-mode=stub]>.node-in>.card:hover .nm{color:var(--ink)}
 
 /* crew and jobs: the same shape, small */
-.crew{position:relative;margin-top:3px;height:28px;display:flex;align-items:center;gap:6px;padding:0 9px 0 33px;font-size:11.5px;border-radius:14px 9px 9px 14px;background-color:#2E2F28}
+.crew{position:relative;margin-top:3px;height:28px;display:flex;align-items:center;gap:6px;padding:0 5px 0 33px;font-size:11.5px;border-radius:14px;background-color:#2E2F28}
 .cb{position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;box-shadow:0 1px 2px #0008}
 .node[data-st=busy]>.node-in>.crew{background-color:color-mix(in srgb,var(--busy) 14%,#2E2F28);animation:crewbg 2.6s ease-in-out infinite}
 .node[data-st=error]>.node-in>.crew{background-color:color-mix(in srgb,var(--error) 19%,#2E2F28)}
@@ -295,12 +311,11 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 @keyframes crewbg{0%,100%{background-color:color-mix(in srgb,var(--busy) 5%,#2E2F28)}50%{background-color:color-mix(in srgb,var(--busy) 24%,#2E2F28)}}
 .crew .cn{font-weight:600;flex:none;font-stretch:94%}
 .crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
-.crew .cs{flex:none;font-size:10.5px;font-stretch:90%;color:color-mix(in srgb,var(--st) 80%,var(--ink));font-variant-numeric:tabular-nums;font-weight:700}
+.crew .cs{color:color-mix(in srgb,var(--st) 78%,var(--ink));font-weight:700}
 .crew .cs.st-idle,.crew .cs.st-stopped{color:var(--ink-2)}
 /* stowaways: their own small tree. The group has a full badge; each stowaway is the size of a crew row. */
-.rk-stow{--b:24px;--g:2px;--B:28px;--c:14px}
-.rk-stow>.node-in>.card{padding:3px 4px 3px 34px}
-.rk-stow>.node-in>.card .l1{height:22px}
+.rk-stow{--b:24px;--g:2px;--B:28px;--c:14px;--pb:20px;--R:14px}
+.rk-stow>.node-in>.card{padding:4px 4px 4px 34px}
 .rk-stow>.node-in>.card .nm{font-size:12px}
 .rk-stow>.node-in>.card .tp{flex:1;font-size:11px}
 .rk-stow[data-mode=stub]{--ew:calc(12px + var(--c) - var(--b)*.35)}
@@ -396,7 +411,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .pallist li[aria-selected=true]{background:#ffffff14}
 .pallist li span{margin-left:auto;color:var(--ink-3);font-size:10.5px;flex:none}
 .pallist li.dng{color:var(--danger)}
-.bar-b{position:absolute;left:8px;right:8px;bottom:8px;z-index:10;border-radius:9px;background:var(--card-hi);border:1px solid var(--line-2);padding:8px 10px;box-shadow:0 14px 34px #000b;transform:translateY(12px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
+.bar-b{position:absolute;left:8px;right:8px;bottom:31px;z-index:10;border-radius:9px;background:var(--card-hi);border:1px solid var(--line-2);padding:8px 10px;box-shadow:0 14px 34px #000b;transform:translateY(12px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
 .bar-b.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
 .toast{display:flex;align-items:center;gap:7px;font-size:12px}
 .toast svg{width:14px;height:14px;color:var(--busy);flex:none}
@@ -406,11 +421,27 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .confirm div{display:flex;gap:6px;justify-content:flex-end}
 
 /* ---------- size adaptations (container, not viewport) ---------- */
+/* ---------- status bar: the TUI's ADMIRALTY and status rows as one slim line ---------- */
+.sbar{flex:none;display:flex;align-items:center;gap:8px;height:23px;padding:0 10px;background:var(--bg-hd);border-top:1px solid var(--line);font-size:10.5px;font-stretch:92%;color:var(--ink-3);white-space:nowrap;position:relative;z-index:5}
+.sscroll{flex:1;min-width:0;display:flex;align-items:center;gap:11px;height:100%;overflow-x:auto;scrollbar-width:none;padding-right:16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}
+.sscroll::-webkit-scrollbar{display:none}
+.sbar span,.sbar button{flex:none;display:inline-flex;align-items:center;gap:3px}
+.sbar b{font-weight:700;color:var(--ink-2)}
+.sbar .tag{height:14px;padding:0 5px;border-radius:3px;background:#ffffff1f;color:var(--ink-2);font-weight:700;font-size:9.5px;letter-spacing:.04em}
+.sbar .s-need{color:var(--needs);font-weight:700}
+.sbar .s-need.zero{color:var(--ink-3);font-weight:400}
+.sbar .s-err{color:var(--error);font-weight:700}
+.sbar .s-warn{color:var(--warn);font-weight:600}
+.sbar button:hover{text-decoration:underline}
+.sbar .dot{width:7px;height:7px;animation:none}
+.sbar .clk{color:var(--ink-2);font-variant-numeric:tabular-nums}
+
 @container app (max-width:390px){
   .body,.hd{--b:40px}
-  .card{padding-top:2px;padding-bottom:2px} .l1{gap:4px;height:21px} .l2{height:21px}
-  .ib.sm{width:20px;height:19px}
+  .body{--pb:20px}
+  .l2{height:20px}
   .rk-stow{--b:24px}
+  .cap{padding:0 5px} .cap .cbar,.cap .rg{display:none}
   .tabs{display:none} .fdrop{display:flex}
 }
 @container app (min-width:640px){
@@ -483,7 +514,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
     <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3h11.6L9.4 8.4v4.1l-2.8 1.3V8.4z"/></symbol>
     <symbol id="g-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 13.5 13.5"/></symbol>
     <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
-    <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.8"/><path d="M4.6 6.2l2.2 1.9-2.2 1.9M8.6 10.2h2.8"/></symbol>
+    <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.4h4.4v4.4M13.6 2.4 7.6 8.4M11.6 9.6v2.6a1.4 1.4 0 0 1-1.4 1.4H3.8a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4h2.6"/></symbol>
     <symbol id="g-reset" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 5a3.3 3.3 0 1 1-1-2.4M8.5 1.2v2h-2"/></symbol>
   </defs>
 </svg>
@@ -504,12 +535,11 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
    <header class="hd" id="hd">
     <div class="hd1">
-     <svg class="logo" viewBox="0 0 464 464" role="img" aria-label="Admiralty"><use href="#logo"/></svg>
+     <button class="logobtn" data-act="menu" aria-expanded="false" aria-label="Admiralty commands" title="Commands"><svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg></button>
      <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
      <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button>
      <span class="sp"></span>
-     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg" id="uPct"><span></span></span><span class="gg dial" id="uLeft"><span></span></span></button>
-     <button class="ib lg menubtn" data-act="menu" aria-expanded="false" aria-label="Commands"><svg aria-hidden="true"><use href="#g-menu"/></svg></button>
+     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg" id="uPct"><span class="uv"><b id="uP"></b><i id="uL"></i></span></span></button>
     </div>
     <div class="hd2">
      <div class="trow" id="trow" role="toolbar" aria-label="Filter toggles"></div>
@@ -524,6 +554,17 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
     </div></div></div>
     <ul class="tree" id="tree"></ul>
    </main>
+
+   <footer class="sbar" id="sbar" aria-label="Status">
+    <div class="sscroll">
+     <span>mux <b>herdr</b></span><span class="tag" id="sbMode">DEMO</span>
+     <span><b>3</b> fleets</span><span><b>12</b> live</span><span class="s-need" id="sbNeed">2 need you</span>
+     <button class="s-err" data-act="flag" title="Show flagged rows"><i class="dot" style="background:var(--error);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>9 errors</button>
+     <button class="s-warn" data-act="flag" title="Show flagged rows">7 warnings</button>
+     <span>Nimitz <b>v0.7.23</b></span><span class="s-warn">Claude Code v2.1.280 (newer than tested)</span><span>Machine <b>mac-studio</b></span>
+    </div>
+    <span class="clk" id="sbClock">14:32</span>
+   </footer>
 
    <div class="ghosts" id="ghosts" aria-hidden="true"></div>
    <div class="scrim" id="scrim"></div>
@@ -662,22 +703,21 @@ function pathHTML(d){
   if(d.rank==='commodore')return pf+`<span class="ps">${esc(d.squad)}</span><span class="psl">/</span><span class="nm">COMMODORE</span>`;   /* the commodore line is the squadron's name */
   if(d.rank==='ship')return pf+`<span class="pp">${esc(d.squad)}/</span><span class="nm">${esc(d.name)}</span>`;
   return `<span class="nm">${esc(d.name)}</span>`;}
-const CLOCK='<i class="rg dial"></i>';
 function cardHTML(d){
-  const stow=d.rank==='stow',com=d.rank==='commodore';
+  const stow=d.rank==='stow',com=d.rank==='commodore',crewed=d.rank==='ship'&&(d.kids||[]).length>0;
   const head=`<span class="path">${pathHTML(d)}</span><span class="sst"><i class="dot"></i></span><span class="sr sl"></span>`;
-  const age=`<span class="mtr mage">${CLOCK}<span class="av"></span></span>`;
-  const pane=`<button class="ib sm pane" data-act="pane">${ico('g-pane')}</button>`;
-  const exp=`<button class="ib sm chev" data-act="open" aria-expanded="false" aria-label="Details for ${esc(d.name)}">${ico('g-chev')}</button>`;
-  if(stow)return `<article class="card"><span class="bdg">${bx(d.rank,RANKNAME[d.rank])}</span>
-   <div class="l1">${head}<span class="tp"></span>${age}${pane}${exp}</div>
+  const age=`<span class="cap mage"><i class="rg dial"></i><span class="av"></span></span>`;
+  const pane=`<button class="ib pane" data-act="pane">${ico('g-pane')}</button>`;
+  const badge=`<button class="bdg" data-act="open" aria-expanded="false" aria-label="${RANKNAME[d.rank]} ${esc(d.name)}: show details">${bx(d.rank)}</button>`;
+  if(stow)return `<article class="card">${badge}
+   <div class="l1">${head}<span class="tp"></span>${age}${pane}</div>
    <div class="fold f-ask"><div class="askw"></div></div>
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
-  return `<article class="card">${com?'<i class="tail"></i>':''}<span class="bdg">${bx(d.rank,RANKNAME[d.rank])}</span>
-   ${com?`<button class="ib tog" data-act="fold" aria-expanded="true">${ico('g-chev')}</button>`:''}
-   <div class="l1">${head}<span class="sp"></span><span class="mtr mctx"><i class="rg"></i><span class="cv"></span></span>${age}${pane}</div>
-   <div class="fold f-l2"><div><div class="l2">${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span>${exp}</div></div></div>
+  return `<article class="card">${com?'<i class="tail"></i>':''}${badge}
+   ${com||crewed?`<button class="ib tog" data-act="fold" aria-expanded="true">${ico('g-chev')}</button>`:''}
+   <div class="l1">${head}<span class="cap mctx"><i class="cbar"><b></b></i><span class="cv"></span></span>${age}<span class="sp"></span>${pane}</div>
+   <div class="fold f-l2"><div><div class="l2">${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span></div></div></div>
    <div class="fold f-ask"><div class="askw"></div></div>
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
@@ -689,9 +729,9 @@ function buildNode(d,parent,fleet){
   let inner;
   if(n.member)inner=cardHTML(d);
   else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
-  else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="ct"></span><span class="cs"><span class="cl"></span></span></div>`;
+  else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="ct"></span><span class="cap cs"><span class="cl"></span></span></div>`;
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
-  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),tp:$('.tp',li),age:$('.mage',li),pane:$('.pane',li),chev:$('.chev',li),tog:$('.tog',li),
+  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),tp:$('.tp',li),age:$('.mage',li),pane:$('.pane',li),bdg:$('.bdg',li),tog:$('.tog',li),
     l2:$('.f-l2',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
   N[d.id]=n;
   if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n,fleet);n.kids.push(c);ul.appendChild(c.el)});}
@@ -715,12 +755,13 @@ function sync(n){
   const d=n.d,st=ST[d.state]||ST.idle;
   if(!n.member){
     if(n.group)return;
-    n.el.dataset.st=st[0];$('.ct',n.el).textContent=d.topic; const cs=$('.cs',n.el); cs.className='cs st-'+st[0]; $('.cl',n.el).textContent=st[1]+(d.age?' '+d.age:'');
+    n.el.dataset.st=st[0];$('.ct',n.el).textContent=d.topic; const cs=$('.cs',n.el); cs.className='cap cs st-'+st[0];$('.sst',n.el).className='sst st-'+st[0];$('.sst',n.el).title=st[1]; $('.cl',n.el).textContent=st[1]+(d.age?' '+d.age:'');
     return;
   }
   const q=n.q;
   n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.sl.textContent=', '+st[1]+' '+d.age;
-  if(q.ctx){q.ctx.classList.toggle('hot',d.ctx>=80);$('.rg',q.ctx).style.setProperty('--p',d.ctx);$('.cv',q.ctx).textContent=d.ctx+'%';q.ctx.title='Context window: '+d.ctx+'% used';}
+  q.sst.title=st[1];
+  if(q.ctx){q.ctx.classList.toggle('hot',d.ctx>=80);$('b',q.ctx).style.width=d.ctx+'%';$('.cv',q.ctx).textContent=d.ctx+'%';q.ctx.title='Context window: '+d.ctx+'% used';}
   $('.rg',q.age).style.setProperty('--p',Math.min(100,Math.max(6,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title='Run time: '+st[1]+' for '+d.age+' (the dial is one hour)';
   const hp=!!d.pane&&d.pane!=='none';q.pane.disabled=!hp;q.pane.title=hp?'Jump to Herdr pane '+d.pane:'No pane';q.pane.setAttribute('aria-label',q.pane.title);
   if(d.rank==='commodore'){q.tp.innerHTML=d.topic;
@@ -756,7 +797,7 @@ function sync(n){
 }
 
 /* ---------------- filters ---------------- */
-function fleetSum(f){const m=allMembers(f);return{live:m.filter(x=>x.state!=='stopped'&&x.state!=='dead').length,need:m.filter(x=>x.state==='needs').length,busy:m.filter(x=>x.state==='busy').length,err:m.filter(x=>x.err||x.state==='dead').length};}
+function fleetSum(f){const m=allMembers(f),c=s=>m.filter(x=>x.state===s).length;return{live:m.filter(x=>x.state!=='stopped'&&x.state!=='dead').length,need:c('needs'),busy:c('busy'),idle:c('idle'),err:m.filter(x=>x.err||x.state==='dead').length};}
 const isErr=m=>!!m.err||m.state==='dead';
 const isFlagged=m=>m.state==='needs'||isErr(m)||m.state==='legacy';
 const oldDone=d=>d.state==='done'&&mins(d.age)>30;
@@ -764,22 +805,22 @@ const oldDone=d=>d.state==='done'&&mins(d.age)>30;
 const U={wk:38,wkLeft:'2d',wkLeftP:37,wkReset:'Thu 09:00, in 2d 14h',h5:64,h5Left:'1h52',h5LeftP:37,h5Reset:'in 1h 52m'};
 const lvl=v=>v>=95?'crit':v>=80?'hot':'';
 function paintUsage(){
-  const five=U.h5>=80,v=five?U.h5:U.wk,pc=$('#uPct'),lf=$('#uLeft');
-  pc.className='gg '+lvl(v);pc.style.setProperty('--p',v);pc.firstElementChild.textContent=v+'%';
-  lf.style.setProperty('--p',five?U.h5LeftP:U.wkLeftP);lf.firstElementChild.textContent=five?U.h5Left:U.wkLeft;
+  const five=U.h5>=80,v=five?U.h5:U.wk,pc=$('#uPct');
+  pc.className='gg '+lvl(v);pc.style.setProperty('--p',v);$('#uP').textContent=v+'%';$('#uL').textContent=five?U.h5Left:U.wkLeft;
   const t=(five?'5-hour':'Weekly')+' limit: '+v+'% used, resets '+(five?U.h5Reset:U.wkReset);
   $('#usage').title=t+'. Click for both limits.';$('#usage').setAttribute('aria-label','Claude Code usage. '+t);
   $('#upop').innerHTML=`<p class="${lvl(U.wk)}"><b>Weekly</b><i>${U.wk}%</i><span>resets ${U.wkReset}</span></p><p class="${lvl(U.h5)}"><b>5-hour</b><i>${U.h5}%</i><span>resets ${U.h5Reset}</span></p>`
-    +`<span class="note">${five?'The rings show the 5-hour limit: it is at '+U.h5+'% and will bite first.':'The rings show the weekly limit. They switch to the 5-hour limit when it reaches 80%.'}</span>`;
+    +`<span class="note">${five?'The ring shows the 5-hour limit: it is at '+U.h5+'% and will bite first.':'The ring shows the weekly limit. It switches to the 5-hour limit when that reaches 80%.'}</span>`;
 }
 function paintTabs(){
-  const F=S.f.q?null:[...S.fleets][0];
-  const inner=f=>{const c=fleetSum(f);return `<b>${f}</b><span class="fn ${c.need?'nb-needs':c.err?'nb-error':''}">${c.need||c.err||''}</span>`};
-  const words=f=>{const c=fleetSum(f);return [c.need&&c.need+' need you',c.err&&c.err+' with errors'].filter(Boolean).join(', ')||'nothing waiting'};
-  $('#tabs').innerHTML=FL.map((f,i)=>`<button class="ftab" role="tab" data-fleet="${f}" aria-selected="${f===F}" aria-label="Fleet ${f}: ${words(f)}" title="Fleet ${f} (key ${i+1})">${inner(f)}</button>`).join('');
-  const cur=[...S.fleets][0];
-  $('#fdrop').innerHTML=inner(cur)+ico('g-chev','cv');$('#fdrop').setAttribute('aria-label','Fleet '+cur+': '+words(cur)+'. Switch fleet');
-  $('#pop').innerHTML=FL.map(f=>`<button role="option" data-fleet="${f}" aria-selected="${f===cur}">${inner(f)}<span class="w">${fleetSum(f).live} live</span></button>`).join('');
+  const F=S.f.q?null:[...S.fleets][0],cur=[...S.fleets][0];
+  const discs=f=>{const c=fleetSum(f);return '<span class="fcs">'+[['needs',c.need],['busy',c.busy],['idle',c.idle],['error',c.err]].filter(x=>x[1]).map(x=>`<i class="fc fc-${x[0]}">${x[1]}</i>`).join('')+'</span>'};
+  const words=f=>{const c=fleetSum(f);return [c.need&&c.need+' need you',c.busy&&c.busy+' busy',c.idle&&c.idle+' idle',c.err&&c.err+' with errors'].filter(Boolean).join(', ')||'nothing live'};
+  const col=f=>`<span class="fcol"><b>${f}</b>${discs(f)}</span>`;
+  $('#tabs').innerHTML=FL.map((f,i)=>`<button class="ftab" role="tab" data-fleet="${f}" aria-selected="${f===F}" aria-label="Fleet ${f}: ${words(f)}" title="Fleet ${f}: ${words(f)} (key ${i+1})">${col(f)}</button>`).join('');
+  $('#fdrop').innerHTML=col(cur)+ico('g-chev','cv');$('#fdrop').setAttribute('aria-label','Fleet '+cur+': '+words(cur)+'. Switch fleet');
+  $('#pop').innerHTML=FL.map(f=>`<button role="option" data-fleet="${f}" aria-selected="${f===cur}"><b>${f}</b>${discs(f)}<span class="w">${fleetSum(f).live} live</span></button>`).join('');
+  const need=FL.flatMap(allMembers).filter(m=>m.state==='needs').length,sn=$('#sbNeed');sn.textContent=need+' need you';sn.classList.toggle('zero',!need);
 }
 /* the TUI's FleetState scale (crates/admiralty/src/view.rs), applied to a squadron with its commodore standing in for the admiral */
 function groupState(ms,head){
@@ -856,7 +897,8 @@ function compute(){
       if(m==='stub'&&S.peek.has(n.d.id))m='card';
     }else if(n.group)m='way';
     else m=(pm==='card'&&!fa&&!(oldDone(n.d)&&!S.f.done))?'card':'gone';
-    n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib));
+    n.cf=n.d.rank==='ship'&&S.view==='fleet'&&S.folded.has(n.d.id);   /* a ship's crew folded away */
+    n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib||n.cf));
     if(n.group)n.mode=n.kids.some(k=>k.mode!=='gone')?'way':'gone';
     const vis=n.kids.filter(k=>k.mode!=='gone');
     n.kids.forEach(k=>{k.last=true;k.nx=''});
@@ -918,7 +960,8 @@ function paint(){
     if(!n.member)return;
     if(d.rank==='commodore')ribSync(n);
     const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);
-    el.classList.toggle('open',open);n.q.chev.setAttribute('aria-expanded',open);
+    el.classList.toggle('open',open);n.q.bdg.setAttribute('aria-expanded',open);
+    if(d.rank==='ship'&&n.q.tog){n.q.tog.hidden=!n.kids.some(k=>!(oldDone(k.d)&&!S.f.done));el.classList.toggle('cfold',!!n.cf);n.q.tog.setAttribute('aria-expanded',!n.cf);n.q.tog.title=n.cf?'Show crew':'Fold crew';n.q.tog.setAttribute('aria-label',n.q.tog.title+' of '+d.name);}
     if(n.q.l2)setFold(n.q.l2,shown);
     setFold(n.q.det,open);
     setFold(n.q.ask,!!d.ask&&(n.mode==='ask'||open));
@@ -977,10 +1020,10 @@ function fleetCmd(c){
 }
 
 /* overlays */
-function closeMenu(){['#sheet','#pop','#upop','#scrim'].forEach(x=>$(x).classList.remove('on'));$('.menubtn').setAttribute('aria-expanded',false);$('#fdrop').setAttribute('aria-expanded',false);$('#usage').setAttribute('aria-expanded',false);$('#sheet').inert=true;$('#pop').inert=true;}
+function closeMenu(){['#sheet','#pop','#upop','#scrim'].forEach(x=>$(x).classList.remove('on'));$('.logobtn').setAttribute('aria-expanded',false);$('#fdrop').setAttribute('aria-expanded',false);$('#usage').setAttribute('aria-expanded',false);$('#sheet').inert=true;$('#pop').inert=true;}
 function openFleets(){closeMenu();$('#pop').inert=false;$('#pop').classList.add('on');$('#scrim').classList.add('on');$('#fdrop').setAttribute('aria-expanded',true);}
 function openUsage(){closeMenu();$('#upop').classList.add('on');$('#scrim').classList.add('on');$('#usage').setAttribute('aria-expanded',true);}
-function openMenu(){closeMenu();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.menubtn').setAttribute('aria-expanded',true);}
+function openMenu(){closeMenu();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.logobtn').setAttribute('aria-expanded',true);}
 let palItems=[],palSel=0,palPrompt=null;
 function palActions(){
   const a=[['Show the fleet','view',()=>setView('fleet')],['Show what needs you','view',()=>setView('needs')]];
@@ -1032,7 +1075,8 @@ app.addEventListener('click',e=>{
     case'usage':return $('#upop').classList.contains('on')?closeMenu():openUsage();
     case'pane':if(n)toast('Jumping to pane '+n.d.pane);return;
     case'clear':return clearFilters();
-    case'open':if(n)toggleOpen(n);return;
+    case'open':if(n){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}return;
+    case'flag':S.f.flagged=true;paint();{const b=$('[data-t=flagged]'),r=$('#trow');r.scrollTo({left:Math.max(0,b.offsetLeft-120),behavior:DUR?'smooth':'auto'});}return;
     case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
   }}
   if(!n||!n.member)return;
@@ -1105,7 +1149,8 @@ if(S.search){const r=$('#trow');r.scrollLeft=r.scrollWidth;}
 if(P.get('tx'))$('#trow').scrollLeft=+P.get('tx');   /* static mode: scroll the toggle row */
 if(P.get('palette'))openPal();
 if(P.get('confirm'))memberCmd(N[P.get('confirm')].d,'stop');
-if(!STATIC)setInterval(live,3000);
+const clock=()=>{const t=new Date();$('#sbClock').textContent=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');};
+if(!STATIC){clock();setInterval(clock,20000);setInterval(live,3000);}
 })();
 </script>
 </body>
