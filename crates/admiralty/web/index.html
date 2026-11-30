@@ -499,6 +499,41 @@ body.full .frame{width:100%;height:100%;border-radius:0;box-shadow:none;transiti
 .usage .gg.stale{opacity:.6}
 .upop .note.first{margin:0;padding:0;border:0}
 .upop .note.stale{color:var(--warn)}
+
+/* ---------- round 3: the keyboard cursor, the key lists, motion off ---------- */
+.node.cur>.node-in>.card{outline:2px solid #66D9EF;outline-offset:1px;border-radius:calc(var(--B)/2) var(--R) var(--R) calc(var(--B)/2)}
+.node.one.cur>.node-in>.card{border-radius:17px var(--R) var(--R) 17px}
+.node[data-mode=stub].cur>.node-in>.card{border-radius:10px}
+.node.cur>.node-in>.crew{outline:2px solid #66D9EF;outline-offset:1px}
+.bead.kcur{box-shadow:0 0 0 1.5px #1A1B17,0 0 0 3.5px #66D9EF;animation:none}
+body.still *,body.still *::before,body.still *::after{animation:none!important;transition:none!important}
+.kov .palbox{width:min(100%,580px)}
+.kovh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line);font-size:12.5px}
+.kts{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.kt{font-size:10.5px;padding:1px 6px;border-radius:8px;border:1px solid var(--line-2);color:var(--ink-3);white-space:nowrap}
+.kt.on{background:var(--ink);color:#272822;border-color:var(--ink);font-weight:700}
+.kovd{padding:8px 10px;border-bottom:1px solid var(--line);font-size:12px}
+.kovd .info{font-size:12px}
+.kovd .kd-i{color:var(--ink-2);margin-top:5px;font-size:11.5px}
+.kovd code{font-family:var(--mono);font-size:11px;color:var(--ink)}
+.kovf{padding:6px 10px;border-top:1px solid var(--line);font-size:10.5px;color:var(--ink-3);white-space:pre-wrap}
+.kov .pallist{outline:0}
+.kov .pallist li{align-items:center}
+.kov .pallist li span{margin-left:0;font-size:inherit;color:inherit;flex:initial}
+.kov .pallist li .kl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kov .pallist li .ks{margin-left:auto;color:var(--ink-3);font-size:10.5px;flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.kov kbd{font-family:var(--mono);font-size:10.5px;min-width:18px;text-align:center;padding:1px 5px;border-radius:4px;border:1px solid var(--line-2);color:var(--ink);flex:none}
+.kov li.off{opacity:.42}
+.kov li.kneeds .kl{color:var(--needs)}
+.kov .pallist li .ksev{font-size:10px;font-weight:700;text-transform:uppercase}
+.ksev-error{color:var(--error)!important} .ksev-warn{color:var(--warn)!important} .ksev-info{color:var(--ink-3)!important}
+.kovd .ksev{font-size:10px;font-weight:700;text-transform:uppercase}
+.palin[hidden],.kovd[hidden]{display:none}
+.khelp li.kh-row{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:10px;cursor:default;padding:4px 8px;align-items:baseline}
+.khelp kbd{justify-self:start;white-space:normal;text-align:left;max-width:100%}
+.kov .khelp .kh-t{color:var(--ink-2);font-size:11.5px;line-height:1.35}
+.sbar .khint{color:var(--ink-3);font-size:10px;padding:0 5px;border:1px solid var(--line-2);border-radius:3px;height:15px;flex:none}
+.sbar .khint:hover{color:var(--ink);text-decoration:none}
 @container app (max-width:390px){
   .body,.hd{--b:40px}
   .body{--pb:20px}
@@ -627,6 +662,7 @@ body.full .frame{width:100%;height:100%;border-radius:0;box-shadow:none;transiti
      <button class="s-warn" data-act="flag" title="Show flagged rows">7 warnings</button>
      <span>Nimitz <b>v0.7.23</b></span><span class="s-warn">Claude Code v2.1.280 (newer than tested)</span><span>Machine <b>mac-studio</b></span>
     </div>
+    <button class="khint" data-act="help" title="Keyboard keys (?)">? keys</button>
     <span class="clk" id="sbClock">14:32</span>
    </footer>
 
@@ -672,6 +708,15 @@ body.full .frame{width:100%;height:100%;border-radius:0;box-shadow:none;transiti
      <ul class="pallist" id="pallist" role="listbox"></ul>
     </div>
    </div>
+   <div class="pal kov" id="kov" role="dialog" aria-label="Keyboard list">
+    <div class="palbox">
+     <div class="kovh" id="kovh"></div>
+     <div class="palin" id="kovin"><svg width="14" height="14" aria-hidden="true" style="color:var(--ink-3)"><use href="#g-search"/></svg><input id="kovq" aria-label="Find" autocomplete="off" spellcheck="false"><span class="kbd">esc</span></div>
+     <div class="kovd" id="kovd" hidden></div>
+     <ul class="pallist" id="kovlist" tabindex="-1"></ul>
+     <div class="kovf" id="kovf"></div>
+    </div>
+   </div>
 
    <div class="bar-b" id="barb" role="status"></div>
   </div>
@@ -688,7 +733,7 @@ const STATIC=P.get('static')==='1';
 const MOCK=P.get('demo')==='1';
 const TOKEN=P.get('t')||'';
 const REDUCED=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const DUR=(STATIC||REDUCED)?0:380;
+let DUR=(STATIC||REDUCED)?0:380;
 if(STATIC)document.body.classList.add('static');
 if(!MOCK)document.body.classList.add('full');
 
@@ -777,11 +822,11 @@ function memberOf(m,gstate){
     topic:esc(m.topic),err:m.worst==='error',warn:m.worst==='warn',live:m.live,gstate,ask:askOf(m.ask),
     model:m.model,ctx:m.ctx_pct,cused:m.ctx_used,cwin:m.ctx_window,tout:m.tokens_out,cost:m.cost_usd,
     folder:m.cwd||'',sid:m.short_id||(m.session_id||'').slice(0,8)||'none',pane:m.pane||'none',acts:m.acts,issues:m.issues,effort:m.effort,reasons:m.reasons,
-    sname:m.session_name,copies:m.copies,target:m.id,kids};
+    sname:m.session_name,copies:m.copies,target:m.id,fullsid:m.session_id,kids};
 }
 function stowOf(s,fleet){
   return{id:'s:'+s.session_id,rank:'stow',name:s.name,state:s.legacy?'legacy':s.live?'live':'dead',age:s.age,fix:s.fix||'',err:s.issues.some(i=>i.severity==='error'),
-    live:s.live,folder:s.cwd,sid:s.short_id||s.session_id.slice(0,8),pane:s.pane||'none',acts:s.acts,issues:s.issues,target:'stowaway:'+s.session_id,unassigned:!fleet};
+    live:s.live,folder:s.cwd,sid:s.short_id||s.session_id.slice(0,8),pane:s.pane||'none',acts:s.acts,issues:s.issues,target:'stowaway:'+s.session_id,fullsid:s.session_id,unassigned:!fleet};
 }
 function fleetsOf(model){
   const out={};
@@ -1325,6 +1370,7 @@ app.addEventListener('click',e=>{
     case'usage':return $('#upop').classList.contains('on')?closeMenu():openUsage();
     case'pane':if(n)jumpTo(n.d);return;
     case'clear':return clearFilters();
+    case'help':return openHelp();
     case'open':if(n){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}return;
     case'flag':S.f.flagged=true;paint();{const b=$('[data-t=flagged]'),r=$('#trow');r.scrollTo({left:Math.max(0,b.offsetLeft-120),behavior:DUR?'smooth':'auto'});}return;
     case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
@@ -1338,20 +1384,300 @@ function toggleOpen(n){const id=n.d.id;if(S.open.has(id))S.open.delete(id);else{
 app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,inp=$('input',f),v=inp.value.trim();if(!v)return;const n=N[f.closest('.node').dataset.id];
   if(f.classList.contains('answer'))answer(n.d,v);else if(await sendMessage(n.d,v)){inp.value='';setFold($('.f-msg',n.el),false);}});
 $('#palq').addEventListener('input',()=>{palSel=0;renderPal();});
+/* ---------------- keyboard: the TUI's keys (crates/admiralty/src/app.rs HELP), on a cursor row ----------------
+   One table, KEYS, drives both the dispatch and the ? help, so they cannot drift. */
+const store={get(k,d){try{const v=localStorage.getItem('admiralty.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+  set(k,v){try{localStorage.setItem('admiralty.'+k,JSON.stringify(v));}catch(e){}}};
+let CUR=null,curIdx=0,pendingG=0;   /* CUR: the cursor row's id ('bead:<ship id>' for a ribbon bead) */
+/* the visible rows, top to bottom: members (stubs too), crew and job rows, and the beads of a folded squadron */
+function rows(){
+  const out=[];
+  const walk=n=>{
+    if(n.mode==='gone')return;
+    if(!n.group)out.push({id:n.d.id,n});
+    if(n.member&&n.rib)n.kids.filter(k=>k.d.rank==='ship').forEach(k=>out.push({id:'bead:'+k.d.id,n:k,bead:true,host:n}));
+    n.kids.forEach(walk);
+  };
+  roots.forEach(walk);
+  return out;
+}
+const curRow=()=>{const r=rows();return r.find(x=>x.id===CUR)||null;};
+const rowEl=r=>r.bead?beadOf(r.n.d.id,r.host.el):($('.card',r.n.el)&&r.n.member?$('.card',r.n.el):$('.crew',r.n.el)||r.n.el);
+function markCur(scroll){
+  $$('.node.cur').forEach(e=>e.classList.remove('cur'));$$('.bead.kcur').forEach(e=>e.classList.remove('kcur'));
+  const r=rows();if(!r.length){CUR=null;return;}
+  let i=r.findIndex(x=>x.id===CUR);
+  if(i<0){i=Math.min(curIdx,r.length-1);CUR=r[i].id;}
+  curIdx=i;const row=r[i];
+  if(row.bead){const b=rowEl(row);if(b){b.classList.add('kcur');row.host.q.rl.textContent=b.title;}}
+  else row.n.el.classList.add('cur');
+  if(scroll){const el=rowEl(row);if(el)el.scrollIntoView({block:'nearest',behavior:DUR?'smooth':'auto'});}
+}
+function setCur(id,scroll=true){CUR=id;markCur(scroll);}
+function moveCur(by){const r=rows();if(!r.length)return;let i=r.findIndex(x=>x.id===CUR);i=i<0?0:Math.max(0,Math.min(r.length-1,i+by));setCur(r[i].id);}
+function halfPage(dir){
+  const r=rows();if(!r.length)return;const body=$('#body'),cur=curRow()||r[0],y0=rowEl(cur).getBoundingClientRect().top,want=y0+dir*body.clientHeight/2;
+  let pick=cur;for(const x of (dir>0?r:[...r].reverse())){const y=rowEl(x).getBoundingClientRect().top;if(dir>0?y<=want:y>=want)pick=x;else break;}
+  if(pick===cur)moveCur(dir);else setCur(pick.id);
+}
+const nodeOf=r=>r?r.n:null;
+const foldSet=()=>S.view==='needs'?S.peek:S.folded;
+const canFold=n=>n.member&&n.kids.some(k=>k.d.rank!=='crew'&&k.d.rank!=='job'||!(oldDone(k.d)&&!S.f.done));
+const folded=n=>S.view==='needs'?!!n.rib:S.folded.has(n.d.id);
+function foldToggle(n){const id=n.d.id,set=foldSet();change(()=>{set.has(id)?set.delete(id):set.add(id)});markCur(true);}
+function keyH(){const r=curRow();if(!r)return;if(r.bead)return setCur(r.host.d.id);const n=r.n;
+  if(canFold(n)&&!folded(n))return foldToggle(n);
+  let p=n.parent;while(p&&(p.group||p.mode==='gone'))p=p.parent;if(p)setCur(p.d.id);}
+function keyL(){const r=curRow();if(!r)return;if(r.bead)return setCur(r.id);const n=r.n;
+  if(canFold(n)&&folded(n))return foldToggle(n);
+  const all=rows(),i=all.findIndex(x=>x.id===CUR),next=all[i+1];
+  if(next&&(next.bead?next.host===n:next.n.parent===n))setCur(next.id);}
+function keyZ(){const r=curRow();if(!r||r.bead)return;const n=r.n;
+  if(n.member&&n.kids.some(k=>oldDone(k.d))&&!folded(n)){S.f.done=!S.f.done;paint();return toast((S.f.done?'Showing':'Hiding')+' crew done over 30 min ago (in every fleet)');}
+  if(canFold(n))foldToggle(n);}
+/* a member's data for the cursor row (a bead stands for its ship); crew and jobs have none */
+const curMember=()=>{const r=curRow();if(!r)return null;return r.n.member?r.n.d:null;};
+const hasPane=d=>!!d&&!!d.pane&&d.pane!=='none';
+function needMember(what){const d=curMember();if(!d)toast(what+': nothing to act on here (select a member or stowaway)',true);return d;}
+/* bring a row into view: its fleet shown, its ancestors unfolded, filters that hide it cleared */
+function goTo(id){
+  const n=N[id];if(!n)return toast('Not in the fleet any more',true);
+  const f=n.d.fleet||(n.parent&&n.parent.d.fleet);
+  if(f&&!S.fleets.has(f)&&!S.f.q){S.fleets=new Set([f]);S.peek.clear();}
+  for(let p=n.parent;p;p=p.parent){S.folded.delete(p.d.id);}
+  paint();
+  if(n.mode==='gone'){if(filterOn())clearFilters();if(n.mode==='gone'&&S.view==='needs'){S.view='fleet';paint();}
+    if(n.mode==='gone'&&n.d.rank==='stow'&&!S.f.stow){S.f.stow=true;paint();}
+    if(n.mode==='gone'&&oldDone(n.d)){S.f.done=true;paint();}}
+  paintSheet();setCur(id);
+}
+async function yank(text,what){
+  if(!text)return toast('Nothing to copy',true);
+  try{await navigator.clipboard.writeText(text);}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');}catch(e2){}t.remove();}
+  toast('Copied '+(what||'')+': '+text);
+}
+function cycleState(){const order=[null,...FST.map(t=>t[0])],now=S.f.state.size===1?[...S.f.state][0]:null;
+  const next=order[(order.indexOf(now)+1)%order.length];S.f.state.clear();if(next)S.f.state.add(next);paint();
+  toast(next?'Squadrons: '+FST.find(t=>t[0]===next)[1]+' only':'Squadrons: every state');}
+function matchStep(dir){
+  if(!S.f.q)return toast('No name filter: / sets one',true);
+  const r=rows().filter(x=>!x.bead&&x.n.member&&matches(x.n.d));if(!r.length)return toast('No match for '+S.f.q,true);
+  const all=rows(),i=all.findIndex(x=>x.id===CUR);
+  const after=r.filter(x=>dir>0?all.indexOf(x)>i:all.indexOf(x)<i);
+  setCur((after.length?(dir>0?after[0]:after[after.length-1]):(dir>0?r[0]:r[r.length-1])).id);
+}
+function paneStep(dir){const all=rows(),i=all.findIndex(x=>x.id===CUR);
+  const list=dir>0?all.slice(i+1):all.slice(0,Math.max(0,i)).reverse();const hit=list.find(x=>x.n.member&&hasPane(x.n.d));
+  if(hit)setCur(hit.id);else toast('No '+(dir>0?'later':'earlier')+' row with a pane');}
+function keyEnter(){const r=curRow();if(!r)return;const d=r.n.d;
+  if(r.n.member){if(hasPane(d))return jumpTo(d);if(has(d,'open'))return runAct(d.target,'open','Open '+d.name);return toggleOpen(r.n);}
+  if(canFold(r.n))foldToggle(r.n);}
+function keyMessage(){const d=needMember('message');if(!d)return;
+  if(d.rank==='stow')return toast('A stowaway is no fleet member: adopt it as a ship first (x then d)',true);
+  const n=N[d.id];if(!S.open.has(d.id)){S.open.add(d.id);paint();}
+  const f=$('.f-msg',n.el);setFold(f,true);setTimeout(()=>{const i=$('input',f);if(i)i.focus();n.q.card.scrollIntoView({block:'nearest'});},DUR?DUR+20:0);}
+function keyRemove(){const d=needMember('remove');if(!d)return;
+  if(d.rank==='stow')return memberCmd(d,'remove');
+  const tgt=d.rank==='admiral'?'fleet:'+d.target:d.rank==='commodore'?'squadron:'+d.target:d.target;
+  runAct(tgt,'remove','Remove '+(d.rank==='admiral'?'fleet '+d.target+' with everything in it':d.rank==='commodore'?'squadron '+d.target+' with its ships':d.name)+' from the config');}
+function keyCreate(){openList({title:'Create',items:[['Fleet','nimitz fleet new NAME',()=>fleetCmd('newfleet')],['Squadron in '+curFleet(),'nimitz squadron new F/NAME',()=>fleetCmd('newsquad')],['Ship in '+curFleet(),'nimitz ship new F/SQ/NAME',()=>fleetCmd('newship')]].map(x=>({label:x[0],sub:x[1],run:x[2]}))});}
+function keyEdit(){const d=needMember('edit');if(!d)return;const id=d.target||d.name;
+  const cmd=d.rank==='admiral'?'nimitz fleet set '+id+' ...':d.rank==='commodore'?'nimitz squadron set '+id+' --brief T --mode M --effort E':d.rank==='ship'?'nimitz ship set '+id+' --dir D --prompt T ...':'';
+  toast(cmd?'Editing is not in the web GUI yet. Run: '+cmd:'A stowaway has no config to edit',true);}
+function refreshNow(){if(MOCK)return toast('Demo page: nothing to refresh');api('/api/model').then(v=>{if(v.ok&&v.schema){take(v);toast('Refreshed');}else toast(v.error||'Refresh failed',true);});}
+function setMotion(on){document.body.classList.toggle('still',!on);DUR=(!on||STATIC)?0:380;store.set('motion',on);}
+
+/* ---------------- one overlay for lists: the finder, needs you, issues, actions, help ---------------- */
+let OV=null;   /* {title, items, sel, input, onKey, render} */
+function openList(o){
+  OV=Object.assign({sel:0},o);const k=$('#kov');k.classList.add('on');
+  $('#kovin').hidden=!o.input;$('#kovq').value=o.value||'';$('#kovq').placeholder=o.placeholder||'';
+  renderList();if(o.input&&!STATIC)$('#kovq').focus();else $('#kovlist').focus();
+}
+function closeList(){OV=null;$('#kov').classList.remove('on');$('#kovq').blur();}
+function renderList(){
+  if(!OV)return;
+  const items=OV.filter?OV.filter($('#kovq').value):OV.items;OV.shown=items;OV.sel=Math.max(0,Math.min(OV.sel,items.length-1));
+  $('#kovh').innerHTML=`<b>${esc(OV.title)}</b>${OV.head?OV.head():''}`;
+  $('#kovd').innerHTML=OV.detail||'';$('#kovd').hidden=!OV.detail;
+  $('#kovlist').className='pallist'+(OV.help?' khelp':'');
+  $('#kovlist').innerHTML=items.map((x,i)=>OV.help?`<li class="kh-row"><kbd>${esc(x.label)}</kbd><span class="kh-t">${esc(x.sub)}</span></li>`
+    :`<li role="option" data-k="${i}" class="${(x.cls||'')+(x.off?' off':'')}" aria-selected="${i===OV.sel}">${x.key?`<kbd>${esc(x.key)}</kbd>`:''}<span class="kl">${x.html||esc(x.label)}</span>${x.sub?`<span class="ks">${esc(x.sub)}</span>`:''}</li>`).join('')
+    ||`<li class="off"><span class="kl">${esc(OV.empty||'Nothing here')}</span></li>`;
+  const s=$('#kovlist [aria-selected=true]');if(s)s.scrollIntoView({block:'nearest'});
+  $('#kovf').innerHTML=esc(OV.foot||'');
+}
+function listRun(i){if(!OV)return;const x=OV.shown[i];if(!x)return;if(x.off)return toast(x.why||'Not available here',true);const run=x.run;closeList();run&&run();}
+$('#kovq').addEventListener('input',()=>{if(OV){OV.sel=0;renderList();}});
+$('#kov').addEventListener('click',e=>{const li=e.target.closest('li[data-k]');if(li){if(OV&&OV.sel===+li.dataset.k)return listRun(+li.dataset.k);OV.sel=+li.dataset.k;return renderList();}
+  if(e.target.id==='kov')closeList();});
+$('#kov').addEventListener('dblclick',e=>{const li=e.target.closest('li[data-k]');if(li)listRun(+li.dataset.k);});
+function listKey(e,tok){
+  const n=OV.shown?OV.shown.length:0,typing=OV.input;
+  if(tok==='Escape'||(!typing&&tok==='q')){e.preventDefault();return closeList();}
+  if(tok==='ArrowDown'||tok==='C-n'||(!typing&&tok==='j')){e.preventDefault();OV.sel=Math.min(OV.sel+1,n-1);return renderList();}
+  if(tok==='ArrowUp'||tok==='C-p'||(!typing&&tok==='k')){e.preventDefault();OV.sel=Math.max(OV.sel-1,0);return renderList();}
+  if(tok==='Enter'){e.preventDefault();return listRun(OV.sel);}
+  if(OV.onKey&&OV.onKey(tok,OV.shown[OV.sel])!==false){e.preventDefault();return;}
+  if(OV.help&&tok==='?'){e.preventDefault();return closeList();}
+}
+
+/* the finder (space): every member and stowaway in every fleet, fuzzy over path, name and status; all terms must match */
+const FT=[['a','pane','rows with a pane only'],['t','topic','match the topic too'],['s','no stowaways','hide stowaways'],['f','this fleet','this fleet only'],['l','ships','ships only']];
+const FTD={pane:true,topic:false,'no stowaways':false,'this fleet':false,ships:false};
+let FTS=Object.assign({},FTD,store.get('finder',{}));
+function fuzzy(term,hay){let i=0,score=0,run=0;for(const c of hay){if(c===term[i]){i++;run++;score+=run;if(i===term.length)return score;}else run=0;}return -1;}
+function finderItems(q){
+  const terms=q.toLowerCase().split(/\s+/).filter(Boolean),cur=curFleet(),out=[];
+  FL.forEach(f=>allMembers(f).forEach(d=>{
+    if(FTS.pane&&!hasPane(d))return;if(FTS['no stowaways']&&d.rank==='stow')return;if(FTS['this fleet']&&f!==cur)return;if(FTS.ships&&d.rank!=='ship')return;
+    const st=(ST[d.state]||ST.idle)[1],path=d.rank==='stow'?f+'/~'+d.name:f+(d.squad?'/'+d.squad:'')+(d.rank==='ship'?'/'+d.name:d.rank==='commodore'?'':'');
+    const hay=(path+' '+d.name+' '+st+(FTS.topic?' '+String(d.topic||'').replace(/<[^>]+>/g,''):'')).toLowerCase();
+    let score=0;for(const t of terms){const s=fuzzy(t,hay);if(s<0)return;score+=s;}
+    out.push({label:path,sub:st+(d.age?' '+d.age:'')+(hasPane(d)?'  pane '+d.pane:''),id:d.id,d,score,cls:d.state==='needs'?'kneeds':''});
+  }));
+  if(terms.length)out.sort((a,b)=>b.score-a.score);
+  return out.map(x=>Object.assign(x,{run:()=>goTo(x.id)}));
+}
+function openFinder(){
+  openList({title:'Find',input:true,placeholder:'path, name or status, in every fleet',filter:finderItems,empty:'No member matches',
+    head:()=>'<span class="kts">'+FT.map(t=>`<span class="kt${FTS[t[1]]?' on':''}" title="ctrl-${t[0]}: ${esc(t[2])}">^${t[0].toUpperCase()} ${esc(t[1])}</span>`).join('')+'</span>',
+    foot:'enter: go to its row   ctrl-o: jump to its pane   esc: close',
+    onKey:(tok,x)=>{const t=FT.find(t=>tok==='C-'+t[0]);if(t){FTS[t[1]]=!FTS[t[1]];store.set('finder',FTS);renderList();return true;}
+      if(tok==='C-o'){if(x){closeList();jumpTo(x.d);}return true;}return false;}});
+}
+/* ! : everything waiting on you */
+function openNeeds(){
+  const items=[];FL.forEach(f=>allMembers(f).filter(d=>d.state==='needs').forEach(d=>items.push({label:f+'/'+(d.squad&&d.rank!=='commodore'?d.squad+'/':'')+d.name,sub:(d.ask?d.ask.kind+': '+d.ask.q:String(d.topic||'').replace(/<[^>]+>/g,'')),d,id:d.id,cls:'kneeds',run:()=>goTo(d.id)})));
+  openList({title:'Waiting on you',items,empty:'Nothing is waiting on you',foot:'enter: go to its row   ctrl-o: jump to its pane   esc: close',
+    onKey:(tok,x)=>{if(tok==='C-o'){if(x){closeList();jumpTo(x.d);}return true;}return false;}});
+}
+/* i : every issue, with its fix */
+function issueList(){
+  if(M)return M.issues.map(i=>({sev:i.severity,code:i.code,msg:i.message,fix:i.fix,id:i.id&&N[i.id]?i.id:null}));
+  const out=[];FL.forEach(f=>allMembers(f).forEach(d=>{if(d.err||d.state==='dead'||d.state==='legacy')out.push({sev:d.err||d.state==='dead'?'error':'warn',code:d.state==='legacy'?'legacy':'issue',msg:d.name+': '+String(d.topic||d.state).replace(/<[^>]+>/g,''),fix:d.fix||'',id:d.id});}));
+  return out;
+}
+function openIssues(){
+  const items=issueList().map(i=>({html:`<span class="ksev ksev-${esc(i.sev)}">${esc(i.sev)}</span> <b>${esc(i.code)}</b> ${esc(i.msg)}`,sub:i.fix||'',i,d:i.id?N[i.id].d:null,run:()=>i.id?goTo(i.id):toast('No row for this one: '+(i.fix||i.msg))}));
+  openList({title:'Issues',items,empty:'No issues',foot:'enter: go to its row   ctrl-o: jump to its pane   y: copy the fix   esc: close',
+    onKey:(tok,x)=>{if(tok==='C-o'){if(x&&x.d){closeList();jumpTo(x.d);}else toast('No pane for this one',true);return true;}
+      if(tok==='y'){if(x)yank(x.i.fix,'the fix');return true;}return false;}});
+}
+/* x : the actions menu for the row, with its detail */
+function openActions(){
+  const r=curRow();if(!r)return;if(!r.n.member)return toast('Crew and jobs: nothing to act on here',true);
+  const d=r.n.d,n=N[d.id],fi=FLEETS[d.fleet]&&FLEETS[d.fleet].info,fa=a=>!fi||fi.acts.includes(a);
+  const it=(key,label,run,ok,why)=>({key,label,run,off:!ok,why:why||label+': not available here now'});
+  const items=[];
+  if(d.rank==='stow'){items.push(it('A','open: a pane for it',()=>memberCmd(d,'open'),hasPane(d)||has(d,'open')),it('d','adopt as a ship',()=>memberCmd(d,'adopt'),has(d,'adopt')),it('x','rm its job row (transcript kept)',()=>memberCmd(d,'remove'),has(d,'rm')));}
+  else{
+    items.push(it('a','start (top-down: admiral, commodore, then this)',()=>memberCmd(d,'start'),has(d,'start')),
+      it('A',hasPane(d)?'jump to its pane':'open: a pane for it',()=>memberCmd(d,'open'),hasPane(d)||has(d,'open')),
+      it('s','stop',()=>memberCmd(d,'stop'),has(d,'stop')),
+      it('r','relaunch (same session and history)',()=>memberCmd(d,'relaunch'),has(d,'relaunch')),
+      it('w','sweep: stop and remove copies, stale job rows',()=>runAct(d.target,'sweep','Sweep '+d.name),has(d,'sweep')),
+      it('D',d.rank==='ship'?'remove from the config':'remove from the config, with everything in it',keyRemove,d.rank!=='ship'||has(d,'remove')),
+      it('m','message: typed into its pane',keyMessage,d.live!==false));
+    if(d.rank==='admiral')items.push(it('u','up: start everything this fleet runs here',()=>runAct('fleet:'+d.fleet,'up','Bring '+d.fleet+' up'),fa('up')),
+      it('R','bring the fleet back (after an update, a Herdr closure, a reboot)',()=>runAct('fleet:'+d.fleet,'restore','Bring '+d.fleet+' back'),fa('restore')),
+      it('L','layout: workspaces and tabs',()=>runAct('fleet:'+d.fleet,'layout','Lay out '+d.fleet),fa('layout')),
+      it('M','machines',()=>toast('Machines are not in the web GUI yet. Run: nimitz machine ...',true),true));
+  }
+  items.push(it('y','copy the session id',()=>yank(d.fullsid||d.sid,'session id'),!!(d.fullsid||(d.sid&&d.sid!=='none'))));
+  const st=(ST[d.state]||ST.idle)[1],issues=(d.issues||[]).map(i=>`<div class="kd-i"><span class="ksev ksev-${esc(i.severity)}">${esc(i.severity)}</span> ${esc(i.code)}: ${esc(i.message)}${i.fix?` <code>${esc(i.fix)}</code>`:''}</div>`).join('');
+  const detail=`<dl class="info"><dt>Status</dt><dd class="w">${esc(st)}${d.age?', '+esc(d.age):''}</dd>${d.topic?`<dt>Doing</dt><dd class="w">${d.topic}</dd>`:''}<dt>Folder</dt><dd class="w mono">${esc(d.folder||'')}</dd><dt>Session</dt><dd class="mono">${esc(d.sid||'')}</dd><dt>Pane</dt><dd>${esc(d.pane||'none')}</dd>${d.model?`<dt>Model</dt><dd class="w">${esc(modelName(d.model))}${d.ctx!=null?', '+Math.round(d.ctx)+'% context':''}</dd>`:''}</dl>${issues}`;
+  openList({title:'Actions: '+(d.target||d.name),items,detail,foot:'its key or enter runs it (a plan first, then a confirm)   esc: close',
+    onKey:tok=>{const x=items.find(x=>x.key===tok);if(x){const i=OV.shown.indexOf(x);listRun(i);return true;}return false;}});
+}
+function openHelp(){openList({title:'Keys',help:true,items:KEYS.map(k=>({label:k.label,sub:typeof k.help==='function'?k.help():k.help})),foot:'? q or esc closes'});}
+
+/* the key table: label and help for ?, and what each key does */
+const KEYS=[
+  {label:'tab / shift-tab',help:'next / previous fleet tab (unassigned stowaways ride with the first fleet)',keys:{Tab:()=>fleetStep(1),'S-Tab':()=>fleetStep(-1)}},
+  {label:'1 - 9',help:'fleet tab N',keys:Object.fromEntries([1,2,3,4,5,6,7,8,9].map(i=>[String(i),()=>FL[i-1]&&switchFleet(FL[i-1])]))},
+  {label:'j / k  (or down / up)',help:'down / up',keys:{j:()=>moveCur(1),ArrowDown:()=>moveCur(1),k:()=>moveCur(-1),ArrowUp:()=>moveCur(-1)}},
+  {label:'h / l  (or left / right)',help:'fold or go to parent / unfold or go to first child',keys:{h:keyH,ArrowLeft:keyH,l:keyL,ArrowRight:keyL}},
+  {label:'gg / G',help:'top / bottom',keys:{G:()=>{const r=rows();if(r.length)setCur(r[r.length-1].id);}}},
+  {label:'ctrl-d / ctrl-u',help:'half page down / up',keys:{'C-d':()=>halfPage(1),'C-u':()=>halfPage(-1)}},
+  {label:'space',help:'find a member or stowaway in every fleet by its path, name or status (fuzzy; all terms must match); enter puts the cursor on it, ctrl-o jumps to its pane',keys:{Space:openFinder}},
+  {label:'  in the finder',help:()=>FT.map(t=>'ctrl-'+t[0]+' '+t[2]+(FTD[t[1]]?' (on at first)':'')).join(' / ')+'; the header shows each; kept',keys:{}},
+  {label:'z',help:'fold / unfold; on a member with crew done over 30 min ago: show / hide them (in every fleet)',keys:{z:keyZ}},
+  {label:'v',help:()=>'status motion on / off (saved; off at first when the system asks for reduced motion); now '+(document.body.classList.contains('still')?'off':'on'),keys:{v:()=>{const on=document.body.classList.contains('still');setMotion(on);toast('Motion '+(on?'on':'off'));}}},
+  {label:'/  n / N',help:'filter by name, in every fleet; next / previous match',keys:{'/':()=>{if(!(S.search||S.f.q))$('[data-t=search]').click();else $('#q').focus();},n:()=>matchStep(1),N:()=>matchStep(-1)}},
+  {label:'enter',help:'jump to the row’s pane; a member with none: a pane for it (nimitz open <id>, confirms); else fold / unfold',keys:{Enter:keyEnter}},
+  {label:'J / K',help:'next / previous row with a pane',keys:{J:()=>paneStep(1),K:()=>paneStep(-1)}},
+  {label:'!',help:'everything waiting on you (enter: its row; ctrl-o: its pane)',keys:{'!':openNeeds}},
+  {label:'i',help:'every issue, with its fix command (enter: its row; ctrl-o: its pane; y: copy the fix)',keys:{i:openIssues}},
+  {label:'a',help:'start it: nimitz start <id> (confirms)',keys:{a:()=>{const d=needMember('start');if(d)memberCmd(d,'start');}}},
+  {label:'u',help:'up: start everything this fleet runs here, parked ships too (confirms)',keys:{u:()=>runAct('fleet:'+curFleet(),'up','Bring '+curFleet()+' up')}},
+  {label:'A',help:'a pane for it: nimitz open <id> (one that shows it: jump there)',keys:{A:()=>{const d=needMember('open');if(d)memberCmd(d,'open');}}},
+  {label:'x',help:'actions: start, open, stop, relaunch, sweep, rm, adopt, remove, message; on a fleet: up, bring back, layout, machines; the row’s detail beside them',keys:{x:openActions}},
+  {label:'m',help:'message: a box typed into its pane (nimitz signal <id> <text>)',keys:{m:keyMessage}},
+  {label:'c / e / D',help:'create fleet, squadron, ship / edit it / remove from config (a fleet or squadron with everything in it; confirms)',keys:{c:keyCreate,e:keyEdit,D:keyRemove}},
+  {label:'y',help:'copy the session id (in i: the fix command)',keys:{y:()=>{const d=needMember('copy');if(d)yank(d.fullsid||d.sid,'session id');}}},
+  {label:'I',help:'show / hide stowaways',keys:{I:()=>{S.f.stow=!S.f.stow;paint();toast(S.f.stow?'Showing stowaways':'Hiding stowaways');}}},
+  {label:'f / F',help:'filter squadrons by state (each in turn) / flagged rows only',keys:{f:cycleState,F:()=>{S.f.flagged=!S.f.flagged;paint();toast(S.f.flagged?'Flagged rows only':'Every row');}}},
+  {label:'R',help:'refresh now',keys:{R:refreshNow}},
+  {label:'M',help:'the mouse is always on in a browser: nothing to toggle',keys:{M:()=>{}}},
+  {label:'mouse',help:'as before: click a badge or line for details, a fold button folds, a fleet tab shows it; a click also moves the cursor',keys:{}},
+  {label:'confirm',help:'y or enter runs the plan; n or esc cancels',keys:{}},
+  {label:'esc',help:'close what is open (a dialog, a list, the menu, the / name filter); a web page never quits',keys:{}},
+  {label:'? / q',help:'these keys / close them (q does nothing at the top)',keys:{'?':openHelp,q:()=>{}}},
+  {label:'ctrl-k / cmd-k',help:'the command palette',keys:{}},
+];
+const KEYMAP={};KEYS.forEach(k=>Object.assign(KEYMAP,k.keys));
+function fleetStep(dir){if(!FL.length)return;const i=FL.indexOf(curFleet());switchFleet(FL[(i+dir+FL.length)%FL.length]);markCur(true);}
+function keyToken(e){
+  if(e.metaKey||e.altKey)return null;
+  let k=e.key;if(k===' ')k='Space';
+  if(e.ctrlKey)return k.length===1?'C-'+k.toLowerCase():null;
+  if(k==='Tab')return e.shiftKey?'S-Tab':'Tab';
+  return k;
+}
+const confirmOpen=()=>$('#barb').classList.contains('confirm')&&$('#barb').classList.contains('on');
+function escape(){
+  if(OV)return closeList();
+  if($('#pal').classList.contains('on'))return closePal();
+  if(confirmOpen())return $('#barb').classList.remove('on');
+  if(['#sheet','#pop','#upop'].some(x=>$(x).classList.contains('on')))return closeMenu();
+  const m=$('.f-msg.on');if(m){setFold(m,false);return;}
+  if(S.search||S.f.q){S.search=false;S.f.q='';$('#q').value='';$('#q').blur();return paint();}
+}
 document.addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return $('#pal').classList.contains('on')?closePal():openPal();}
-  if(e.key==='Escape'){if($('#pal').classList.contains('on'))return closePal();if($('#barb').classList.contains('confirm')&&$('#barb').classList.contains('on'))return $('#barb').classList.remove('on');closeMenu();}
-  const typing=/^(INPUT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
-  if(!typing&&!e.metaKey&&!e.ctrlKey&&!$('#pal').classList.contains('on')){
-    if(/^[1-9]$/.test(e.key)&&FL[+e.key-1])return switchFleet(FL[+e.key-1]);      /* 1, 2, 3: the fleets, as in the TUI */
-    if(e.key==='/'){e.preventDefault();return $('[data-t=search]').click();}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(OV)closeList();return $('#pal').classList.contains('on')?closePal():openPal();}
+  const tok=keyToken(e);if(!tok)return;
+  // a confirm takes only y / enter (runs) and n / esc (cancels), as in the TUI
+  if(confirmOpen()){
+    if(tok==='y'||tok==='Enter'){e.preventDefault();e.stopPropagation();return $('#barb [data-c=yes]').click();}
+    if(tok==='n'||tok==='Escape'){e.preventDefault();e.stopPropagation();return $('#barb [data-c=no]').click();}
+    return;
   }
+  if(OV)return listKey(e,tok);
   if($('#pal').classList.contains('on')){
-    if(e.key==='ArrowDown'){e.preventDefault();palSel=Math.min(palSel+1,palItems.length-1);renderPal();}
-    if(e.key==='ArrowUp'){e.preventDefault();palSel=Math.max(palSel-1,0);renderPal();}
-    if(e.key==='Enter'){e.preventDefault();runPal(palSel);}
+    if(tok==='Escape'){e.preventDefault();return closePal();}
+    if(tok==='ArrowDown'){e.preventDefault();palSel=Math.min(palSel+1,palItems.length-1);renderPal();}
+    if(tok==='ArrowUp'){e.preventDefault();palSel=Math.max(palSel-1,0);renderPal();}
+    if(tok==='Enter'){e.preventDefault();runPal(palSel);}
+    return;
   }
-});
+  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
+  if(typing){if(tok==='Escape'){e.preventDefault();if(e.target.id==='q'&&!e.target.value){S.search=false;paint();}e.target.blur();escape();}return;}
+  if(tok==='Escape'){e.preventDefault();return escape();}
+  if(tok==='g'){e.preventDefault();if(Date.now()-pendingG<700){pendingG=0;const r=rows();if(r.length)setCur(r[0].id);}else pendingG=Date.now();return;}
+  pendingG=0;
+  const fn=KEYMAP[tok];if(!fn)return;
+  e.preventDefault();
+  if(!CUR)markCur(false);
+  fn();
+},true);
+/* a click puts the cursor on its row */
+app.addEventListener('click',e=>{const b=e.target.closest('[data-bead]');if(b){CUR='bead:'+b.dataset.bead;return setTimeout(()=>markCur(false));}
+  const ne=e.target.closest('.node');if(ne&&N[ne.dataset.id]){CUR=ne.dataset.id;setTimeout(()=>markCur(false));}
+  /* a mouse click leaves no button focused, so the next key is the TUI's, not the button's */
+  if(e.detail>0&&e.target.closest('button')&&!e.target.closest('.bar-b'))setTimeout(()=>{const a=document.activeElement;if(a&&a.tagName==='BUTTON')a.blur();});},true);
+{const p0=paint;paint=function(){p0();markCur(false);};}
+setMotion(store.get('motion',!REDUCED)&&!STATIC);
 
 /* ---------------- live mock updates, about every 3 s (?demo=1 only) ---------------- */
 let tick=0;
