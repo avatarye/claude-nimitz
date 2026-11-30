@@ -52,22 +52,48 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
 /* ---------- app shell ---------- */
 .app{container:app/size;width:100%;height:100%;position:relative;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;isolation:isolate}
-.hd{flex:none;background:var(--bg-hd);border-bottom:1px solid var(--line);padding:5px 10px 6px;display:flex;flex-direction:column;gap:5px;position:relative;z-index:6}
-/* row 1: logo on the left; usage rings and the menu on the right. Nothing else. */
-.hd1{display:flex;align-items:center;gap:8px;height:30px}
-.hd1 .logo{width:28px;height:28px;flex:none}
+.hd{--b:44px;flex:none;background:var(--bg-hd);border-bottom:1px solid var(--line);padding:5px 10px 6px;display:flex;flex-direction:column;gap:5px;position:relative;z-index:6}
+/* one button style everywhere: header menu, pane jump, expand, squadron fold */
+.ib{flex:none;display:grid;place-items:center;padding:0;border-radius:7px;border:1px solid #ffffff42;background:#ffffff14;color:var(--ink);transition:background-color .15s,border-color .15s,opacity var(--dur) var(--ease)}
+.ib:hover:not(:disabled){background:#ffffff2e;border-color:#ffffff80}
+.ib[aria-expanded=true].menubtn{background:var(--ink);border-color:var(--ink);color:#272822}
+.ib:disabled{opacity:.3;cursor:default;background:none;border-style:dashed}
+.ib.lg{width:34px;height:34px} .ib.lg svg{width:19px;height:19px}
+.ib.sm{width:22px;height:20px;border-radius:6px} .ib.sm svg{width:12px;height:12px}
+/* row 1: logo (the size of a member badge), the fleet switcher, then the usage pair and the menu */
+.hd1{display:flex;align-items:center;gap:10px;height:var(--b)}
+.hd1 .logo{width:var(--b);height:var(--b);flex:none}
 .hd1 .sp{flex:1}
-.rings{display:flex;align-items:center;gap:10px;margin-right:2px}
-.ring{display:inline-flex;align-items:center;gap:4px;border-radius:15px;cursor:default}
-.ring .rk{font-size:10px;font-stretch:90%;color:var(--ink-3)}
-.ring .gg{width:24px;height:24px;font-size:8px;--rt:2.6px}
-.ring.rw .gg{width:29px;height:29px;font-size:9px;--rt:3.4px}
-.ring.rw .rk{color:var(--ink-2);font-weight:600}
-.ring.hot .gg{--gc:var(--error);color:var(--error)}
-.ring.crit .gg{--gc:var(--needs);color:var(--needs)}
-.menubtn{width:28px;height:28px;border-radius:7px;border:1px solid var(--line);display:grid;place-items:center;flex:none}
-.menubtn svg{width:16px;height:16px}
-.menubtn[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs{display:flex;align-items:stretch;gap:13px;min-width:0;height:32px}
+.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:5px;height:32px;padding:0 1px;white-space:nowrap;flex:none}
+.ftab b,.fdrop b,.pop b{font-weight:700;font-size:13px;font-stretch:108%;letter-spacing:.04em;color:var(--ink-3)}
+.ftab[aria-selected=true] b,.fdrop b,.pop b{color:var(--ink)}
+.ftab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:1px;background:var(--ink)}
+.ftab:hover b{color:var(--ink)}
+.fn{min-width:15px;height:15px;padding:0 4px;border-radius:8px;font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+.fn:empty{display:none}
+.fn.nb-needs{background:var(--needs);color:var(--on-needs)}
+.fn.nb-error{background:var(--error);color:#2a1500}
+.fdrop{display:none}
+.fdrop .cv{width:10px;height:10px;color:var(--ink-2);margin-left:1px}
+.pop,.upop{position:absolute;background:var(--card-hi);border:1px solid var(--line-2);border-radius:9px;padding:4px;z-index:8;box-shadow:0 18px 40px #000a;transform:translateY(-6px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
+.pop.on,.upop.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+.pop{left:58px;top:46px;width:min(250px,calc(100% - 66px))}
+.pop button{display:flex;width:100%;align-items:center;gap:7px;padding:7px 8px;border-radius:6px;text-align:left}
+.pop button:hover,.pop button[aria-selected=true]{background:#ffffff12}
+.pop b{width:52px}
+.pop .w{margin-left:auto;color:var(--ink-3);font-size:10.5px}
+/* usage: two rings in the cards' gauge language. A plain ring is a percentage, a ticked dial is time. */
+.usage{display:flex;align-items:center;gap:6px;padding:2px;border-radius:18px}
+.usage .gg{width:30px;height:30px;font-size:9.5px;--rt:3.2px}
+.usage .gg.hot{--gc:var(--error);color:var(--error)}
+.usage .gg.crit{--gc:var(--needs);color:var(--needs)}
+.upop{right:8px;top:46px;width:min(264px,calc(100% - 16px));padding:8px 10px;font-size:11.5px;color:var(--ink-2)}
+.upop p{margin:0;display:flex;gap:8px;align-items:baseline;padding:2px 0}
+.upop p b{color:var(--ink);font-weight:700;width:52px;flex:none}
+.upop p i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;width:30px;flex:none;color:var(--ink)}
+.upop p.hot i{color:var(--error)} .upop p.crit i{color:var(--needs)}
+.upop .note{margin-top:5px;padding-top:6px;border-top:1px solid var(--line);color:var(--ink-2);display:block}
 /* row 2: the filter toggles. Every pill is on or off; several can be on. */
 .hd2{display:flex;align-items:center;gap:6px;height:26px}
 .trow{flex:1;min-width:0;display:flex;align-items:center;gap:5px;height:26px;overflow-x:auto;scrollbar-width:none;margin-left:-10px;padding:0 22px 0 10px;
@@ -80,9 +106,10 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .tg[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#272822;font-weight:700}
 .tg .dot{animation:none}
 .tg[class*=st-][aria-pressed=true]{background:var(--st);border-color:var(--st);color:#1A1B17}
-.tg.st-stopped[aria-pressed=true]{color:var(--ink)}
+.tg:is(.st-stopped,.st-off,.st-unk)[aria-pressed=true]{color:var(--ink)}
 .tg[aria-pressed=true] .dot{background:#1A1B17;border-color:#1A1B17}
 .tg.st-stopped[aria-pressed=true] .dot{background:var(--ink)}
+.tg:is(.st-off,.st-unk)[aria-pressed=true] .dot{background:none;border-color:var(--ink)}
 .tg .bx{width:15px;height:15px;margin-left:-4px;flex:none}
 .tg-fleet b{font-weight:700;font-stretch:104%;letter-spacing:.03em}
 .tg-fleet[aria-pressed=true]{background:var(--mt-admiral);border-color:var(--mt-admiral)}
@@ -141,7 +168,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .rk-commodore>.node-in>.kids{padding-bottom:7px}
 
 /* ---------- member card: a round rank badge, concentric with the round end of the body that grows out of it ---------- */
-.card{--sx:calc(6px - var(--B));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--B);padding:4px 5px 4px calc(var(--B) + 6px);
+.card{--sx:calc(6px - var(--B));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--B);padding:3px 5px 3px calc(var(--B) + 6px);
   transition:margin var(--dur) var(--ease),padding var(--dur) var(--ease),min-height var(--dur) var(--ease)}
 .node.kv>.node-in>.card{--sx:calc(var(--c) + 6px - var(--B))}
 /* the body: status lives here, as its colour */
@@ -167,25 +194,37 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 /* rank badge */
 .bdg{position:absolute;left:var(--g);top:var(--g);width:var(--b);height:var(--b);border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0008;transition:transform var(--dur) var(--ease),top var(--dur) var(--ease)}
 .bx{display:block;width:100%;height:100%;border-radius:50%}
-/* squadron toggle: sits on the commodore's badge where the trunk leaves it */
-.tog{position:absolute;left:calc(var(--c) - 8.5px);top:calc(var(--g) + var(--b) - 11px);width:17px;height:17px;border-radius:50%;background:#1A1B17;border:1.5px solid var(--mt-commodore);color:var(--mt-commodore);display:grid;place-items:center;z-index:2;box-shadow:0 1px 3px #000a;transition:opacity var(--dur) var(--ease)}
-.tog::after{content:"";position:absolute;inset:-6px}
-.tog svg{width:9px;height:9px;transform:rotate(180deg);transition:transform var(--dur) var(--ease)}
+/* squadron fold: sits on the commodore's badge where the trunk leaves it. Same button, in the commodore's gold. */
+.ib.tog{position:absolute;left:calc(var(--c) - 11px);top:calc(var(--g) + var(--b) - 13px);width:22px;height:22px;z-index:2;background:var(--mt-commodore);border-color:#F1DFA6;color:#1A1B17;box-shadow:0 1px 4px #000b}
+.ib.tog:hover:not(:disabled){background:#E2CC8B;border-color:#fff}
+.ib.tog::after{content:"";position:absolute;inset:-5px}
+.ib.tog svg{width:13px;height:13px;stroke-width:2.4;transform:rotate(180deg);transition:transform var(--dur) var(--ease)}
 .node.ribbed>.node-in>.card .tog svg{transform:none}
-.tog:hover{background:var(--mt-commodore);color:#1A1B17}
 .tog[hidden]{display:none}
-/* top line: path name and two round gauges. bottom line: the task, or the question */
-.l1{display:flex;align-items:center;gap:5px;height:22px;cursor:pointer}
+/* top line: the name, context used, run time, and the pane button. bottom line: the task or the question, and the expand button */
+.l1{display:flex;align-items:center;gap:6px;height:22px;cursor:pointer}
 .path{display:flex;align-items:baseline;min-width:0;flex:0 1 auto;white-space:nowrap}
 .pp{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;font-stretch:86%;color:var(--ink-3);transition:font-size var(--dur) var(--ease)}
-.nm{flex:none;font-weight:700;font-size:13.5px;font-stretch:90%;letter-spacing:.02em;transition:font-size var(--dur) var(--ease),color var(--dur) var(--ease)}
+.pf{display:none}
+.body.multi .pf{display:inline}   /* while a search spans fleets, the fleet name comes back */
+.nm,.ps{flex:none;font-weight:700;font-size:13.5px;font-stretch:90%;letter-spacing:.02em;transition:font-size var(--dur) var(--ease),color var(--dur) var(--ease)}
+.ps{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.psl{flex:none;color:var(--ink-3);font-size:12px;margin:0 1.5px}
+.rk-commodore>.node-in>.card .ps{flex:none}   /* the squadron name never truncates; the word COMMODORE gives way first */
+.rk-commodore>.node-in>.card .nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rk-stow .nm{font-weight:600;letter-spacing:0}
 .sp{flex:1}
-.gg{--p:0;--gc:var(--ink-2);position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center;font-size:8.5px;font-weight:700;font-stretch:78%;font-variant-numeric:tabular-nums;color:var(--ink);transition:opacity var(--dur) var(--ease)}
+/* gauges: a plain ring is a percentage, a ticked dial is time; the value is written beside it */
+.mtr{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;font-stretch:90%;font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap;transition:opacity var(--dur) var(--ease)}
+.rg{--p:0;--gc:var(--ink-2);flex:none;width:13px;height:13px;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff38 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}
+.rg.dial{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff66 0 9deg,transparent 9deg 30deg)}
+.mtr.hot{color:var(--error)} .mtr.hot .rg{--gc:var(--error)}
+.node[data-st=needs]>.node-in>.card .mtr{color:var(--ink)}
+.gg{--p:0;--gc:var(--ink-2);position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center;font-size:8.5px;font-weight:700;font-stretch:80%;font-variant-numeric:tabular-nums;color:var(--ink)}
 .gg::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff2e 0);
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px))}
-.gg.hot{--gc:var(--error);color:var(--error)}
-.gg.age::before{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff40 0 6deg,transparent 6deg 30deg)}   /* a dial: twelve ticks */
+.gg.dial::before{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff55 0 7deg,transparent 7deg 30deg)}
 .pill{--st:var(--idle);flex:none;height:17px;padding:0 7px 0 5px;border-radius:9px;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;font-stretch:90%;white-space:nowrap;color:var(--st);background:color-mix(in srgb,var(--st) 15%,transparent)}
 .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--st)}
 .st-busy{--st:var(--busy)} .st-idle{--st:var(--idle)} .st-stopped{--st:var(--stopped)} .st-error{--st:var(--error)} .st-warn{--st:var(--warn)} .st-needs{--st:var(--needs)}
@@ -193,17 +232,20 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .st-stopped .dot{border-radius:1.5px;background:#8A887A}
 .st-error .dot{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:8px}
 .st-warn .dot{border-radius:0;transform:rotate(45deg) scale(.82)}
+.st-off{--st:#55544A} .st-unk{--st:#55544A}
+.st-off .dot{background:none;border:1.5px solid #8A887A;border-radius:1.5px}
+.st-unk .dot{background:none;border:1.5px dashed #8A887A}
 .st-needs .dot{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);width:8px;height:8px}
 .st-busy .dot{animation:pulse 1.8s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.st-busy .dot{animation:none}}
 /* the state dot only shows on a stub; a full card says its state with its colour */
 .sst{display:inline-flex;align-items:center;flex:none;max-width:0;opacity:0;overflow:hidden;transition:max-width var(--dur) var(--ease),opacity var(--dur) var(--ease)}
-.chev{width:22px;height:22px;flex:none;border-radius:5px;display:grid;place-items:center;color:var(--ink-2);transition:opacity var(--dur) var(--ease)}
-.chev svg{width:11px;height:11px;transition:transform var(--dur) var(--ease)}
+.chev svg{transition:transform var(--dur) var(--ease)}
 .node.open>.node-in>.card .chev svg{transform:rotate(180deg)}
-.chev:hover{color:var(--ink);background:#ffffff14}
-.l2{display:flex;align-items:center;gap:7px;padding:0 4px 0 0;height:20px;cursor:pointer}
+.node.open>.node-in>.card .chev{background:#ffffff2e;border-color:#ffffff80}
+.pane:not(:disabled){color:var(--ink)}
+.l2{display:flex;align-items:center;gap:7px;height:22px;cursor:pointer}
 .tp{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
 .node[data-st=needs]>.node-in>.card .tp{color:var(--ink);font-weight:600}
 .tp code,.q code{font-family:var(--mono);font-size:.9em;color:var(--ink)}
@@ -239,8 +281,9 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .node[data-mode=stub]>.node-in>.card .l1{height:20px}
 .node[data-mode=stub]>.node-in>.card .nm{font-size:11px;color:var(--ink-2)}
 .node[data-mode=stub]>.node-in>.card .pp{font-size:10px}
+.node[data-mode=stub]>.node-in>.card .ps{font-size:11px;color:var(--ink-2)}
 .node[data-mode=stub]>.node-in>.card .sst{max-width:12px;opacity:1}
-.node[data-mode=stub]>.node-in>.card :is(.gg,.chev,.tog){opacity:0;pointer-events:none}
+.node[data-mode=stub]>.node-in>.card :is(.mtr,.ib,.tp){opacity:0;pointer-events:none}
 .node[data-mode=stub]>.node-in>.card:hover .nm{color:var(--ink)}
 
 /* crew and jobs: the same shape, small */
@@ -254,10 +297,21 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
 .crew .cs{flex:none;font-size:10.5px;font-stretch:90%;color:color-mix(in srgb,var(--st) 80%,var(--ink));font-variant-numeric:tabular-nums;font-weight:700}
 .crew .cs.st-idle,.crew .cs.st-stopped{color:var(--ink-2)}
-.grp{margin-top:14px;height:26px;display:flex;align-items:center;gap:7px;padding-left:calc(var(--c) - 12px);color:var(--ink-2)}
-.grp .gb{width:24px;height:24px;flex:none;border-radius:50%;box-shadow:0 1px 2px #0008}
-.grp b{font-weight:700;font-stretch:90%;font-size:12px}
-.grp span{color:var(--ink-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* stowaways: their own small tree. The group has a full badge; each stowaway is the size of a crew row. */
+.rk-stow{--b:24px;--g:2px;--B:28px;--c:14px}
+.rk-stow>.node-in>.card{padding:3px 4px 3px 34px}
+.rk-stow>.node-in>.card .l1{height:22px}
+.rk-stow>.node-in>.card .nm{font-size:12px}
+.rk-stow>.node-in>.card .tp{flex:1;font-size:11px}
+.rk-stow[data-mode=stub]{--ew:calc(12px + var(--c) - var(--b)*.35)}
+.rk-stow[data-mode=stub]>.node-in>.card{padding-left:calc(var(--c) + var(--b)*.35 + 6px)}
+.rk-stow[data-mode=stub]>.node-in>.card .bdg{transform:scale(.7)}
+.grp{position:relative;margin-top:14px;height:var(--B);display:flex;align-items:center;gap:9px;padding-left:var(--g);color:var(--ink-2)}
+.grp::after{content:"";position:absolute;left:calc(var(--c) - .75px);top:calc(var(--g) + var(--b));bottom:0;border-left:1.5px solid var(--mt-stow)}
+.grp .gb{width:var(--b);height:var(--b);flex:none;border-radius:50%;box-shadow:0 1px 3px #0008}
+.grp .gt{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.grp b{font-weight:700;font-stretch:90%;font-size:13.5px;color:var(--ink);letter-spacing:.02em}
+.grp .gt span{color:var(--ink-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fix{font-family:var(--mono);font-size:10.5px;color:var(--ink)}
 
 /* ---------- ask panel (needs you) ---------- */
@@ -353,10 +407,11 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
 /* ---------- size adaptations (container, not viewport) ---------- */
 @container app (max-width:390px){
-  .body{--b:40px}
-  .card{padding-top:3px;padding-bottom:3px} .l1{gap:4px} .l2{height:18px}
-  .node.ribbed>.node-in>.card .l2{height:20px}
-  .ring .rk{display:none} .ring.rw .rk{display:inline}
+  .body,.hd{--b:40px}
+  .card{padding-top:2px;padding-bottom:2px} .l1{gap:4px;height:21px} .l2{height:21px}
+  .ib.sm{width:20px;height:19px}
+  .rk-stow{--b:24px}
+  .tabs{display:none} .fdrop{display:flex}
 }
 @container app (min-width:640px){
   .tree,.f-empty{max-width:620px;margin-inline:auto}
@@ -427,7 +482,8 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
     <symbol id="g-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></symbol>
     <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3h11.6L9.4 8.4v4.1l-2.8 1.3V8.4z"/></symbol>
     <symbol id="g-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 13.5 13.5"/></symbol>
-    <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
+    <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
+    <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.8"/><path d="M4.6 6.2l2.2 1.9-2.2 1.9M8.6 10.2h2.8"/></symbol>
     <symbol id="g-reset" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 5a3.3 3.3 0 1 1-1-2.4M8.5 1.2v2h-2"/></symbol>
   </defs>
 </svg>
@@ -449,12 +505,11 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
    <header class="hd" id="hd">
     <div class="hd1">
      <svg class="logo" viewBox="0 0 464 464" role="img" aria-label="Admiralty"><use href="#logo"/></svg>
+     <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
+     <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button>
      <span class="sp"></span>
-     <div class="rings" role="group" aria-label="Claude Code usage limits">
-      <span class="ring r5" id="lim5" tabindex="0"><span class="rk">5h</span><span class="gg"><span id="u5"></span></span></span>
-      <span class="ring rw" id="limW" tabindex="0"><span class="rk">Week</span><span class="gg"><span id="uW"></span></span></span>
-     </div>
-     <button class="menubtn" data-act="menu" aria-expanded="false" aria-label="Commands"><svg aria-hidden="true"><use href="#g-menu"/></svg></button>
+     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg" id="uPct"><span></span></span><span class="gg dial" id="uLeft"><span></span></span></button>
+     <button class="ib lg menubtn" data-act="menu" aria-expanded="false" aria-label="Commands"><svg aria-hidden="true"><use href="#g-menu"/></svg></button>
     </div>
     <div class="hd2">
      <div class="trow" id="trow" role="toolbar" aria-label="Filter toggles"></div>
@@ -472,6 +527,8 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
    <div class="ghosts" id="ghosts" aria-hidden="true"></div>
    <div class="scrim" id="scrim"></div>
+   <div class="pop" id="pop" role="listbox" aria-label="Fleets"></div>
+   <div class="upop" id="upop" role="status"></div>
 
 
    <section class="sheet" id="sheet" aria-label="Commands">
@@ -538,31 +595,31 @@ const ASK_INGEST={kind:'Question',q:'214 rows in the October batch are malformed
   why:'They all come from probe-07 between 02:10 and 02:40. The other 48,112 rows parsed cleanly.',
   replies:[['Skip and log them'],['Stop the import'],['Show me five examples']],ph:'Type an answer'};
 const FLEETS={
- MAIN:{root:{id:'admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'40m',topic:'1 crew busy',model:'opus',ctx:61,tin:912,tout:88,cost:14.2,folder:'~/fleets/main',sid:'a71c0e52',pane:'MAIN 1.1',kids:[
+ MAIN:{root:{id:'admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'40m',topic:'1 crew busy',model:'opus',ctx:61,tin:912,tout:88,cost:14.2,folder:'~/fleets/main',sid:'a71c0e52',pane:'w1:p1',kids:[
    {id:'scribe',rank:'crew',name:'minutes-scribe',state:'busy',age:'40s',topic:'Take the minutes of the fleet review'},
-   {id:'argos',rank:'commodore',name:'ARGOS',squad:'ARGOS',state:'busy',age:'30m',topic:"Reviewing BOLT's importer plan against the squadron brief",model:'opus',ctx:44,tin:640,tout:71,cost:9.85,folder:'~/TechDepot/Github/argos',sid:'c0de44aa',pane:'ARGOS 1.1',kids:[
-     {id:'bolt',rank:'ship',name:'BOLT',squad:'ARGOS',state:'busy',age:'50m',topic:'2 crew busy, 1 failed',err:true,model:'sonnet',ctx:88,tin:1840,tout:212,cost:6.42,folder:'~/TechDepot/Github/argos/bolt',sid:'3f9a2c1e',pane:'ARGOS 1.2',kids:[
+   {id:'argos',rank:'commodore',name:'ARGOS',squad:'ARGOS',state:'busy',age:'30m',topic:"Reviewing BOLT's importer plan against the squadron brief",model:'opus',ctx:44,tin:640,tout:71,cost:9.85,folder:'~/TechDepot/Github/argos',sid:'c0de44aa',pane:'w2:p1',kids:[
+     {id:'bolt',rank:'ship',name:'BOLT',squad:'ARGOS',state:'busy',age:'50m',topic:'2 crew busy, 1 failed',err:true,model:'sonnet',ctx:88,tin:1840,tout:212,cost:6.42,folder:'~/TechDepot/Github/argos/bolt',sid:'3f9a2c1e',pane:'w2:p2',kids:[
        {id:'bolt-cr',rank:'crew',name:'code-reviewer',state:'failed',age:'4m',topic:'review the importer diff'},
        {id:'bolt-gp',rank:'crew',name:'general-purpose',state:'busy',age:'1m',topic:'fix layout bug'},
        {id:'bolt-j7',rank:'job',name:'#7',state:'pending',age:'',topic:'importer: parser edge cases'}]},
-     {id:'boom',rank:'ship',name:'BOOM',squad:'ARGOS',state:'idle',age:'1h',topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass',model:'sonnet',ctx:35,tin:702,tout:96,cost:2.31,folder:'~/TechDepot/Github/argos/boom',sid:'77b1e0d4',pane:'ARGOS 1.3',kids:[
+     {id:'boom',rank:'ship',name:'BOOM',squad:'ARGOS',state:'idle',age:'1h',topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass',model:'sonnet',ctx:35,tin:702,tout:96,cost:2.31,folder:'~/TechDepot/Github/argos/boom',sid:'77b1e0d4',pane:'w2:p3',kids:[
        {id:'boom-tr',rank:'crew',name:'test-runner',state:'done',age:'42m',topic:'ran the probe log suite, 48 passed'}]},
-     {id:'ingest',rank:'ship',name:'INGEST',squad:'ARGOS',state:'busy',age:'3m',topic:'Indexing the October log batch',model:'haiku',ctx:23,tin:388,tout:41,cost:.37,folder:'~/TechDepot/Github/argos/ingest',sid:'1ab94f20',pane:'ARGOS 1.4',kids:[
+     {id:'ingest',rank:'ship',name:'INGEST',squad:'ARGOS',state:'busy',age:'3m',topic:'Indexing the October log batch',model:'haiku',ctx:23,tin:388,tout:41,cost:.37,folder:'~/TechDepot/Github/argos/ingest',sid:'1ab94f20',pane:'w2:p4',kids:[
        {id:'ingest-sp',rank:'crew',name:'general-purpose',state:'done',age:'1h',topic:'split the October batch into shards'}]}]},
-   {id:'kits',rank:'commodore',name:'KITS',squad:'KITS',state:'needs',age:'16m',topic:'permission prompt: run <code>nimitz rm ef22ef22</code>?',ask:ASK_KITS,model:'opus',ctx:52,tin:590,tout:64,cost:8.9,folder:'~/TechDepot/Github/kits',sid:'9e31b7c2',pane:'KITS 1.1',kids:[
+   {id:'kits',rank:'commodore',name:'KITS',squad:'KITS',state:'needs',age:'16m',topic:'permission prompt: run <code>nimitz rm ef22ef22</code>?',ask:ASK_KITS,model:'opus',ctx:52,tin:590,tout:64,cost:8.9,folder:'~/TechDepot/Github/kits',sid:'9e31b7c2',pane:'w3:p1',kids:[
      {id:'docs',rank:'ship',name:'DOCS',squad:'KITS',state:'stopped',age:'1h',topic:'Stopped after the docs build finished',model:'sonnet',ctx:12,tin:96,tout:14,cost:.42,folder:'~/TechDepot/Github/kits/docs',sid:'5d02aa61',pane:'none'},
-     {id:'pipeline',rank:'ship',name:'PIPELINE',squad:'KITS',state:'needs',age:'13m',topic:'question: ship the flaky test fix now or after the release?',ask:ASK_PIPE,model:'fable',ctx:37,tin:455,tout:58,cost:1.96,folder:'~/TechDepot/Github/kits/pipeline',sid:'e8f4410b',pane:'KITS 1.3'}]}]},
+     {id:'pipeline',rank:'ship',name:'PIPELINE',squad:'KITS',state:'needs',age:'13m',topic:'question: ship the flaky test fix now or after the release?',ask:ASK_PIPE,model:'fable',ctx:37,tin:455,tout:58,cost:1.96,folder:'~/TechDepot/Github/kits/pipeline',sid:'e8f4410b',pane:'w3:p3'}]}]},
   stow:[
    {id:'probe',rank:'stow',name:'one-off probe',state:'dead',age:'1d',fix:'nimitz rm ef22ef22',err:true,folder:'/tmp/probe',sid:'ef22ef22',pane:'none'},
-   {id:'lead',rank:'stow',name:'[KITS]-LEAD',state:'legacy',age:'8h',fix:'nimitz adopt ab99ab9',folder:'~/TechDepot/Github/kits',sid:'ab99ab90',pane:'KITS 2.1'}]},
- FORGE:{root:{id:'f-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'3h',topic:'Nothing queued',model:'opus',ctx:18,tin:120,tout:12,cost:1.9,folder:'~/fleets/forge',sid:'f0a11c3e',pane:'FORGE 1.1',kids:[
-   {id:'smithy',rank:'commodore',name:'SMITHY',squad:'SMITHY',state:'idle',age:'3h',topic:'Squadron brief is up to date',model:'sonnet',ctx:22,tin:140,tout:16,cost:.61,folder:'~/TechDepot/Github/forge',sid:'f1b22d4f',pane:'SMITHY 1.1',kids:[
-     {id:'anvil',rank:'ship',name:'ANVIL',squad:'SMITHY',state:'idle',age:'2h',topic:'Merged the mesh exporter cleanup',model:'sonnet',ctx:41,tin:520,tout:60,cost:1.74,folder:'~/TechDepot/Github/forge/anvil',sid:'f2c33e50',pane:'SMITHY 1.2'},
-     {id:'tongs',rank:'ship',name:'TONGS',squad:'SMITHY',state:'idle',age:'5h',topic:'Waiting for the next job',model:'haiku',ctx:9,tin:60,tout:7,cost:.08,folder:'~/TechDepot/Github/forge/tongs',sid:'f3d44f61',pane:'SMITHY 1.3'}]}]},stow:[]},
- LAB:{root:{id:'l-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'1h',topic:'1 ship busy',model:'opus',ctx:27,tin:210,tout:25,cost:3.1,folder:'~/fleets/lab',sid:'1ab0c0de',pane:'LAB 1.1',kids:[
-   {id:'bench',rank:'commodore',name:'BENCH',squad:'BENCH',state:'idle',age:'50m',topic:'Handed the sweep to ASSAY',model:'sonnet',ctx:31,tin:240,tout:22,cost:.84,folder:'~/TechDepot/Github/lab',sid:'1ab1d1ef',pane:'BENCH 1.1',kids:[
-     {id:'assay',rank:'ship',name:'ASSAY',squad:'BENCH',state:'busy',age:'12m',topic:'Running the shader permutation sweep, 212 of 600',model:'fable',ctx:58,tin:910,tout:120,cost:2.2,folder:'~/TechDepot/Github/lab/assay',sid:'1ab2e2f0',pane:'BENCH 1.2'},
-     {id:'flask',rank:'ship',name:'FLASK',squad:'BENCH',state:'idle',age:'4h',topic:'Notes filed to the knowledge base',model:'haiku',ctx:14,tin:80,tout:9,cost:.11,folder:'~/TechDepot/Github/lab/flask',sid:'1ab3f301',pane:'BENCH 1.3'}]}]},stow:[]}
+   {id:'lead',rank:'stow',name:'[KITS]-LEAD',state:'legacy',age:'8h',fix:'nimitz adopt ab99ab9',folder:'~/TechDepot/Github/kits',sid:'ab99ab90',pane:'w3:p5'}]},
+ FORGE:{root:{id:'f-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'3h',topic:'Nothing queued',model:'opus',ctx:18,tin:120,tout:12,cost:1.9,folder:'~/fleets/forge',sid:'f0a11c3e',pane:'w4:p1',kids:[
+   {id:'smithy',rank:'commodore',name:'SMITHY',squad:'SMITHY',state:'idle',age:'3h',topic:'Squadron brief is up to date',model:'sonnet',ctx:22,tin:140,tout:16,cost:.61,folder:'~/TechDepot/Github/forge',sid:'f1b22d4f',pane:'w5:p1',kids:[
+     {id:'anvil',rank:'ship',name:'ANVIL',squad:'SMITHY',state:'idle',age:'2h',topic:'Merged the mesh exporter cleanup',model:'sonnet',ctx:41,tin:520,tout:60,cost:1.74,folder:'~/TechDepot/Github/forge/anvil',sid:'f2c33e50',pane:'w5:p2'},
+     {id:'tongs',rank:'ship',name:'TONGS',squad:'SMITHY',state:'idle',age:'5h',topic:'Waiting for the next job',model:'haiku',ctx:9,tin:60,tout:7,cost:.08,folder:'~/TechDepot/Github/forge/tongs',sid:'f3d44f61',pane:'w5:p3'}]}]},stow:[]},
+ LAB:{root:{id:'l-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'1h',topic:'1 ship busy',model:'opus',ctx:27,tin:210,tout:25,cost:3.1,folder:'~/fleets/lab',sid:'1ab0c0de',pane:'w6:p1',kids:[
+   {id:'bench',rank:'commodore',name:'BENCH',squad:'BENCH',state:'idle',age:'50m',topic:'Handed the sweep to ASSAY',model:'sonnet',ctx:31,tin:240,tout:22,cost:.84,folder:'~/TechDepot/Github/lab',sid:'1ab1d1ef',pane:'w7:p1',kids:[
+     {id:'assay',rank:'ship',name:'ASSAY',squad:'BENCH',state:'busy',age:'12m',topic:'Running the shader permutation sweep, 212 of 600',model:'fable',ctx:58,tin:910,tout:120,cost:2.2,folder:'~/TechDepot/Github/lab/assay',sid:'1ab2e2f0',pane:'w7:p2'},
+     {id:'flask',rank:'ship',name:'FLASK',squad:'BENCH',state:'idle',age:'4h',topic:'Notes filed to the knowledge base',model:'haiku',ctx:14,tin:80,tout:9,cost:.11,folder:'~/TechDepot/Github/lab/flask',sid:'1ab3f301',pane:'w7:p3'}]}]},stow:[]}
 };
 const ST={needs:['needs','needs you'],busy:['busy','busy'],idle:['idle','idle'],stopped:['stopped','stopped'],dead:['error','dead'],legacy:['warn','legacy, live'],failed:['error','failed'],pending:['warn','pending'],done:['idle','done']};
 const ICON={admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stowaway',grp:'stowaway'};
@@ -589,7 +646,7 @@ const RANKNAME={admiral:'Admiral',commodore:'Commodore',ship:'Ship',stow:'Stowaw
 /* ---------------- state ---------------- */
 const FL=Object.keys(FLEETS);
 const S={fleets:new Set(['MAIN']),view:P.get('view')==='needs'?'needs':'fleet',open:new Set(),folded:new Set(),peek:new Set(),
-  f:{state:new Set(),flagged:false,stow:true,done:false,ships:false,pane:false,q:''},search:false,live:!STATIC};
+  f:{state:new Set(),flagged:false,stow:true,done:false,q:''},search:false,live:!STATIC};
 const shownFleets=()=>S.f.q?FL:FL.filter(f=>S.fleets.has(f));   /* search looks in every fleet */
 let N={},roots=[];
 const ico=(id,cls)=>`<svg class="${cls||''}" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -599,19 +656,28 @@ const isMember=d=>d.rank==='admiral'||d.rank==='commodore'||d.rank==='ship'||d.r
 const allMembers=fl=>{const out=[];const w=d=>{if(isMember(d))out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);FLEETS[fl].stow.forEach(w);return out};
 
 /* ---------------- build (once per fleet; afterwards the DOM is only patched, so CSS can animate it) ---------------- */
-function pathOf(d){const F=d.fleet;
-  if(d.rank==='admiral')return[F+'/','ADMIRAL'];
-  if(d.rank==='commodore')return[F+'/'+d.squad+'/','COMMODORE'];
-  if(d.rank==='ship')return[F+'/'+d.squad+'/',d.name];
-  return['',d.name];}
+function pathHTML(d){
+  const pf=`<span class="pp pf">${d.fleet}/</span>`;
+  if(d.rank==='admiral')return pf+'<span class="nm">ADMIRAL</span>';
+  if(d.rank==='commodore')return pf+`<span class="ps">${esc(d.squad)}</span><span class="psl">/</span><span class="nm">COMMODORE</span>`;   /* the commodore line is the squadron's name */
+  if(d.rank==='ship')return pf+`<span class="pp">${esc(d.squad)}/</span><span class="nm">${esc(d.name)}</span>`;
+  return `<span class="nm">${esc(d.name)}</span>`;}
+const CLOCK='<i class="rg dial"></i>';
 function cardHTML(d){
-  const stow=d.rank==='stow',com=d.rank==='commodore',pt=pathOf(d);
+  const stow=d.rank==='stow',com=d.rank==='commodore';
+  const head=`<span class="path">${pathHTML(d)}</span><span class="sst"><i class="dot"></i></span><span class="sr sl"></span>`;
+  const age=`<span class="mtr mage">${CLOCK}<span class="av"></span></span>`;
+  const pane=`<button class="ib sm pane" data-act="pane">${ico('g-pane')}</button>`;
+  const exp=`<button class="ib sm chev" data-act="open" aria-expanded="false" aria-label="Details for ${esc(d.name)}">${ico('g-chev')}</button>`;
+  if(stow)return `<article class="card"><span class="bdg">${bx(d.rank,RANKNAME[d.rank])}</span>
+   <div class="l1">${head}<span class="tp"></span>${age}${pane}${exp}</div>
+   <div class="fold f-ask"><div class="askw"></div></div>
+   <div class="fold f-det"><div class="detw"></div></div>
+  </article>`;
   return `<article class="card">${com?'<i class="tail"></i>':''}<span class="bdg">${bx(d.rank,RANKNAME[d.rank])}</span>
-   ${com?`<button class="tog" data-act="fold" aria-expanded="true">${ico('g-chev')}</button>`:''}
-   <div class="l1"><span class="path"><span class="pp">${esc(pt[0])}</span><span class="nm">${esc(pt[1])}</span></span><span class="sst"><i class="dot"></i></span><span class="sr sl"></span><span class="sp"></span>
-    ${stow?'':'<span class="gg ctx"><span class="cv"></span></span>'}<span class="gg age"><span class="av"></span></span>
-    <button class="chev" data-act="open" aria-expanded="false" aria-label="Details for ${esc(d.name)}">${ico('g-chev')}</button></div>
-   <div class="fold f-l2"><div><div class="l2">${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span></div></div></div>
+   ${com?`<button class="ib tog" data-act="fold" aria-expanded="true">${ico('g-chev')}</button>`:''}
+   <div class="l1">${head}<span class="sp"></span><span class="mtr mctx"><i class="rg"></i><span class="cv"></span></span>${age}${pane}</div>
+   <div class="fold f-l2"><div><div class="l2">${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span>${exp}</div></div></div>
    <div class="fold f-ask"><div class="askw"></div></div>
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
@@ -622,10 +688,10 @@ function buildNode(d,parent,fleet){
   const n={d,el:li,parent,kids:[],member:isMember(d),group:d.rank==='grp',mode:'card'};
   let inner;
   if(n.member)inner=cardHTML(d);
-  else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow')}</span><b>Stowaways</b><span>sessions with no nimitz labels</span></div>`;
+  else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
   else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="ct"></span><span class="cs"><span class="cl"></span></span></div>`;
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
-  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.ctx',li),tp:$('.tp',li),age:$('.age',li),chev:$('.chev',li),tog:$('.tog',li),
+  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),tp:$('.tp',li),age:$('.mage',li),pane:$('.pane',li),chev:$('.chev',li),tog:$('.tog',li),
     l2:$('.f-l2',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
   N[d.id]=n;
   if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n,fleet);n.kids.push(c);ul.appendChild(c.el)});}
@@ -654,10 +720,11 @@ function sync(n){
   }
   const q=n.q;
   n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.sl.textContent=', '+st[1]+' '+d.age;
-  if(q.ctx){q.ctx.classList.toggle('hot',d.ctx>=80);q.ctx.style.setProperty('--p',d.ctx);$('.cv',q.ctx).textContent=d.ctx;q.ctx.title='Context window '+d.ctx+'% used';}
-  q.age.style.setProperty('--p',Math.min(100,Math.max(4,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title=st[1]+' for '+d.age+' (the dial is one hour)';
+  if(q.ctx){q.ctx.classList.toggle('hot',d.ctx>=80);$('.rg',q.ctx).style.setProperty('--p',d.ctx);$('.cv',q.ctx).textContent=d.ctx+'%';q.ctx.title='Context window: '+d.ctx+'% used';}
+  $('.rg',q.age).style.setProperty('--p',Math.min(100,Math.max(6,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title='Run time: '+st[1]+' for '+d.age+' (the dial is one hour)';
+  const hp=!!d.pane&&d.pane!=='none';q.pane.disabled=!hp;q.pane.title=hp?'Jump to Herdr pane '+d.pane:'No pane';q.pane.setAttribute('aria-label',q.pane.title);
   if(d.rank==='commodore'){q.tp.innerHTML=d.topic;
-  }else if(d.rank==='stow'){q.tp.innerHTML='Fix: <span class="fix">'+esc(d.fix)+'</span>';}
+  }else if(d.rank==='stow'){q.tp.innerHTML='<span class="fix">'+esc(d.fix)+'</span>';}
   else q.tp.innerHTML=d.topic;
   q.tp.title=q.tp.textContent;
   // ask panel
@@ -693,15 +760,50 @@ function fleetSum(f){const m=allMembers(f);return{live:m.filter(x=>x.state!=='st
 const isErr=m=>!!m.err||m.state==='dead';
 const isFlagged=m=>m.state==='needs'||isErr(m)||m.state==='legacy';
 const oldDone=d=>d.state==='done'&&mins(d.age)>30;
-function setLim(k,v){v=Math.max(0,Math.min(100,Math.round(v)));const el=$('#lim'+k);$('#u'+k).textContent=v+'%';$('.gg',el).style.setProperty('--p',v);
-  el.classList.toggle('hot',v>=80&&v<95);el.classList.toggle('crit',v>=95);el.dataset.v=v;
-  el.title=k==='5'?'5-hour limit: '+v+'% used, resets in 1h 52m':'Weekly limit: '+v+'% used, resets Thu 09:00';el.setAttribute('aria-label',el.title);}
-/* the toggle row: built once, then only pressed states and counts are patched */
-const TOG=[['flagged','Flagged','Only rows with an issue or waiting on you'],['stow','Stowaways','Show sessions with no nimitz labels'],['done','Done crew','Show crew that finished over 30 minutes ago'],['ships','Ships only','Hide admirals, commodores and stowaways'],['pane','Has pane','Only members attached to a pane']];
+/* usage: the pair shows the weekly limit, or the 5-hour one once that reaches 80% */
+const U={wk:38,wkLeft:'2d',wkLeftP:37,wkReset:'Thu 09:00, in 2d 14h',h5:64,h5Left:'1h52',h5LeftP:37,h5Reset:'in 1h 52m'};
+const lvl=v=>v>=95?'crit':v>=80?'hot':'';
+function paintUsage(){
+  const five=U.h5>=80,v=five?U.h5:U.wk,pc=$('#uPct'),lf=$('#uLeft');
+  pc.className='gg '+lvl(v);pc.style.setProperty('--p',v);pc.firstElementChild.textContent=v+'%';
+  lf.style.setProperty('--p',five?U.h5LeftP:U.wkLeftP);lf.firstElementChild.textContent=five?U.h5Left:U.wkLeft;
+  const t=(five?'5-hour':'Weekly')+' limit: '+v+'% used, resets '+(five?U.h5Reset:U.wkReset);
+  $('#usage').title=t+'. Click for both limits.';$('#usage').setAttribute('aria-label','Claude Code usage. '+t);
+  $('#upop').innerHTML=`<p class="${lvl(U.wk)}"><b>Weekly</b><i>${U.wk}%</i><span>resets ${U.wkReset}</span></p><p class="${lvl(U.h5)}"><b>5-hour</b><i>${U.h5}%</i><span>resets ${U.h5Reset}</span></p>`
+    +`<span class="note">${five?'The rings show the 5-hour limit: it is at '+U.h5+'% and will bite first.':'The rings show the weekly limit. They switch to the 5-hour limit when it reaches 80%.'}</span>`;
+}
+function paintTabs(){
+  const F=S.f.q?null:[...S.fleets][0];
+  const inner=f=>{const c=fleetSum(f);return `<b>${f}</b><span class="fn ${c.need?'nb-needs':c.err?'nb-error':''}">${c.need||c.err||''}</span>`};
+  const words=f=>{const c=fleetSum(f);return [c.need&&c.need+' need you',c.err&&c.err+' with errors'].filter(Boolean).join(', ')||'nothing waiting'};
+  $('#tabs').innerHTML=FL.map((f,i)=>`<button class="ftab" role="tab" data-fleet="${f}" aria-selected="${f===F}" aria-label="Fleet ${f}: ${words(f)}" title="Fleet ${f} (key ${i+1})">${inner(f)}</button>`).join('');
+  const cur=[...S.fleets][0];
+  $('#fdrop').innerHTML=inner(cur)+ico('g-chev','cv');$('#fdrop').setAttribute('aria-label','Fleet '+cur+': '+words(cur)+'. Switch fleet');
+  $('#pop').innerHTML=FL.map(f=>`<button role="option" data-fleet="${f}" aria-selected="${f===cur}">${inner(f)}<span class="w">${fleetSum(f).live} live</span></button>`).join('');
+}
+/* the TUI's FleetState scale (crates/admiralty/src/view.rs), applied to a squadron with its commodore standing in for the admiral */
+function groupState(ms,head){
+  if(ms.some(m=>m.elsewhere))return'elsewhere';
+  if(ms.some(m=>m.state==='needs'))return'needs';
+  if(ms.some(isErr))return'broken';
+  const live=m=>m.state!=='stopped'&&m.state!=='dead';
+  if(!ms.some(live))return'inactive';
+  if(!live(head))return'noadmiral';
+  return ms.some(m=>m.state==='busy')?'busy':'idle';
+}
+function stateOf(d){
+  if(d.rank==='stow')return null;
+  const all=allMembers(d.fleet).filter(m=>m.rank!=='stow');
+  if(d.rank==='admiral')return groupState(all,d);
+  const ms=all.filter(m=>m.squad===d.squad);return groupState(ms,ms.find(m=>m.rank==='commodore')||d);
+}
+/* the toggle row: filtering conditions only. Built once, then only pressed states and counts are patched */
+const FST=[['broken','broken','error','An error anywhere in the squadron'],['busy','busy','busy','Something is working, nothing is wrong'],['idle','idle','idle','Live and waiting'],
+  ['noadmiral','no admiral','stopped','The admiral or commodore is not live'],['inactive','inactive','off','Nothing is live'],['elsewhere','elsewhere','unk','Not deployed on this machine']];
+const TOG=[['flagged','Flagged','Only rows with an issue or waiting on you'],['stow','Stowaways','Show sessions with no nimitz labels'],['done','Done crew','Show crew that finished over 30 minutes ago']];
 function buildToggles(){
-  $('#trow').innerHTML=`<button class="tg tg-needs" data-t="needs" aria-pressed="false" title="Fold the fleet down to what is waiting on you">Needs you <span class="cnt" id="cnt">0</span></button><i class="sep"></i>`
-   +FL.map((f,i)=>`<button class="tg tg-fleet" data-tf="${f}" aria-pressed="false" title="Show fleet ${f} (key ${i+1})">${bx('admiral')}<b>${f}</b><span class="n"></span></button>`).join('')+'<i class="sep"></i>'
-   +[['busy','busy'],['idle','idle'],['stopped','stopped'],['error','error']].map(([k,l])=>`<button class="tg st-${k}" data-ts="${k}" aria-pressed="false"><i class="dot"></i>${l}<span class="n"></span></button>`).join('')+'<i class="sep"></i>'
+  $('#trow').innerHTML=`<button class="tg tg-needs" data-t="needs" aria-pressed="false" title="Fold the fleet down to what is waiting on you">Needs you <span class="cnt" id="cnt">0</span></button>`
+   +FST.map(t=>`<button class="tg st-${t[2]}" data-ts="${t[0]}" aria-pressed="false" title="${t[3]}"><i class="dot"></i>${t[1]}<span class="n"></span></button>`).join('')+'<i class="sep"></i>'
    +TOG.map(t=>`<button class="tg" data-t="${t[0]}" aria-pressed="false" title="${t[2]}">${t[1]}<span class="n"></span></button>`).join('')
    +`<span class="tsearch" id="tsearch"><button class="tg tg-ic" data-t="search" aria-pressed="false" aria-label="Search every fleet by name" title="Search every fleet (key /)">${ico('g-search')}</button><input id="q" type="search" placeholder="Name, any fleet" aria-label="Search every fleet by name"></span>`;
   $('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();paint();});
@@ -709,23 +811,21 @@ function buildToggles(){
 function paintToggles(){
   const shown=shownFleets(),mem=shown.flatMap(allMembers),f=S.f,press=(sel,on)=>$(sel).setAttribute('aria-pressed',!!on);
   press('[data-t=needs]',S.view==='needs');
-  FL.forEach(fl=>{const b=$('[data-tf='+fl+']'),c=fleetSum(fl),n=$('.n',b);b.setAttribute('aria-pressed',S.fleets.has(fl));
-    n.textContent=c.need||c.err||'';n.className='n'+(c.need?' nb-needs':c.err?' nb-error':'');
-    b.setAttribute('aria-label','Fleet '+fl+', '+c.live+' live'+(c.need?', '+c.need+' need you':'')+(c.err?', '+c.err+' with errors':''));});
-  $$('[data-ts]').forEach(b=>{const v=b.dataset.ts;b.setAttribute('aria-pressed',f.state.has(v));$('.n',b).textContent=mem.filter(m=>v==='error'?isErr(m):m.state===v).length||'';});
+  const sq=mem.filter(m=>m.rank==='commodore').map(stateOf);
+  $$('[data-ts]').forEach(b=>{const v=b.dataset.ts;b.setAttribute('aria-pressed',f.state.has(v));$('.n',b).textContent=sq.filter(x=>x===v).length||'';});
   const crew=[];shown.forEach(fl=>{const w=d=>{if(d.rank==='crew'&&oldDone(d))crew.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root)});
   const cnt={flagged:mem.filter(isFlagged).length,stow:mem.filter(m=>m.rank==='stow').length,done:crew.length?'+'+crew.length:''};
   TOG.forEach(t=>{const b=$('[data-t='+t[0]+']');b.setAttribute('aria-pressed',!!f[t[0]]);$('.n',b).textContent=cnt[t[0]]||'';});
   const son=S.search||!!f.q;press('[data-t=search]',son);$('#tsearch').classList.toggle('on',son);$('#q').inert=!son;
   $('#flHead').innerHTML='Fleets: '+FL.map(fl=>{const c=fleetSum(fl),t=fl+' '+c.live+' of '+allMembers(fl).length+' live';return S.fleets.has(fl)?'<b>'+t+'</b>':t}).join(', ');
+  $('#body').classList.toggle('multi',shown.length>1);
+  paintTabs();
 }
-const filterOn=()=>S.f.state.size||S.f.flagged||S.f.ships||S.f.pane||S.f.q;
+const filterOn=()=>S.f.state.size||S.f.flagged||S.f.q;
 function matches(d){
   const f=S.f;
-  if(f.state.size){let ok=f.state.has(d.state);if(f.state.has('error')&&isErr(d))ok=true;if(!ok)return false;}
+  if(f.state.size&&!f.state.has(stateOf(d)))return false;
   if(f.flagged&&!isFlagged(d))return false;
-  if(f.ships&&d.rank!=='ship')return false;
-  if(f.pane&&!(d.pane&&d.pane!=='none'))return false;
   if(f.q){const t=(d.fleet+'/'+(d.squad||'')+'/'+d.name+' '+(d.fix||'')).toLowerCase();if(!t.includes(f.q.toLowerCase()))return false;}
   return true;
 }
@@ -819,7 +919,7 @@ function paint(){
     if(d.rank==='commodore')ribSync(n);
     const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);
     el.classList.toggle('open',open);n.q.chev.setAttribute('aria-expanded',open);
-    setFold(n.q.l2,shown);
+    if(n.q.l2)setFold(n.q.l2,shown);
     setFold(n.q.det,open);
     setFold(n.q.ask,!!d.ask&&(n.mode==='ask'||open));
     n.q.card.title=n.mode==='stub'?'Show '+d.name:'';
@@ -841,8 +941,8 @@ function paint(){
 
 /* ---------------- actions ---------------- */
 function setView(v){if(S.view===v)return;$('#body').scrollTop=0;change(()=>{S.view=v;S.peek.clear();});}
-function clearFilters(){const f=S.f;f.state.clear();f.flagged=f.ships=f.pane=false;f.stow=true;f.q='';S.search=false;$('#q').value='';paint();}
-function toggleFleet(f){if(S.fleets.has(f)){if(S.fleets.size===1)return toast('At least one fleet stays on');S.fleets.delete(f);}else S.fleets.add(f);paint();}
+function clearFilters(){const f=S.f;f.state.clear();f.flagged=false;f.stow=true;f.q='';S.search=false;$('#q').value='';paint();}
+function switchFleet(f){closeMenu();if(!FLEETS[f])return;if(S.fleets.has(f)&&!S.f.q)return;S.fleets=new Set([f]);S.peek.clear();if(S.f.q){S.f.q='';S.search=false;$('#q').value='';}$('#body').scrollTop=0;paint();}
 let barT;
 function toast(msg){const b=$('#barb');b.className='bar-b on';b.innerHTML=`<div class="toast">${ico('g-tick')}<span>${esc(msg)}</span></div>`;clearTimeout(barT);barT=setTimeout(()=>b.classList.remove('on'),2400);}
 function confirmAct(title,body,label,run){const b=$('#barb');clearTimeout(barT);b.className='bar-b confirm on';b.setAttribute('role','alertdialog');
@@ -877,7 +977,9 @@ function fleetCmd(c){
 }
 
 /* overlays */
-function closeMenu(){$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');$('.menubtn').setAttribute('aria-expanded',false);$('#sheet').inert=true;}
+function closeMenu(){['#sheet','#pop','#upop','#scrim'].forEach(x=>$(x).classList.remove('on'));$('.menubtn').setAttribute('aria-expanded',false);$('#fdrop').setAttribute('aria-expanded',false);$('#usage').setAttribute('aria-expanded',false);$('#sheet').inert=true;$('#pop').inert=true;}
+function openFleets(){closeMenu();$('#pop').inert=false;$('#pop').classList.add('on');$('#scrim').classList.add('on');$('#fdrop').setAttribute('aria-expanded',true);}
+function openUsage(){closeMenu();$('#upop').classList.add('on');$('#scrim').classList.add('on');$('#usage').setAttribute('aria-expanded',true);}
 function openMenu(){closeMenu();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.menubtn').setAttribute('aria-expanded',true);}
 let palItems=[],palSel=0,palPrompt=null;
 function palActions(){
@@ -885,7 +987,7 @@ function palActions(){
   [['Up: start every member','up'],['Bring back','back'],['Sweep stale copies','sweep'],['Layout workspaces and tabs','layout'],['New fleet','newfleet'],['New squadron','newsquad'],['New ship','newship'],['Ask the knowledge base','kbask'],['Add a knowledge base note','kbnote']]
     .forEach(([l,c])=>a.push([l,'fleet '+[...S.fleets].join(', '),()=>fleetCmd(c)]));
   a.push(['Remove a machine','danger',()=>fleetCmd('rmmachine'),1]);
-  FL.forEach(f=>a.push([(S.fleets.has(f)?'Hide':'Show')+' fleet '+f,'toggle',()=>toggleFleet(f)]));
+  FL.forEach(f=>a.push(['Switch to fleet '+f,'fleet',()=>switchFleet(f)]));
   shownFleets().flatMap(allMembers).forEach(d=>{a.push(['Open '+d.name,RANKNAME[d.rank],()=>memberCmd(d,'open')]);
     if(d.rank!=='stow'){a.push(['Relaunch '+d.name,RANKNAME[d.rank],()=>memberCmd(d,'relaunch')]);a.push(['Stop '+d.name,'danger',()=>memberCmd(d,'stop'),1]);}
     else{a.push(['Adopt '+d.name,'Stowaway',()=>memberCmd(d,'adopt')]);a.push(['Remove '+d.name,'danger',()=>memberCmd(d,'remove'),1]);}});
@@ -906,7 +1008,7 @@ function runPal(i){if(palPrompt){const v=$('#palq').value.trim();if(!v)return;cl
 const app=$('#app');
 app.addEventListener('click',e=>{
   const t=e.target;
-  const tf=t.closest('[data-tf]');if(tf)return toggleFleet(tf.dataset.tf);
+  const fl=t.closest('[data-fleet]');if(fl)return switchFleet(fl.dataset.fleet);
   const ts=t.closest('[data-ts]');if(ts){const s=S.f.state,v=ts.dataset.ts;s.has(v)?s.delete(v):s.add(v);return paint();}
   const tg=t.closest('[data-t]');
   if(tg){const k=tg.dataset.t;
@@ -926,6 +1028,9 @@ app.addEventListener('click',e=>{
   const nodeEl=t.closest('.node'),n=nodeEl&&N[nodeEl.dataset.id];
   if(act){switch(act.dataset.act){
     case'menu':return $('#sheet').classList.contains('on')?closeMenu():openMenu();
+    case'fleets':return $('#pop').classList.contains('on')?closeMenu():openFleets();
+    case'usage':return $('#upop').classList.contains('on')?closeMenu():openUsage();
+    case'pane':if(n)toast('Jumping to pane '+n.d.pane);return;
     case'clear':return clearFilters();
     case'open':if(n)toggleOpen(n);return;
     case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
@@ -944,7 +1049,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if($('#pal').classList.contains('on'))return closePal();if($('#barb').classList.contains('confirm')&&$('#barb').classList.contains('on'))return $('#barb').classList.remove('on');closeMenu();}
   const typing=/^(INPUT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
   if(!typing&&!e.metaKey&&!e.ctrlKey&&!$('#pal').classList.contains('on')){
-    if(FL[+e.key-1])return toggleFleet(FL[+e.key-1]);      /* 1, 2, 3: the fleet toggles */
+    if(FL[+e.key-1])return switchFleet(FL[+e.key-1]);      /* 1, 2, 3: the fleets, as in the TUI */
     if(e.key==='/'){e.preventDefault();return $('[data-t=search]').click();}
   }
   if($('#pal').classList.contains('on')){
@@ -962,7 +1067,7 @@ function live(){
   const boom=N.boom,ing=N.ingest,gp=N['bolt-gp'];
   const step=tick%6;
   if(step===1&&boom&&boom.d.state==='idle'){boom.d.state='busy';boom.d.age='now';boom.d.topic='Writing the retention test for rotated probe logs';sync(boom);}
-  if(step===2){setLim('5',Math.min(99,+$('#lim5').dataset.v+1));if(gp&&gp.d.state==='busy'){gp.d.age='2m';sync(gp);}}
+  if(step===2){U.h5=Math.min(99,U.h5+1);paintUsage();if(gp&&gp.d.state==='busy'){gp.d.age='2m';sync(gp);}}
   if(step===3&&ing&&ing.d.state==='busy'&&!ing.d.asked){ing.d.asked=true;ing.d.state='needs';ing.d.age='now';ing.d.topic='question: 214 malformed rows, skip them or stop the import?';ing.d.ask=ASK_INGEST;sync(ing);
     paint();const c=ing.q.card;c.classList.remove('ping');void c.offsetWidth;c.classList.add('ping');const b=$('#cnt');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');return;}
   if(step===4&&boom&&boom.d.state==='busy'&&boom.d.age==='now'){boom.d.state='idle';boom.d.age='now';boom.d.topic='Committed 8c41d07: retention test added; 49/49 tests pass';sync(boom);}
@@ -978,12 +1083,13 @@ $('#liveBtn').onclick=e=>{S.live=!S.live;e.currentTarget.setAttribute('aria-pres
 if(P.get('w')||P.get('h'))setSize(+P.get('w')||420,+P.get('h')||900);
 if(P.get('open'))P.get('open').split(',').forEach(id=>S.open.add(id.toLowerCase()));
 if(P.get('fold'))P.get('fold').split(',').forEach(id=>S.folded.add(id.toLowerCase()));
-/* static mode: on=needs,busy,idle,stopped,error,flagged,done,ships,pane,search  off=stow  fleets=main,forge  q=bolt */
+/* static mode: on=needs,broken,busy,idle,noadmiral,inactive,elsewhere,flagged,done,search  off=stow  fleet=forge  q=bolt */
 const csv=k=>(P.get(k)||'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean);
-csv('state').concat(csv('on')).forEach(v=>{if(v==='needs')S.view='needs';else if(['busy','idle','stopped','error'].includes(v))S.f.state.add(v);else if(v==='search')S.search=true;else if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=true;});
+csv('state').concat(csv('on')).forEach(v=>{if(v==='needs')S.view='needs';else if(FST.some(t=>t[0]===v))S.f.state.add(v);else if(v==='search')S.search=true;else if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=true;});
 csv('off').forEach(v=>{if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=false;});
-const pf=csv('fleets').concat(csv('fleet')).map(v=>v.toUpperCase()).filter(v=>FLEETS[v]);if(pf.length)S.fleets=new Set(pf);
+const pf=csv('fleet').concat(csv('fleets')).map(v=>v.toUpperCase()).filter(v=>FLEETS[v]);if(pf.length)S.fleets=new Set([pf[0]]);
 if(P.get('q')){S.f.q=P.get('q');S.search=true;}
+if(P.get('u5'))U.h5=+P.get('u5');if(P.get('wk'))U.wk=+P.get('wk');
 buildToggles();if(S.f.q)$('#q').value=S.f.q;
 closeMenu();
 buildFleet();
@@ -991,7 +1097,9 @@ if(P.get('answered'))P.get('answered').split(',').forEach(id=>{const n=N[id];if(
 paint();
 new ResizeObserver(()=>app.style.setProperty('--hd-h',$('#hd').offsetHeight+'px')).observe($('#hd'));
 new ResizeObserver(()=>layoutRibs()).observe($('#body'));
-setLim('5',P.get('u5')||64);setLim('W',P.get('wk')||38);
+paintUsage();
+if(P.get('drop'))openFleets();
+if(P.get('usage'))openUsage();
 if(P.get('menu'))openMenu();
 if(S.search){const r=$('#trow');r.scrollLeft=r.scrollWidth;}
 if(P.get('tx'))$('#trow').scrollLeft=+P.get('tx');   /* static mode: scroll the toggle row */
