@@ -9,7 +9,7 @@ use std::time::Duration;
 use admiralty::actions::Ctx;
 use admiralty::app::App;
 use admiralty::data::{load_fixture_file, Bundle, CoreSource, DataSource, FixtureSource};
-use admiralty::{fixtures, frames, herdr_plugin, render, run};
+use admiralty::{fixtures, frames, herdr_plugin, render, run, web};
 
 const USAGE: &str = "usage:
   admiralty [--sandbox DIR | --demo | --demo-monitor | --fixture FILE] [--interval SECS] [--exit-after-jump]
@@ -17,6 +17,8 @@ const USAGE: &str = "usage:
        [--ansi]                     with its colours (24-bit ANSI)
        [--height N]                 the whole screen N rows tall, as the TUI draws it
        [--select ID [--detail]]     the cursor on a row (`MAIN/ARGOS/BOLT` or a row id `M:MAIN/ARGOS/BOLT`), its actions menu (`x`) open, the row's detail below it
+  admiralty serve [--port N] [--token T] [--interval SECS] [--open] [--sandbox DIR | --demo | --fixture FILE]
+                                     the side-panel web GUI on 127.0.0.1 (port 7690; 0 picks a free one)
   admiralty sandbox create [--herdr]|env DIR                             a fake world (fake claude, optional fake herdr)
   admiralty herdr toggle|watch|rezoom OVERLAY TAB                         the Herdr plugin's action, overlay pane, and zoom restore
 
@@ -72,17 +74,21 @@ fn main() -> ExitCode {
     let (mut ansi, mut height, mut select, mut detail): (bool, Option<u16>, Option<String>, bool) = (false, None, None, false);
     let mut interval = 2.0f64;
     let mut source = Source::Core;
+    let (mut serve, mut port, mut token, mut open_browser, mut sandboxed): (bool, u16, Option<String>, bool, bool) = (false, web::DEFAULT_PORT, None, false, false);
+    let mut demo = false;
     let mut exit_after_jump = ["ADMIRALTY_WATCH_EXIT_AFTER_JUMP", "ADMIRALTY_EXIT_AFTER_JUMP"].iter().any(|k| vars.get(*k).map(|v| v == "1").unwrap_or(false));
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "dump" => dump = true,
+            "serve" if i == 0 => serve = true,
+            "--open" => open_browser = true,
             "--ansi" => ansi = true,
             "--detail" => detail = true,
             "--exit-after-jump" => exit_after_jump = true,
-            "--demo" => source = Source::Fixture(fixtures::demo()),
-            "--demo-monitor" => source = Source::Fixture(fixtures::demo_monitor_only()),
-            "--interval" | "--width" | "--height" | "--select" | "--fixture" | "--sandbox" => {
+            "--demo" => (source, demo) = (Source::Fixture(fixtures::demo()), true),
+            "--demo-monitor" => (source, demo) = (Source::Fixture(fixtures::demo_monitor_only()), true),
+            "--interval" | "--width" | "--height" | "--select" | "--fixture" | "--sandbox" | "--port" | "--token" => {
                 let flag = args[i].clone();
                 i += 1;
                 let Some(v) = args.get(i) else { return fail(&format!("{flag} needs a value")) };
@@ -91,12 +97,18 @@ fn main() -> ExitCode {
                     "--width" => width = v.parse().unwrap_or(160),
                     "--height" => height = v.parse().ok(),
                     "--select" => select = Some(v.clone()),
+                    "--port" => match v.parse() {
+                        Ok(p) => port = p,
+                        Err(_) => return fail(&format!("--port {v}: a port number (0 picks a free one)")),
+                    },
+                    "--token" => token = Some(v.clone()),
                     "--fixture" => match load_fixture_file(&PathBuf::from(v)) {
-                        Ok(b) => source = Source::Fixture(b),
+                        Ok(b) => (source, demo) = (Source::Fixture(b), false),
                         Err(e) => return fail(&e),
                     },
                     _ => {
                         let dir = PathBuf::from(v);
+                        sandboxed = true;
                         if !dir.join("world.json").exists() {
                             return fail(&format!("{} is not a sandbox; create it with `admiralty sandbox create {}`", dir.display(), dir.display()));
                         }
@@ -116,6 +128,9 @@ fn main() -> ExitCode {
             other => return fail(&format!("unknown argument {other}\n{USAGE}")),
         }
         i += 1;
+    }
+    if serve {
+        return serve_cmd(source, demo, sandboxed, &vars, port, token, interval, open_browser);
     }
     let ascii = ["ADMIRALTY_ICONS", "ADMIRALTY_WATCH_ICONS"].iter().any(|k| vars.get(*k).map(|v| v.eq_ignore_ascii_case("ascii")).unwrap_or(false));
     let (ctx, state_path, make, fixed_now): (Ctx, Option<PathBuf>, run::SourceMaker, Option<f64>) = match source {
@@ -194,6 +209,53 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => fail(&e.to_string()),
     }
+}
+
+/// `admiralty serve`: the web GUI until SIGINT or SIGTERM, then the discovery
+/// file is removed.
+fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String, String>, port: u16, token: Option<String>, interval: f64, open_browser: bool) -> ExitCode {
+    let user_env = nimitz_core::env::Env::from_vars(vars);
+    let discovery = Some(web::discovery_path(&user_env));
+    let (env, live, mode, fixed_now, version, make): (_, _, _, _, _, web::SourceMaker) = match source {
+        Source::Core => {
+            let v2 = vars.clone();
+            (user_env.clone(), true, if sandboxed { "sandbox" } else { "live" }, None, None, Box::new(move || Box::new(CoreSource { first: true, ..CoreSource::detect(&v2) }) as Box<dyn DataSource>))
+        }
+        Source::Fixture(b) => {
+            let mode = if demo { "demo" } else { "fixture" };
+            (fixtures::demo_env(), false, mode, Some(fixtures::NOW), Some(env!("CARGO_PKG_VERSION").to_string()), Box::new(move || Box::new(FixtureSource { bundle: b }) as Box<dyn DataSource>))
+        }
+    };
+    let cfg = web::Config {
+        port,
+        token,
+        interval: Duration::from_secs_f64(interval.max(0.5)),
+        discovery,
+        env,
+        live,
+        mode: mode.to_string(),
+        fixed_now,
+        mux_vars: nimitz_core::active::user_mux_vars(&user_env, vars),
+        nimitz_version: version,
+    };
+    let server = match web::start(cfg, make) {
+        Ok(s) => s,
+        Err(e) => return fail(&e),
+    };
+    println!("[OK] Admiralty ({mode}) at {}", server.url);
+    if live {
+        println!("     actions run against this machine's fleets; the token guards them");
+    } else {
+        println!("     {mode} data: plans are shown, nothing runs");
+    }
+    println!("     ctrl-c stops it");
+    if open_browser {
+        web::open_in_browser(&server.url);
+    }
+    web::wait_for_stop_signal();
+    server.shutdown();
+    println!("[OK] stopped");
+    ExitCode::SUCCESS
 }
 
 fn hook(event: String) -> ExitCode {

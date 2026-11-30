@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::style::Style;
 
 use crate::actions::{self, Act, Ctx, MessagePlan, Pending, Target};
-use crate::data::{pane_for, Bundle};
+use crate::data::Bundle;
 use crate::forms::{Form, FormKey};
 use crate::theme::{bold, mono, st, Icons, ASCII, NERD};
 use crate::view::{all_issues, build_nodes, flatten, FleetState, Kind, Row, Section, View};
@@ -499,20 +499,7 @@ impl App {
 
     /// Take a refresh: match panes to members, mark blocked panes as needing you.
     pub fn apply(&mut self, mut b: Bundle) {
-        let panes = b.panes.clone();
-        let mark = |m: &mut Member| {
-            if m.pane.is_none() {
-                let sid = m.session.as_ref().map(|s| s.session_id.clone());
-                m.pane = pane_for(sid.as_deref(), &panes).map(|p| p.pane.pane_id.clone());
-            }
-            let blocked = m.pane.as_deref().and_then(|id| panes.iter().find(|p| p.pane.pane_id == id)).map(|p| p.state == "blocked").unwrap_or(false);
-            let live = m.session.as_ref().map(|s| s.pid.is_some()).unwrap_or(false);
-            if blocked && live && m.status != Status::NeedsYou {
-                m.status = Status::NeedsYou;
-                m.reasons.insert(0, "pane: blocked at an approval or a question (multiplexer)".into());
-            }
-        };
-        b.snap.fleets.iter_mut().flat_map(|f| f.members_mut()).for_each(mark);
+        crate::data::mark_panes(&mut b);
         // a squadron that got worse since the last full look (a warning, an
         // error or needs you; idle to busy is just work): its bar pulses once.
         // The quick first look has no check issues: it is not compared, and

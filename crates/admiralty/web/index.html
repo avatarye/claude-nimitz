@@ -1,0 +1,1351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admiralty</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Red+Hat+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ------------------------------------------------------------------
+   Admiralty web GUI (`admiralty serve`): a port of the approved design
+   docs/design/admiralty-gui/d-sidepanel.html (direction D: side panel),
+   fed by /api/model and /api/events. ?demo=1 shows the design's mock world.
+   Rank owns the logo's warm ladder (cream, terracotta, rust, brown): it
+   is only ever drawn as line: icon, card spine, tree edge.
+   Status owns "signal lamp" hues that are not in the logo: it is only
+   ever drawn as a pill or dot. Needs-you is the hue opposite terracotta.
+   ------------------------------------------------------------------ */
+:root{
+  /* Monokai */
+  --bg:#272822; --bg-hd:#1F201B; --card:#33342C; --card-hi:#3E3F36; --line:#45463B; --line-2:#5C5D50;
+  --ink:#F8F8F2; --ink-2:#CFCFC2; --ink-3:#A8A698;
+  /* rank metals, muted and flat. Lines use these; the badges are drawn by bx() in the script with literal colours. */
+  --mt-admiral:#D9DFE4; --mt-commodore:#C4A24E; --mt-ship:#8F989E; --mt-crew:#A8774F; --mt-stow:#5E6367;
+  /* status */
+  --needs:#F92672; --busy:#A6E22E; --idle:#A19D86; --stopped:#55544A; --error:#FD971F; --warn:#E6DB74;
+  --danger:#FF6A5C; --on-needs:#22030D;
+  --dur:380ms; --ease:cubic-bezier(.3,.7,.1,1);
+  --sans:Archivo,system-ui,sans-serif; --mono:"Red Hat Mono",ui-monospace,monospace;
+}
+@media (prefers-reduced-motion:reduce){:root{--dur:0ms}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#1B1C18;color:var(--ink);font:400 12px/1.35 var(--sans);font-stretch:100%;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:5px}
+.mono{font-family:var(--mono);font-size:10.5px}
+.tn{font-variant-numeric:tabular-nums}
+
+/* ---------- harness (outside the app) ---------- */
+.harness{position:fixed;inset:0 0 auto 0;height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#1B1C18;border-bottom:1px solid #3A3B32;z-index:50;font-size:11.5px;color:var(--ink-2)}
+.harness b{font-weight:700;color:var(--ink);margin-right:8px;font-stretch:110%}
+.harness button{white-space:nowrap;flex:none;height:24px;padding:0 9px;border-radius:5px;border:1px solid #45463B;color:var(--ink-2);font-weight:500}
+.harness button[aria-pressed=true]{background:var(--ink);color:#272822;border-color:var(--ink);font-weight:700}
+.harness .gap{flex:1}
+.stage{padding:56px 16px 24px;display:grid;justify-items:center}
+.frame{width:420px;height:900px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #45463B,0 30px 80px #000a;transition:width .55s var(--ease),height .55s var(--ease)}
+body.static .harness{display:none}
+body.static .stage{padding:0;display:block}
+body.static .frame{position:absolute;left:0;top:0;margin:0;border-radius:0;box-shadow:none;transition:none}
+body.static *,body.static *::before,body.static *::after{transition:none!important;animation:none!important}
+
+/* ---------- app shell ---------- */
+.app{container:app/size;width:100%;height:100%;position:relative;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;isolation:isolate}
+.hd{--b:44px;flex:none;background:var(--bg-hd);border-bottom:1px solid var(--line);padding:5px 10px 6px;display:flex;flex-direction:column;gap:5px;position:relative;z-index:6}
+/* one small round button for the card: jump to pane, fold a squadron, fold a crew */
+.ib{flex:none;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #ffffff4d;background:#1A1B17;color:var(--ink);transition:background-color .15s,border-color .15s,opacity var(--dur) var(--ease)}
+.ib:hover:not(:disabled){background:#45463B;border-color:var(--ink)}
+.ib:disabled{opacity:.32;cursor:default;background:none;border-style:dashed}
+/* row 1: the logo (it is the menu), the fleet switcher, the usage ring */
+.hd1{display:flex;align-items:center;gap:11px;height:var(--b)}
+.logobtn{width:var(--b);height:var(--b);flex:none;border-radius:50%;box-shadow:0 1px 3px #0009;transition:box-shadow .15s}
+.logobtn svg{display:block;width:100%;height:100%}
+.logobtn:hover{box-shadow:0 0 0 2px #ffffff66,0 1px 3px #0009}
+.logobtn[aria-expanded=true]{box-shadow:0 0 0 2px var(--ink),0 1px 3px #0009}
+.logobtn:focus-visible,.bdg:focus-visible{outline-offset:2px;border-radius:50%}
+.hd1 .sp{flex:1}
+.tabs{display:flex;align-items:stretch;gap:14px;min-width:0;height:40px}
+.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:6px;height:40px;padding:0 1px;white-space:nowrap;flex:none}
+.fcol{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.ftab b,.fdrop b,.pop b{font-weight:700;font-size:13px;line-height:1;font-stretch:108%;letter-spacing:.04em;color:var(--ink-3)}
+.ftab[aria-selected=true] b,.fdrop b,.pop b{color:var(--ink)}
+.ftab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:1px;background:var(--ink)}
+.ftab:hover b{color:var(--ink)}
+.ftab:not([aria-selected=true]) .fcs{opacity:.7}
+/* a fleet's ship states: one small disc per state, with the count */
+.fcs{display:flex;gap:2px;min-height:14px}
+.fc{min-width:14px;height:14px;padding:0 3px;border-radius:7px;font-style:normal;font-size:9px;font-weight:800;font-variant-numeric:tabular-nums;line-height:14px;text-align:center;color:#1A1B17}
+.fc-needs{background:var(--needs)} .fc-busy{background:var(--busy)} .fc-idle{background:var(--idle)} .fc-error{background:var(--error)}
+.fdrop{display:none}
+.fdrop .cv{width:10px;height:10px;color:var(--ink-2);margin-left:1px}
+.pop,.upop{position:absolute;background:var(--card-hi);border:1px solid var(--line-2);border-radius:9px;padding:4px;z-index:8;box-shadow:0 18px 40px #000a;transform:translateY(-6px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
+.pop.on,.upop.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+.pop{left:58px;top:48px;width:min(260px,calc(100% - 66px))}
+.pop button{display:flex;width:100%;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;text-align:left}
+.pop button:hover,.pop button[aria-selected=true]{background:#ffffff12}
+.pop b{width:52px}
+.pop .w{margin-left:auto;color:var(--ink-3);font-size:10.5px}
+/* usage: one ring button. The arc is the limit used; inside, the percentage over the time left */
+.usage{flex:none;border-radius:50%;transition:box-shadow .15s}
+.usage:hover,.usage[aria-expanded=true]{box-shadow:0 0 0 2px #ffffff55}
+.usage .gg{width:40px;height:40px;--rt:3.6px}
+.usage .uv{display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.usage .uv b{font-size:11px;font-weight:800;font-stretch:84%;color:var(--ink)}
+.usage .uv i{font-style:normal;font-size:8.5px;font-weight:600;font-stretch:88%;color:var(--ink-2)}
+.usage .gg.hot{--gc:var(--error)} .usage .gg.hot b{color:var(--error)}
+.usage .gg.crit{--gc:var(--needs)} .usage .gg.crit b{color:var(--needs)}
+.upop{right:8px;top:48px;width:min(264px,calc(100% - 16px));padding:8px 10px;font-size:11.5px;color:var(--ink-2)}
+.upop p{margin:0;display:flex;gap:8px;align-items:baseline;padding:2px 0}
+.upop p b{color:var(--ink);font-weight:700;width:52px;flex:none}
+.upop p i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;width:30px;flex:none;color:var(--ink)}
+.upop p.hot i{color:var(--error)} .upop p.crit i{color:var(--needs)}
+.upop .note{margin-top:5px;padding-top:6px;border-top:1px solid var(--line);color:var(--ink-2);display:block}
+/* row 2: the filter toggles. Every pill is on or off; several can be on. */
+.hd2{display:flex;align-items:center;gap:6px;height:26px}
+.trow{flex:1;min-width:0;display:flex;align-items:center;gap:5px;height:26px;overflow-x:auto;scrollbar-width:none;margin-left:-10px;padding:0 22px 0 10px;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+.trow::-webkit-scrollbar{display:none}
+.trow .sep{flex:none;width:1px;height:14px;background:var(--line-2);margin:0 2px}
+.tg{flex:none;height:24px;padding:0 9px;border-radius:12px;border:1px solid var(--line-2);font-size:11px;font-weight:600;font-stretch:92%;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.tg:hover{border-color:var(--ink-2);color:var(--ink)}
+.tg[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#272822;font-weight:700}
+.tg .dot{animation:none}
+.tg[class*=st-][aria-pressed=true]{background:var(--st);border-color:var(--st);color:#1A1B17}
+.tg:is(.st-stopped,.st-off,.st-unk)[aria-pressed=true]{color:var(--ink)}
+.tg[aria-pressed=true] .dot{background:#1A1B17;border-color:#1A1B17}
+.tg.st-stopped[aria-pressed=true] .dot{background:var(--ink)}
+.tg:is(.st-off,.st-unk)[aria-pressed=true] .dot{background:none;border-color:var(--ink)}
+.tg .bx{width:15px;height:15px;margin-left:-4px;flex:none}
+.tg-fleet b{font-weight:700;font-stretch:104%;letter-spacing:.03em}
+.tg-fleet[aria-pressed=true]{background:var(--mt-admiral);border-color:var(--mt-admiral)}
+.tg-needs{font-weight:700;color:var(--ink);border-color:color-mix(in srgb,var(--needs) 70%,var(--line-2));padding-right:5px}
+.tg-needs[aria-pressed=true]{background:var(--needs);border-color:var(--needs);color:var(--on-needs)}
+.tg .n{min-width:15px;height:15px;padding:0 4px;border-radius:8px;font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums;display:grid;place-items:center;background:#ffffff22;color:var(--ink);margin-right:-4px}
+.tg .n:empty{display:none}
+.tg[aria-pressed=true] .n{background:#00000026;color:inherit}
+.tg .n.nb-needs{background:var(--needs);color:var(--on-needs)}
+.tg .n.nb-error{background:var(--error);color:#2a1500}
+.cnt{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--needs);color:var(--on-needs);font-size:10px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums;transition:background-color var(--dur),color var(--dur)}
+.cnt.zero{background:#ffffff1c;color:var(--ink-2)}
+.tg-needs[aria-pressed=true] .cnt{background:var(--on-needs);color:var(--needs)}
+.cnt.bump{animation:bump .6s var(--ease)}
+@keyframes bump{30%{transform:scale(1.45)}}
+.tg-ic{width:26px;padding:0;justify-content:center}
+.tg-ic svg{width:12px;height:12px}
+.tsearch{display:inline-flex;align-items:center;gap:4px;flex:none}
+.tsearch input{width:0;min-width:0;height:24px;padding:0;border:0;border-radius:12px;background:#1A1B17;font-size:11.5px;outline:0;opacity:0;transition:width var(--dur) var(--ease),padding var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.tsearch.on input{width:128px;padding:0 9px;border:1px solid var(--line-2);opacity:1}
+.tsearch.on input:focus{border-color:var(--ink-2)}
+::placeholder{color:var(--ink-3);opacity:1}
+.hid{height:22px;padding:0 5px 0 8px;border-radius:11px;background:#ffffff14;color:var(--ink);font-size:10.5px;font-weight:600;font-stretch:90%;display:none;align-items:center;gap:3px;white-space:nowrap;flex:none}
+.hid.on{display:flex}
+.hid svg{width:10px;height:10px}
+
+/* ---------- fold: animated height via grid rows ---------- */
+.fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.fold>div{min-height:0;overflow:hidden}
+.fold.on{grid-template-rows:1fr;opacity:1}
+
+/* ---------- body and tree ---------- */
+.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:5px 8px 20px;scrollbar-width:thin;scrollbar-color:#5C5D50 transparent}
+.body{--b:44px;--g:4px;--B:calc(var(--b) + 2*var(--g));--c:calc(var(--g) + var(--b)/2);--pb:22px;--R:calc(var(--pb)/2 + 4px)}   /* badge, gap, body end, badge centre, pane button, right corner */
+.tree,.kids{list-style:none;margin:0;padding:0}
+.kids{padding-left:calc(var(--c) + 12px)}
+.node{--gap:5px;--elb:calc(var(--gap) + var(--B)/2);--ew:calc(12px + var(--g));position:relative;display:grid;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr);transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.node>.node-in{min-height:0;min-width:0;overflow-x:visible;overflow-y:clip}
+.node[data-mode=gone]{grid-template-rows:0fr;opacity:0}
+.rk-admiral{--mt:var(--mt-admiral)} .rk-commodore{--mt:var(--mt-commodore)} .rk-ship{--mt:var(--mt-ship)} .rk-crew,.rk-job{--mt:var(--mt-crew)} .rk-stow,.rk-grp{--mt:var(--mt-stow)}
+/* edges join badges and take the metal of the commanding officer: platinum from the admiral,
+   gold from a commodore, silver from a ship. */
+.node>.node-in>.kids{--edge:var(--mt)}
+.node::before{content:"";position:absolute;left:-12px;top:0;width:var(--ew);height:var(--elb);border:0 solid var(--edge);border-left-width:1.5px;border-bottom-width:1.5px;border-bottom-left-radius:9px;transition:height var(--dur) var(--ease),width var(--dur) var(--ease);pointer-events:none}
+.node::after{content:"";position:absolute;left:-12px;top:calc(var(--elb) - 9px);bottom:0;border-left:1.5px solid var(--edge);transition:top var(--dur) var(--ease),opacity var(--dur) var(--ease);pointer-events:none}
+.node.last::after{opacity:0}
+.tree>.node::before,.tree>.node::after{display:none}
+.rk-commodore{--gap:15px}
+.tree>.node.nextfleet{--gap:20px}   /* a second fleet stacked under the first */
+.rk-crew,.rk-job{--elb:17px;--ew:14px}
+.node[data-mode=stub]{--gap:1px;--elb:11px;--ew:calc(12px + var(--g) + var(--b)*.31)}
+.rk-commodore[data-mode=stub]{--gap:8px;--elb:18px}
+/* squadron band: one quiet slab behind a commodore and its ships */
+.rk-commodore>.node-in{position:relative;z-index:0}
+.rk-commodore>.node-in::before{content:"";position:absolute;z-index:-1;left:-5px;right:-5px;top:calc(var(--gap) - 5px);bottom:0;border-radius:calc(var(--B)/2 + 5px) 14px 14px 20px;background:#ffffff0a;border:1px solid #ffffff10;transition:top var(--dur) var(--ease)}
+.rk-commodore>.node-in>.kids{padding-bottom:7px}
+
+/* ---------- member card: a round rank badge, concentric with the round end of the body that grows out of it ---------- */
+.card{--sx:calc(6px - var(--B));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--B);padding:4px 4px 4px calc(var(--B) + 6px);
+  transition:margin var(--dur) var(--ease),padding var(--dur) var(--ease),min-height var(--dur) var(--ease)}
+.node.kv>.node-in>.card{--sx:calc(var(--c) + 6px - var(--B))}
+/* the body: status lives here, as its colour */
+.card::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:calc(var(--B)/2) var(--R) var(--R) calc(var(--B)/2);background:var(--card);border:1px solid var(--line);
+  clip-path:inset(0 0 0 0 round calc(var(--B)/2) var(--R) var(--R) calc(var(--B)/2));
+  transition:clip-path var(--dur) var(--ease),opacity var(--dur) var(--ease),background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.rk-stow>.node-in>.card::before{border-style:dashed}
+.node[data-st=needs]>.node-in>.card::before{background-color:color-mix(in srgb,var(--needs) 30%,var(--card));border-color:color-mix(in srgb,var(--needs) 85%,var(--line))}
+.node[data-st=busy]>.node-in>.card::before{background-color:color-mix(in srgb,var(--busy) 15%,var(--card));border-color:color-mix(in srgb,var(--busy) 34%,var(--line));animation:busybg 2.6s ease-in-out infinite}
+.node[data-st=error]>.node-in>.card::before{background-color:color-mix(in srgb,var(--error) 20%,var(--card));border-color:color-mix(in srgb,var(--error) 50%,var(--line))}
+.node[data-st=warn]>.node-in>.card::before{background-color:color-mix(in srgb,var(--warn) 11%,var(--card));border-color:color-mix(in srgb,var(--warn) 30%,var(--line))}
+.node[data-st=stopped]>.node-in>.card::before{background-color:#2A2B25;border-color:#3C3D34}
+.node[data-st=stopped]>.node-in>.card :is(.nm,.tp){color:var(--ink-3)}
+.node[data-st=stopped]>.node-in>.card .bdg .gl{opacity:.4}
+.node[data-st=needs]>.node-in>.card .pp{color:var(--ink-2)}
+@keyframes busybg{0%,100%{background-color:color-mix(in srgb,var(--busy) 6%,var(--card))}50%{background-color:color-mix(in srgb,var(--busy) 25%,var(--card))}}
+@media (prefers-reduced-motion:reduce){.node[data-st=busy]>.node-in>.card::before,.node[data-st=busy]>.node-in>.crew{animation:none}}
+.card.ping::before{animation:ping 1.1s var(--ease)}
+@keyframes ping{0%{background-color:var(--needs)}}
+/* when a card is open, the trunk to its children runs on through the body from the badge */
+.card::after{content:"";position:absolute;left:calc(var(--c) - .75px);top:calc(var(--g) + var(--b));bottom:0;border-left:1.5px solid transparent;pointer-events:none}
+.node.kv>.node-in>.card::after{border-left-color:var(--mt)}
+/* rank badge */
+/* the badge is also the button that opens and closes the card's details */
+.bdg{position:absolute;left:var(--g);top:var(--g);width:var(--b);height:var(--b);border-radius:50%;cursor:pointer;box-shadow:0 1px 3px #0008;transition:transform var(--dur) var(--ease),top var(--dur) var(--ease),box-shadow .15s}
+.bdg:hover{box-shadow:0 0 0 2px #ffffff70,0 0 10px #ffffff40,0 1px 3px #0008}
+.node.open>.node-in>.card>.bdg{box-shadow:0 0 0 2px var(--ink),0 1px 3px #0008}
+.bx{display:block;width:100%;height:100%;border-radius:50%}
+/* fold button: the same small round button on a commodore's badge (folds the squadron to a ribbon) and on a ship's (folds its crew) */
+/* it stays inside the card's own box: a node clips its overflow in y, so anything hanging below the card is cut when the crew is folded */
+.ib.tog{position:absolute;left:calc(var(--c) - 8.5px);top:calc(var(--g) + var(--b) - 14px);width:17px;height:17px;z-index:2;border-color:var(--ink-2);box-shadow:0 1px 3px #000b}
+.ib.tog::after{content:"";position:absolute;inset:-6px}
+.ib.tog svg{width:10px;height:10px;stroke-width:2.2;transform:rotate(180deg);transition:transform var(--dur) var(--ease)}
+.node.ribbed>.node-in>.card .tog svg,.node.cfold>.node-in>.card .tog svg{transform:none}
+.tog[hidden]{display:none}
+/* top line, left to right: name, status icon, context capsule, run-time capsule; the pane button sits in the corner.
+   bottom line: the task, or the question */
+.l1{display:flex;align-items:center;gap:5px;height:var(--pb);cursor:pointer}
+.path{display:flex;align-items:baseline;min-width:0;flex:0 1 auto;white-space:nowrap}
+.pp{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;font-stretch:86%;color:var(--ink-3);transition:font-size var(--dur) var(--ease)}
+.pf{display:none}
+.body.multi .pf{display:inline}   /* while a search spans fleets, the fleet name comes back */
+.nm,.ps{flex:none;font-weight:700;font-size:13.5px;font-stretch:90%;letter-spacing:.02em;transition:font-size var(--dur) var(--ease),color var(--dur) var(--ease)}
+.ps{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.psl{flex:none;color:var(--ink-3);font-size:12px;margin:0 1.5px}
+.rk-commodore>.node-in>.card .ps{flex:none}   /* the squadron name never truncates; the word COMMODORE gives way first */
+.rk-commodore>.node-in>.card .nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rk-stow .nm{font-weight:600;letter-spacing:0}
+.sp{flex:1}
+/* capsules: context used (a bar and the %), run time (a dial and the time), and a crew row's state and time */
+.cap{flex:none;display:inline-flex;align-items:center;gap:4px;height:17px;padding:0 5px;border-radius:9px;background:#0000003d;border:1px solid #ffffff2b;font-size:10px;font-weight:600;font-stretch:90%;font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap;transition:opacity var(--dur) var(--ease)}
+.cbar{flex:none;width:14px;height:4px;border-radius:2px;background:#ffffff33;overflow:hidden}
+.cbar b{display:block;height:100%;border-radius:2px;background:var(--busy);transition:width var(--dur) var(--ease)}
+.cap.hot{color:var(--error);border-color:color-mix(in srgb,var(--error) 55%,transparent)} .cap.hot .cbar b{background:var(--error)}
+.rg{--p:0;--gc:var(--ink-2);flex:none;width:10px;height:10px;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff38 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.1px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.1px))}
+.rg.dial{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff66 0 10deg,transparent 10deg 30deg)}
+.node[data-st=needs]>.node-in>.card .cap{color:var(--ink)}
+.pane{width:var(--pb);height:var(--pb)}
+.pane svg{width:12px;height:12px}
+.gg{--p:0;--gc:var(--ink-2);position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center;font-size:8.5px;font-weight:700;font-stretch:80%;font-variant-numeric:tabular-nums;color:var(--ink)}
+.gg::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff2e 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px))}
+.gg.dial::before{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff55 0 7deg,transparent 7deg 30deg)}
+.pill{--st:var(--idle);flex:none;height:17px;padding:0 7px 0 5px;border-radius:9px;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;font-stretch:90%;white-space:nowrap;color:var(--st);background:color-mix(in srgb,var(--st) 15%,transparent)}
+.dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--st)}
+.st-busy{--st:var(--busy)} .st-idle{--st:var(--idle)} .st-stopped{--st:var(--stopped)} .st-error{--st:var(--error)} .st-warn{--st:var(--warn)} .st-needs{--st:var(--needs)}
+.st-idle .dot{background:none;border:1.5px solid var(--st)}
+.st-stopped .dot{border-radius:1.5px;background:#8A887A}
+.st-error .dot{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:8px}
+.st-warn .dot{border-radius:0;transform:rotate(45deg) scale(.82)}
+.st-off{--st:#55544A} .st-unk{--st:#55544A}
+.st-off .dot{background:none;border:1.5px solid #8A887A;border-radius:1.5px}
+.st-unk .dot{background:none;border:1.5px dashed #8A887A}
+.st-needs .dot{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);width:8px;height:8px}
+.st-busy .dot{animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.st-busy .dot{animation:none}}
+/* status icon after the name, with the TUI's meanings: busy spins, needs-you pulses, idle is a ring, stopped a square, an error a triangle */
+.sst{display:inline-flex;align-items:center;justify-content:center;flex:none;width:12px;height:12px}
+.sst .dot{width:9px;height:9px}
+.sst.st-busy .dot{width:11px;height:11px;background:none;border:2px solid color-mix(in srgb,var(--busy) 28%,transparent);border-top-color:var(--busy);animation:spin .9s linear infinite}
+.sst.st-needs .dot{width:9px;height:9px;clip-path:none;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 35%,transparent);animation:npulse 1.2s ease-in-out infinite}
+.sst.st-error .dot{width:10px;height:9px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes npulse{50%{transform:scale(.62);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.sst .dot{animation:none!important}}
+.l2{display:flex;align-items:center;gap:7px;height:22px;padding-right:6px;cursor:pointer}
+.tp{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+.node[data-st=needs]>.node-in>.card .tp{color:var(--ink);font-weight:600}
+.tp code,.q code{font-family:var(--mono);font-size:.9em;color:var(--ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* squadron ribbon: folded, the ships ride as beads on a gold rope that leaves the commodore's badge.
+   Bead rim = the ship's status; the emblem inside keeps the ship's metal. */
+.rib{display:none;flex:1;min-width:0;align-items:center;gap:7px;height:20px}
+.beads{display:flex;align-items:center;gap:6px;position:relative;flex:none}
+.beads::before{content:"";position:absolute;left:0;right:8px;top:50%;height:2.6px;margin-top:-1.3px;background:repeating-linear-gradient(90deg,var(--mt-commodore) 0 3px,#7A652F 3px 4.5px)}
+.tail{position:absolute;left:calc(var(--c) + var(--b)/2 - 6px);width:calc(var(--B) + 12px - var(--c) - var(--b)/2);top:calc(var(--B)/2 + 9.7px);height:2.6px;background:repeating-linear-gradient(90deg,var(--mt-commodore) 0 3px,#7A652F 3px 4.5px);opacity:0;transition:opacity var(--dur) var(--ease)}
+.bead{position:relative;width:20px;height:20px;flex:none;border-radius:50%;padding:0;display:block}
+.bead[hidden],.bmore[hidden]{display:none}
+.bead.st-stopped{opacity:.6}
+.bead.st-busy{animation:rim 2.6s ease-in-out infinite}
+@keyframes rim{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 2.5px color-mix(in srgb,var(--busy) 60%,transparent)}}
+@media (prefers-reduced-motion:reduce){.bead.st-busy{animation:none}}
+.bead.sel{box-shadow:0 0 0 1.5px #1A1B17,0 0 0 3px var(--ink);animation:none}
+.bmore{position:relative;height:20px;padding:0 6px;border-radius:10px;background:#45463B;font-size:10.5px;font-weight:700;color:var(--ink);flex:none}
+.rl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--ink-2)}
+/* a folded squadron's second line is always open, so it need not clip: the bead halos and the selection ring show whole */
+.node.ribbed>.node-in>.card .f-l2>div{overflow:visible}
+.node.ribbed>.node-in>.card .rib{display:flex}
+.node.ribbed>.node-in>.card .tp{display:none}
+.node.ribbed>.node-in>.card .tail{opacity:1}
+.ghosts{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.ghost{position:absolute;margin:0;transform-origin:0 0;animation:none!important}
+.notrans,.notrans *,.notrans *::before,.notrans *::after{transition:none!important}
+.node[data-mode=gone]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--B)) 0 0 round calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2))}
+
+/* stub: the body draws back into the badge, the badge shrinks to a bead on the edge */
+.node[data-mode=stub]>.node-in>.card{min-height:20px;padding:0 5px 0 calc(var(--c) + var(--b)*.19 + 6px)}
+.node[data-mode=stub]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--B)) 0 0 round calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2));opacity:0;animation:none}
+.node[data-mode=stub]>.node-in>.card .bdg{transform:scale(.38);top:calc(10px - var(--b)/2)}
+.node[data-mode=stub]>.node-in>.card .l1{height:20px}
+.node[data-mode=stub]>.node-in>.card .nm{font-size:11px;color:var(--ink-2)}
+.node[data-mode=stub]>.node-in>.card .pp{font-size:10px}
+.node[data-mode=stub]>.node-in>.card .ps{font-size:11px;color:var(--ink-2)}
+.node[data-mode=stub]>.node-in>.card :is(.cap,.ib,.tp){opacity:0;pointer-events:none}
+.node[data-mode=stub]>.node-in>.card:hover .nm{color:var(--ink)}
+
+/* crew and jobs: the same shape, small */
+.crew{position:relative;margin-top:3px;height:28px;display:flex;align-items:center;gap:6px;padding:0 5px 0 33px;font-size:11.5px;border-radius:14px;background-color:#2E2F28}
+.cb{position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;box-shadow:0 1px 2px #0008}
+.node[data-st=busy]>.node-in>.crew{background-color:color-mix(in srgb,var(--busy) 14%,#2E2F28);animation:crewbg 2.6s ease-in-out infinite}
+.node[data-st=error]>.node-in>.crew{background-color:color-mix(in srgb,var(--error) 19%,#2E2F28)}
+.node[data-st=warn]>.node-in>.crew{background-color:color-mix(in srgb,var(--warn) 9%,#2E2F28)}
+@keyframes crewbg{0%,100%{background-color:color-mix(in srgb,var(--busy) 5%,#2E2F28)}50%{background-color:color-mix(in srgb,var(--busy) 24%,#2E2F28)}}
+.crew .cn{font-weight:600;flex:none;font-stretch:94%}
+.crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+.crew .cs{color:color-mix(in srgb,var(--st) 78%,var(--ink));font-weight:700}
+.crew .cs.st-idle,.crew .cs.st-stopped{color:var(--ink-2)}
+/* stowaways: their own small tree. The group has a full badge; each stowaway is the size of a crew row. */
+.rk-stow{--b:24px;--g:2px;--B:28px;--c:14px;--pb:20px;--R:14px}
+.rk-stow>.node-in>.card{padding:4px 4px 4px 34px}
+.rk-stow>.node-in>.card .nm{font-size:12px}
+.rk-stow>.node-in>.card .tp{flex:1;font-size:11px}
+.rk-stow[data-mode=stub]{--ew:calc(12px + var(--c) - var(--b)*.35)}
+.rk-stow[data-mode=stub]>.node-in>.card{padding-left:calc(var(--c) + var(--b)*.35 + 6px)}
+.rk-stow[data-mode=stub]>.node-in>.card .bdg{transform:scale(.7)}
+.grp{position:relative;margin-top:14px;height:var(--B);display:flex;align-items:center;gap:9px;padding-left:var(--g);color:var(--ink-2)}
+.grp::after{content:"";position:absolute;left:calc(var(--c) - .75px);top:calc(var(--g) + var(--b));bottom:0;border-left:1.5px solid var(--mt-stow)}
+.grp .gb{width:var(--b);height:var(--b);flex:none;border-radius:50%;box-shadow:0 1px 3px #0008}
+.grp .gt{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.grp b{font-weight:700;font-stretch:90%;font-size:13.5px;color:var(--ink);letter-spacing:.02em}
+.grp .gt span{color:var(--ink-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fix{font-family:var(--mono);font-size:10.5px;color:var(--ink)}
+
+/* ---------- ask panel (needs you) ---------- */
+/* ---------- ask panel (needs you) ---------- */
+.f-ask,.f-det{margin-left:var(--sx)}
+.ask{margin:5px 0 3px;padding:7px 3px 2px 0;border-top:1px solid color-mix(in srgb,var(--needs) 45%,transparent);display:flex;flex-direction:column;gap:6px}
+.askh .btn,.ask .btn:not(.pri){background:#00000030;border-color:#ffffff40}
+.askh{display:flex;align-items:center;gap:6px;font-size:11px;font-stretch:92%;color:var(--ink);font-weight:700}
+.askh .w{color:var(--ink-3);font-weight:400}
+.askh .btn{margin-left:auto}
+.q{margin:0;font-size:13.5px;line-height:1.3;font-weight:600;color:var(--ink);text-wrap:pretty}
+.why{margin:0;color:var(--ink-2);text-wrap:pretty}
+.cmd{margin:0;padding:6px 8px;border-radius:5px;background:#1A1B17;border:1px solid var(--line);font:500 11.5px/1.3 var(--mono);color:var(--ink);white-space:pre-wrap;word-break:break-all}
+.cmd::before{content:"$ ";color:var(--ink-3)}
+.replies{display:flex;flex-wrap:wrap;gap:5px}
+.answer{display:flex;gap:5px}
+.answer input,.msg input{flex:1;min-width:0;height:28px;padding:0 8px;border-radius:6px;background:#1A1B17;border:1px solid var(--line-2);font-size:12px;outline:0}
+.answer input:focus,.msg input:focus{border-color:var(--needs)}
+.sent{display:flex;align-items:center;gap:6px;color:var(--busy);font-weight:600;padding:2px 0}
+.sent svg{width:14px;height:14px}
+
+.btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--line-2);background:#ffffff0b;font-size:11.5px;font-weight:600;font-stretch:94%;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.btn:hover{background:#ffffff18}
+.btn.sm{height:22px;padding:0 7px;font-size:10.5px}
+.btn.pri{background:var(--needs);border-color:var(--needs);color:var(--on-needs);font-weight:800}
+.btn.pri:hover{background:#ff5c95}
+.btn.dng{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent);background:color-mix(in srgb,var(--danger) 8%,transparent)}
+.btn.dng:hover{background:var(--danger);color:#2a0a06}
+.btn.solid-dng{background:var(--danger);border-color:var(--danger);color:#2a0a06;font-weight:800}
+.btn svg{width:12px;height:12px}
+.btn.ic{width:28px;height:28px;padding:0;justify-content:center}
+
+/* ---------- details ---------- */
+.det{margin:5px 0 3px;padding:7px 3px 2px 0;border-top:1px solid #ffffff22;display:flex;flex-direction:column;gap:7px}
+.info{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr);gap:3px 8px;font-size:11.5px}
+.info dt{color:var(--ink-2);font-size:10.5px;align-self:baseline}
+.info dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.info dd.w{grid-column:span 3}
+.cmds{display:flex;flex-wrap:wrap;gap:5px}
+.cmds .dng{margin-left:auto}
+.msg{display:flex;gap:5px;padding-top:6px}
+
+/* ---------- empty states ---------- */
+.empty{display:flex;align-items:center;gap:12px;margin:8px 0 6px;padding:12px;border-radius:9px;border:1px dashed var(--line-2)}
+.empty svg{width:52px;height:52px;flex:none}
+.empty p{margin:0 0 7px;color:var(--ink-2)}
+.empty p b{display:block;color:var(--ink);font-size:14px;font-stretch:94%}
+
+/* ---------- overlays ---------- */
+.scrim{position:absolute;inset:0;background:#141510cc;z-index:4;opacity:0;pointer-events:none;transition:opacity var(--dur) var(--ease)}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;top:var(--hd-h,62px);max-height:calc(100% - var(--hd-h,62px) - 12px);overflow-y:auto;background:var(--bg-hd);border-top:1px solid var(--line);border-bottom:1px solid var(--line-2);border-radius:0 0 12px 12px;z-index:7;padding:8px 10px 12px;
+  transform:translateY(-10px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur);box-shadow:0 24px 40px #0009}
+.sheet.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+.sheet h2{margin:10px 0 5px;font-size:11px;font-weight:600;color:var(--ink-3);font-stretch:94%}
+.sheet h2 b{color:var(--ink);font-weight:700}
+.sheet h2:first-child{margin-top:2px}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.op{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 9px;border-radius:7px;background:var(--card);border:1px solid var(--line);text-align:left;min-width:0}
+.op b{font-size:12.5px;font-weight:700;font-stretch:94%}
+.op span{font-size:10.5px;color:var(--ink-3);line-height:1.25}
+.op:hover{border-color:var(--line-2);background:var(--card-hi)}
+.op.dng b{color:var(--danger)}
+.op.dng{border-color:color-mix(in srgb,var(--danger) 40%,var(--line))}
+.op.wide{grid-column:span 2;flex-direction:row;align-items:center;justify-content:space-between}
+.kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--line-2);color:var(--ink-2)}
+.kb{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2);margin-bottom:5px}
+.kb .pill{--st:var(--busy)}
+.issue{display:flex;align-items:baseline;gap:6px;padding:3px 0;font-size:11.5px;color:var(--ink-2)}
+.issue .cs{font-size:10.5px;font-weight:600;flex:none;width:36px}
+.issue .fix{margin-left:auto;flex:none}
+.foot{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:10.5px;color:var(--ink-3);display:flex;gap:6px;align-items:center}
+.foot svg{width:22px;height:22px}
+.pal{position:absolute;inset:0;z-index:9;display:none;align-items:flex-start;justify-content:center;padding:56px 10px 10px;background:#141510d9}
+.pal.on{display:flex}
+.palbox{width:min(100%,460px);max-height:100%;display:flex;flex-direction:column;background:var(--card-hi);border:1px solid var(--line-2);border-radius:11px;overflow:hidden;box-shadow:0 30px 60px #000c;animation:rise var(--dur) var(--ease)}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+.palin{display:flex;align-items:center;gap:8px;padding:0 10px;height:40px;border-bottom:1px solid var(--line)}
+.palin input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:13.5px}
+.pallist{overflow-y:auto;padding:4px;margin:0;list-style:none}
+.pallist li{display:flex;align-items:baseline;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12.5px}
+.pallist li[aria-selected=true]{background:#ffffff14}
+.pallist li span{margin-left:auto;color:var(--ink-3);font-size:10.5px;flex:none}
+.pallist li.dng{color:var(--danger)}
+.bar-b{position:absolute;left:8px;right:8px;bottom:31px;z-index:10;border-radius:9px;background:var(--card-hi);border:1px solid var(--line-2);padding:8px 10px;box-shadow:0 14px 34px #000b;transform:translateY(12px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
+.bar-b.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+.toast{display:flex;align-items:center;gap:7px;font-size:12px}
+.toast svg{width:14px;height:14px;color:var(--busy);flex:none}
+.confirm{border-color:color-mix(in srgb,var(--danger) 60%,var(--line-2))}
+.confirm p{margin:0 0 8px;color:var(--ink-2)}
+.confirm p b{display:block;color:var(--ink);font-size:13.5px}
+.confirm div{display:flex;gap:6px;justify-content:flex-end}
+
+/* ---------- size adaptations (container, not viewport) ---------- */
+/* ---------- status bar: the TUI's ADMIRALTY and status rows as one slim line ---------- */
+.sbar{flex:none;display:flex;align-items:center;gap:8px;height:23px;padding:0 10px;background:var(--bg-hd);border-top:1px solid var(--line);font-size:10.5px;font-stretch:92%;color:var(--ink-3);white-space:nowrap;position:relative;z-index:5}
+.sscroll{flex:1;min-width:0;display:flex;align-items:center;gap:11px;height:100%;overflow-x:auto;scrollbar-width:none;padding-right:16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}
+.sscroll::-webkit-scrollbar{display:none}
+.sbar span,.sbar button{flex:none;display:inline-flex;align-items:center;gap:3px}
+.sbar b{font-weight:700;color:var(--ink-2)}
+.sbar .tag{height:14px;padding:0 5px;border-radius:3px;background:#ffffff1f;color:var(--ink-2);font-weight:700;font-size:9.5px;letter-spacing:.04em}
+.sbar .s-need{color:var(--needs);font-weight:700}
+.sbar .s-need.zero{color:var(--ink-3);font-weight:400}
+.sbar .s-err{color:var(--error);font-weight:700}
+.sbar .s-warn{color:var(--warn);font-weight:600}
+.sbar button:hover{text-decoration:underline}
+.sbar .dot{width:7px;height:7px;animation:none}
+.sbar .clk{color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+
+/* ---------- served app (not in the design file): full window, hidden phase-2 data, server feedback ---------- */
+body.full .harness{display:none}
+body.full .stage{padding:0;display:block;height:100%}
+body.full .frame{width:100%;height:100%;border-radius:0;box-shadow:none;transition:none}
+.cap[hidden],.usage[hidden],.btn[hidden]{display:none!important}
+.btn:disabled{opacity:.38;cursor:default}
+.btn:disabled:hover{background:#ffffff0b}
+.btn.dng:disabled:hover{background:color-mix(in srgb,var(--danger) 8%,transparent);color:var(--danger)}
+.btn.go{background:var(--ink);border-color:var(--ink);color:#272822;font-weight:800}
+.btn.go:hover{background:#fff}
+.bar-b.confirm.safe{border-color:var(--line-2)}
+.confirm .cmd{margin:0 0 8px}
+.toast.bad svg{color:var(--error)}
+.empty .fix{font-size:10px}
+.sheet .issue .fix{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container app (max-width:390px){
+  .body,.hd{--b:40px}
+  .body{--pb:20px}
+  .l2{height:20px}
+  .rk-stow{--b:24px}
+  .cap{padding:0 5px} .cap .cbar,.cap .rg{display:none}
+  .tabs{display:none} .fdrop{display:flex}
+}
+@container app (min-width:640px){
+  .tree,.f-empty{max-width:620px;margin-inline:auto}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- LOGO START: the Nimitz logo, one symbol (copied from docs/design/admiralty-gui/d-sidepanel.html); swap the artwork here -->
+    <symbol id="logo" viewBox="0 0 464 464"><g id="nimitz-logo">
+<circle id="background" cx="232" cy="232" r="232" fill="#373737"/>
+<path id="coat" fill-rule="evenodd" clip-rule="evenodd" d="M206.365 429.632C203.995 428.907 203.511 428.883 203.027 429.439C202.568 430.019 202.084 429.777 200.222 428.06C189.219 417.831 175.749 412.438 159.789 411.882C149.487 411.519 149.753 411.133 154.203 419.79C156.065 423.442 157.612 426.464 157.612 426.489C157.612 426.779 154.59 426.609 153.163 426.223C151.833 425.86 151.059 425.86 150.648 426.198C150.188 426.585 149.826 426.271 149.221 425.013C148.205 422.885 148.181 422.039 149.124 422.837C150.067 423.611 151.277 421.749 151.543 419.064C151.809 416.501 146.609 411.544 145.086 412.898C144.36 413.575 144.094 413.285 142.111 409.923C137.057 401.242 126.586 392.584 116.865 389.03C109.03 386.152 107.264 386.152 107.7 389.054C107.917 390.553 107.917 390.553 106.781 389.803C106.128 389.368 104.991 388.256 104.241 387.313C103.226 386.007 102.718 385.692 102.258 386.079C101.388 386.805 100.783 385.91 100.058 382.718C97.3493 371.159 88.4259 359.865 76.0444 352.369C73.1667 350.628 72.5379 350.894 72.417 353.916C72.3687 355.295 72.2961 355.488 72.151 354.569C72.0301 353.795 71.1354 352.611 69.8537 351.571C67.7256 349.83 67.2661 349.854 66.5406 351.764C66.3956 352.199 66.2746 351.982 66.2505 351.232C66.2263 350.555 66.3472 349.854 66.5406 349.66C66.9518 349.249 66.7583 344.8 66.1537 340.422C65.7668 337.569 64.1224 332.055 62.5505 328.355C62.2845 327.702 62.3329 327.533 62.7198 327.775C63.0342 327.944 68.1367 325.889 74.0614 323.18C79.9862 320.472 87.4345 317.062 90.6266 315.611C97.4219 312.516 109.537 307.728 117.614 304.922C125.111 302.311 135.921 298.079 136.767 297.426C137.396 296.918 148.302 285.383 154.227 278.95C156.694 276.29 160.442 274.162 161.264 274.96C161.409 275.105 161.046 276.459 160.49 277.983L159.45 280.74L169.293 290.751C180.683 302.262 192 314.765 211.322 337.013C236.037 365.476 237.028 366.564 237.947 366.008C238.262 365.814 243.146 356.262 248.829 344.8L259.155 323.954L263.387 324.196L267.643 324.438L281.21 348.741C295.695 374.689 295.502 374.399 296.3 373.432C297.316 372.223 292.382 320.061 289.867 305.43C289.505 303.326 289.843 303.689 302.902 320.085C319.273 340.64 317.532 338.754 321.595 340.471C329.696 343.929 369.09 362.429 371.943 364.121C373.636 365.113 375.28 365.935 375.619 365.935C376.417 365.959 376.465 365.79 374.531 369.345C372.644 372.73 372.79 373.311 375.498 373.601C376.949 373.77 376.949 373.77 374.893 375.995C372.378 378.728 372.717 379.187 377.215 379.477C378.932 379.574 377.626 379.671 374.289 379.695C370.952 379.719 367.929 379.816 367.518 379.937C367.107 380.058 365.293 380.517 363.455 380.953C354.894 383.008 344.351 389.489 335.5 398.122C331.341 402.185 331.268 402.765 334.944 403.297C337.604 403.708 337.459 404.361 334.363 405.933C332.792 406.731 331.993 407.457 332.042 407.989C332.114 408.859 331.655 409.101 331.075 408.497C329.599 407.021 313.881 407.336 307.883 408.98C299.444 411.278 290.327 415.51 282.347 420.781C278.187 423.514 277.994 424.167 280.92 425.57C283.531 426.803 282.637 427.698 278.864 427.698C276.833 427.698 275.237 428.592 275.962 429.318C276.615 429.971 275.624 429.56 271.658 427.553C255.359 419.234 233.038 418.218 212.265 424.892C207.55 426.392 207.405 426.609 209.92 428.762C212.023 430.6 212.023 430.6 210.572 430.551C209.774 430.527 207.888 430.116 206.365 429.632ZM105.668 350.507C115.607 346.13 132.051 339.189 145.037 333.869C158.169 328.5 157.516 328.936 155.654 326.59C153.501 323.882 151.204 322.6 149.269 323.011C144.288 324.075 97.1075 344.147 92.4886 347.169C90.9409 348.185 91.0377 348.354 94.4716 351.256C98.0023 354.255 97.0591 354.328 105.668 350.507ZM95.0036 340.108C106.974 334.715 129.633 324.994 136.332 322.406C144.36 319.287 144.554 318.9 139.596 316.385C137.13 315.152 136.259 314.958 134.518 315.2C130.939 315.684 111.182 323.954 82.8397 336.819C79.3333 338.415 79.3091 338.802 82.743 341.559C84.4116 342.913 85.9109 344.026 86.056 344.026C86.2253 344.026 90.2396 342.26 95.0036 340.108ZM86.9992 329.758C100.445 323.64 117.687 316.191 122.789 314.305C128.593 312.129 128.883 311.258 124.361 309.517C122.33 308.743 122.209 308.743 117.614 310.218C109.973 312.685 71.8125 329.153 70.1439 330.725C69.4426 331.378 74.1098 335.465 75.1497 335.102C75.4157 335.006 80.7359 332.587 86.9992 329.758ZM149.318 308.598C154.614 306.639 156.476 303.181 153.574 300.69C149.463 297.136 137.734 298.272 134.107 302.552C129.536 308.018 139.862 312.105 149.318 308.598Z" fill="#5C2C1E"/>
+<path id="Vector" d="M119.96 197.019C94.1814 195.182 75.6091 179.1 90.82 154.144C110.795 121.352 152.123 92.0668 185.713 75.1631C198.82 68.5371 212.531 63.1202 226.654 59.0091C248.201 52.7458 295.115 44.7897 303.869 74.0749C306.481 82.8049 303.99 96.589 299.54 104.448C299.637 107.423 301.088 111.945 301.548 115.089C302.491 117.652 302.999 120.119 303.772 122.682C305.441 123.504 310.205 124.568 312.188 125.076C316.275 126.092 332.598 131.098 334.944 133.685C338.257 135.45 342.392 137.627 345.028 140.287C348.8 143.092 348.341 147.759 345.366 150.976C337.821 159.101 325.899 163.309 315.743 167.13C313.784 167.855 307.738 169.5 306.578 170.225L315.598 177.625C317.75 179.366 323.191 183.066 323.167 185.823C323.118 190.079 318.862 194.964 316.589 198.398C320.217 204.419 322.441 211.19 323.046 218.179C323.167 220.162 323.191 222.653 323.36 224.563C323.626 226.039 323.505 233.608 323.505 235.542C327.665 242.604 336.105 254.719 328.318 262.047L327.882 262.167C325.005 264.054 320.749 265.867 317.532 267.343L302.612 274.138C297.098 276.629 292.358 278.346 289.166 283.956C289.311 289.784 289.819 299.07 289.626 304.632C285.224 308.647 280.823 312.637 276.373 316.603C274.149 318.561 269.602 322.31 267.74 324.389C265.104 324.075 261.767 323.978 259.059 323.833L237.754 367.048C229.024 357.616 220.318 347.194 211.854 337.496C194.781 317.884 178.313 298.828 159.547 280.812C160.176 278.854 161.216 276.411 161.965 274.452L161.917 274.259C147.915 268.673 143.853 264.537 137.734 250.995C136.283 253.317 134.857 255.662 133.454 258.032C126.78 246.449 123.007 234.067 124.99 220.622L117.01 223.741C118.34 216.994 120.25 211.553 123.201 205.387C121.266 203.355 120.976 199.921 120.008 197.213L119.96 197.019Z" fill="#D77757"/>
+<path id="Vector_2" d="M119.96 197.019C94.1814 195.182 75.6091 179.1 90.82 154.144C110.795 121.352 152.123 92.0668 185.713 75.1631C198.82 68.5371 212.531 63.1202 226.654 59.0091C248.201 52.7458 295.115 44.7897 303.869 74.0749C306.481 82.8049 303.99 96.589 299.54 104.448C299.637 107.423 301.088 111.945 301.548 115.089C302.491 117.652 302.999 120.119 303.772 122.682C305.441 123.504 310.205 124.568 312.188 125.076C316.275 126.092 332.598 131.098 334.944 133.685C338.257 135.45 342.392 137.627 345.028 140.287C348.8 143.092 348.341 147.759 345.366 150.976C337.821 159.101 325.899 163.309 315.743 167.13C313.784 167.855 307.738 169.5 306.578 170.225C304.135 168.315 301.717 166.477 299.371 164.421C300.411 162.753 301.427 160.842 302.394 159.125C303.893 159.681 305.513 160.044 307.061 160.431C305.997 157.336 304.377 153.66 303.095 150.589C301.91 147.735 300.411 143.89 298.984 141.206C281.815 143.358 264.693 145.728 247.572 148.34C238.407 149.67 226.049 151.145 217.15 153.08C202.786 155.691 187.768 159.633 174.71 166.356C158.265 174.796 132.293 188.773 123.201 205.387C121.266 203.355 120.976 199.921 120.008 197.213L119.96 197.019Z" fill="#5C2C1E"/>
+<path id="Vector_3" d="M119.96 197.019C94.1814 195.182 75.6091 179.1 90.82 154.144C110.795 121.352 152.123 92.0668 185.713 75.1631C198.82 68.5371 212.531 63.1202 226.654 59.0091C248.201 52.7458 295.115 44.7897 303.869 74.0749C306.481 82.8049 303.99 96.589 299.54 104.448C298.452 94.1707 297.267 80.5075 288.586 73.6638C277.244 64.6921 262.42 72.2612 254.706 82.0552C251.949 85.5133 249.797 89.4067 248.322 93.5903C241.913 94.9929 232.192 98.4994 226.025 100.942C194.443 113.493 163.61 131.049 137.178 152.427C130.697 157.674 122.959 164.687 118.316 171.555C115.97 175.037 114.785 178.689 115.849 182.848C117.034 187.588 118.654 192.304 119.96 197.019Z" fill="#FBE6DA"/>
+<path id="Vector_4" d="M303.772 122.682C270.666 117.676 237.826 127.567 207.671 140.577C203.027 142.609 198.384 144.712 193.814 146.865C191.42 148.001 184.89 152.161 182.666 150.613C181.432 148.485 183.778 147.082 185.471 146.115C216.352 128.8 251.272 112.936 287.401 113.396C291.874 113.444 297.291 113.952 301.548 115.089C302.491 117.652 302.999 120.119 303.772 122.682Z" fill="#D77757"/>
+<path id="Vector_5" d="M279.082 123.625C281.621 123.359 285.248 123.383 287.86 123.408C304.546 123.504 319.709 127.035 334.944 133.685C338.257 135.45 342.392 137.627 345.028 140.287C332.187 136.297 312.72 138.449 299.323 139.779C303.966 138.062 307.69 137.99 312.817 135.741C304.836 129.574 289.118 125.1 279.082 123.625Z" fill="#A3533A"/>
+<path id="Vector_6" d="M276.446 77.0494C284.886 76.3964 292.237 82.7081 292.914 91.1479C293.567 99.5876 287.28 106.963 278.84 107.665C270.376 108.342 262.976 102.03 262.299 93.5661C261.646 85.1022 267.982 77.7023 276.446 77.0494Z" fill="#D77757"/>
+<path id="Vector_7" d="M158.12 222.339C168.374 232.834 179.836 237.356 194.249 233.124C199.98 240.79 207.501 251.503 215.772 256.654C216.425 257.065 218.166 257.404 219.012 257.524C242.687 260.813 266.41 262.022 290.254 262.047C296.614 262.095 302.974 262.047 309.359 261.901C315.791 261.781 321.426 261.369 327.882 262.167C325.005 264.054 320.749 265.867 317.532 267.343L302.612 274.138C297.098 276.629 292.358 278.346 289.166 283.956C289.311 289.784 289.819 299.07 289.626 304.632C285.224 308.647 280.823 312.637 276.373 316.603C274.149 318.561 269.602 322.31 267.74 324.389C265.104 324.075 261.767 323.978 259.059 323.833L237.754 367.048C229.024 357.616 220.318 347.194 211.854 337.496C194.781 317.884 178.313 298.828 159.547 280.812C160.176 278.854 161.216 276.411 161.965 274.452L161.917 274.259C162.812 273.001 167.527 256.823 168.519 253.897C167.672 253.172 166.874 252.398 166.149 251.575C160.055 244.756 157.516 231.286 158.12 222.339Z" fill="#5C2C1E"/>
+<path id="Vector_8" d="M161.965 274.452C165.569 275.927 170.744 278.757 174.395 280.522C184.697 285.528 194.926 290.679 205.083 295.951C208.154 297.522 217.078 302.456 219.979 303.568C222.422 305.213 229.435 308.622 232.264 310.073L257.342 322.89L259.059 323.833L237.754 367.048C229.024 357.616 220.318 347.194 211.854 337.496C194.781 317.884 178.313 298.828 159.547 280.812C160.176 278.853 161.216 276.411 161.965 274.452Z" fill="#FBE6DA"/>
+<path id="Vector_9" d="M168.519 253.897C177.708 259.701 186.414 255.421 194.128 249.278C203.269 267.125 211.878 285.238 219.98 303.568C217.078 302.456 208.154 297.522 205.083 295.951C194.926 290.679 184.697 285.528 174.395 280.522C170.744 278.757 165.569 275.927 161.965 274.452L161.917 274.259C162.812 273.001 167.527 256.823 168.519 253.897Z" fill="#D77757"/>
+<path id="Vector_10" d="M257.342 322.89C267.982 310.388 278.211 296.192 289.166 283.956C289.311 289.784 289.819 299.07 289.625 304.632C285.224 308.647 280.823 312.637 276.373 316.603C274.149 318.561 269.602 322.31 267.74 324.389C265.104 324.075 261.767 323.978 259.059 323.833L257.342 322.89Z" fill="#D77757"/>
+<path id="Vector_11" d="M217.15 153.08C216.4 155.691 204.478 174.239 202.423 177.214C205.518 176.15 208.614 175.158 211.757 174.239C209.557 181.131 206.437 190.539 203.825 197.285C199.497 198.906 194.273 200.695 190.09 202.436C186.148 196.391 180.731 190.732 173.38 189.184C168.35 188.169 163.102 189.16 158.822 192.014C149.656 198.18 149.366 210.054 155.363 218.566C156.258 219.848 157.177 221.081 158.12 222.339C157.516 231.286 160.055 244.756 166.149 251.575C166.874 252.398 167.672 253.172 168.519 253.897C167.527 256.823 162.812 273.001 161.917 274.259C147.915 268.673 143.853 264.537 137.734 250.995C136.283 253.317 134.857 255.662 133.454 258.032C126.78 246.449 123.007 234.067 124.99 220.622L117.01 223.741C118.34 216.994 120.25 211.553 123.201 205.387C132.293 188.773 158.265 174.796 174.71 166.356C187.768 159.633 202.786 155.691 217.15 153.08Z" fill="#FBE6DA"/>
+<path id="Vector_12" d="M283.217 228.771C284.523 227.248 287.28 223.959 289.045 223.088C294.704 220.235 304.135 216.317 310.398 215.93C313.01 215.761 320.483 217.526 323.046 218.179C323.167 220.162 323.191 222.653 323.36 224.563C312.744 219.582 294.075 225.821 283.217 228.771Z" fill="#5C2C1E"/>
+<path id="Vector_13" d="M235.239 164.397C241.163 160.31 253.69 151.943 260.389 150.395C265.128 149.283 288.586 153.08 294.849 154.24C295.284 154.337 295.744 154.434 296.179 154.531C294.607 158.327 292.697 162.728 289.045 164.929C287.788 164.711 286.458 164.494 285.224 164.252C286.167 166.259 286.965 168.097 287.691 170.201L283.677 174.892C282.443 174.965 281.21 174.965 279.977 174.892C278.429 174.82 276.881 174.651 275.817 173.49C274.608 173.006 271.827 173.006 270.376 172.958C268.417 171.531 267.909 170.394 267.257 168.194C264.717 168.702 262.227 169.355 259.808 170.273C254.754 172.184 253.327 174.119 247.79 173.973C259.421 165.098 260.123 165.123 274.318 161.447C271.682 160.6 265.153 158.424 262.662 158.255C259.131 158.037 251.465 161.616 247.644 162.704C243.799 163.793 239.954 165.147 235.988 166.09L235.239 164.397Z" fill="#5C2C1E"/>
+<path id="Vector_14" d="M218.77 193.972C220.149 194.142 224.84 195.23 226.388 195.568C232.168 196.923 238.697 198.277 244.356 199.97C248.636 206.572 250.377 220.815 251.175 228.941C250.305 228.094 248.684 225.531 247.886 224.418C245.855 221.541 243.533 217.768 241.091 215.277C233.304 207.321 225.662 203.065 218.77 193.972Z" fill="#5C2C1E"/>
+<path id="Vector_15" d="M316.468 190.079C317.411 190.006 317.097 189.837 317.653 190.224C317.024 191.675 312.551 198.011 311.438 199.655C306.312 200.284 300.774 201.759 295.526 202.581C294.776 201.711 294.003 200.744 293.277 199.849C297.074 196.947 303.555 192.425 308.101 191.191C310.229 190.611 314.147 190.297 316.468 190.079Z" fill="#5C2C1E"/>
+<path id="Vector_16" d="M275.817 173.49C276.881 174.651 278.429 174.82 279.977 174.892C281.21 174.965 282.443 174.965 283.677 174.892C281.597 177.48 279.469 180.043 277.341 182.582C271.996 181.494 268.683 180.237 263.774 178.012C267.015 177.698 270.642 177.504 273.713 176.44C274.681 175.376 275.164 174.796 275.817 173.49Z" fill="#5C2C1E"/>
+<path id="Vector_17" d="M241.986 171.144C242.953 171.047 245.444 170.999 246.073 171.749C245.178 173.949 236.593 174.868 234.151 175.424L230.16 176.174C233.473 174.167 238.334 172.208 241.986 171.144Z" fill="#5C2C1E"/>
+<path id="Vector_18" d="M242.107 176.222L245.009 176.029C241.792 179.777 237.85 180.333 233.111 181.784L230.378 182.486C233.594 180.309 238.455 177.286 242.107 176.222Z" fill="#5C2C1E"/>
+<path id="Vector_19" d="M235.239 164.397L235.988 166.09C234.417 166.525 232.724 166.912 231.152 167.323C232.554 166.259 233.764 165.389 235.239 164.397Z" fill="#5C2C1E"/>
+<path id="Vector_44" d="M289.625 304.632C291.391 316.288 292.818 328.017 293.882 339.745C295.018 352.03 295.768 364.533 296.929 376.696C287.28 359.43 277.123 341.704 267.74 324.389C269.602 322.31 274.149 318.561 276.373 316.603C280.823 312.637 285.224 308.647 289.625 304.632Z" fill="#FBE6DA"/>
+<path id="Vector_45" d="M150.382 322.793C153.453 323.688 155.436 326.251 157.08 328.815C149.922 332.007 141.579 335.127 134.228 338.174C121.991 343.276 109.828 348.524 97.7121 353.892L90.7717 347.992C102.283 342.019 116.357 336.432 128.327 331.161C133.333 328.96 145.328 324.002 150.382 322.793Z" fill="#FBE6DA"/>
+<path id="Vector_46" d="M135.244 315.031C137.783 315.007 142.16 317.788 144.457 319.118C125.401 326.276 106.297 334.885 87.7488 343.3L86.1528 344.122C83.8071 342.381 81.5581 340.519 79.3091 338.681C84.1456 335.973 93.6252 332.055 98.8728 329.71C105.837 326.566 112.85 323.495 119.888 320.544C124.289 318.707 130.649 316.046 135.244 315.031Z" fill="#FBE6DA"/>
+<path id="Vector_47" d="M121.967 308.961C123.587 308.985 127.553 311.041 129.222 311.839C121.725 314.233 113.673 317.788 106.418 320.98C96.4062 325.357 86.4188 329.831 76.4797 334.353C76.2137 334.498 75.3915 334.981 75.1497 334.933C73.4811 334.667 70.5308 332.007 69.2491 330.943C70.7484 330.145 72.6347 329.347 74.2065 328.694C89.8527 322.165 105.644 313.556 121.967 308.961Z" fill="#FBE6DA"/>
+<path id="Vector_48" d="M143.877 298.635C146.609 298.393 149.947 298.538 152.389 299.868C154.614 301.053 155.509 303.592 153.864 305.672C151.784 308.308 147.746 309.299 144.554 309.662C141.434 310.025 137.686 309.977 135.026 308.26C131.398 305.938 133.309 302.311 136.404 300.69C139.04 299.336 141.047 298.949 143.877 298.635Z" fill="#FBE6DA"/>
+<circle id="rope-bed" cx="232" cy="232" r="212.5" fill="none" stroke="#373737" stroke-width="39"/>
+<g id="rope" stroke-width="18" stroke-linecap="round">
+<line x1="431.9" y1="211.0" x2="450.8" y2="255.0" stroke="#D77757"/>
+<line x1="431.6" y1="256.0" x2="440.2" y2="303.1" stroke="#A3533A"/>
+<line x1="421.2" y1="299.8" x2="419.1" y2="347.7" stroke="#D77757"/>
+<line x1="401.4" y1="340.2" x2="388.7" y2="386.4" stroke="#A3533A"/>
+<line x1="373.1" y1="375.2" x2="350.4" y2="417.4" stroke="#D77757"/>
+<line x1="337.7" y1="403.0" x2="306.2" y2="439.1" stroke="#A3533A"/>
+<line x1="297.0" y1="422.2" x2="258.3" y2="450.4" stroke="#D77757"/>
+<line x1="253.0" y1="431.9" x2="209.0" y2="450.8" stroke="#A3533A"/>
+<line x1="208.0" y1="431.6" x2="160.9" y2="440.2" stroke="#D77757"/>
+<line x1="164.2" y1="421.2" x2="116.3" y2="419.1" stroke="#A3533A"/>
+<line x1="123.8" y1="401.4" x2="77.6" y2="388.7" stroke="#D77757"/>
+<line x1="88.8" y1="373.1" x2="46.6" y2="350.4" stroke="#A3533A"/>
+<line x1="61.0" y1="337.7" x2="24.9" y2="306.2" stroke="#D77757"/>
+<line x1="41.8" y1="297.0" x2="13.6" y2="258.3" stroke="#A3533A"/>
+<line x1="32.1" y1="253.0" x2="13.2" y2="209.0" stroke="#D77757"/>
+<line x1="32.4" y1="208.0" x2="23.8" y2="160.9" stroke="#A3533A"/>
+<line x1="42.8" y1="164.2" x2="44.9" y2="116.3" stroke="#D77757"/>
+<line x1="62.6" y1="123.8" x2="75.3" y2="77.6" stroke="#A3533A"/>
+<line x1="90.9" y1="88.8" x2="113.6" y2="46.6" stroke="#D77757"/>
+<line x1="126.3" y1="61.0" x2="157.8" y2="24.9" stroke="#A3533A"/>
+<line x1="167.0" y1="41.8" x2="205.7" y2="13.6" stroke="#D77757"/>
+<line x1="211.0" y1="32.1" x2="255.0" y2="13.2" stroke="#A3533A"/>
+<line x1="256.0" y1="32.4" x2="303.1" y2="23.8" stroke="#D77757"/>
+<line x1="299.8" y1="42.8" x2="347.7" y2="44.9" stroke="#A3533A"/>
+<line x1="340.2" y1="62.6" x2="386.4" y2="75.3" stroke="#D77757"/>
+<line x1="375.2" y1="90.9" x2="417.4" y2="113.6" stroke="#A3533A"/>
+<line x1="403.0" y1="126.3" x2="439.1" y2="157.8" stroke="#D77757"/>
+<line x1="422.2" y1="167.0" x2="450.4" y2="205.7" stroke="#A3533A"/>
+</g>
+</g></symbol>
+    <!-- LOGO END -->
+</defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- utility glyphs -->
+    <symbol id="g-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></symbol>
+    <symbol id="g-x" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></symbol>
+    <symbol id="g-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></symbol>
+    <symbol id="g-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></symbol>
+    <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3h11.6L9.4 8.4v4.1l-2.8 1.3V8.4z"/></symbol>
+    <symbol id="g-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 13.5 13.5"/></symbol>
+    <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
+    <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.4h4.4v4.4M13.6 2.4 7.6 8.4M11.6 9.6v2.6a1.4 1.4 0 0 1-1.4 1.4H3.8a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4h2.6"/></symbol>
+    <symbol id="g-reset" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 5a3.3 3.3 0 1 1-1-2.4M8.5 1.2v2h-2"/></symbol>
+  </defs>
+</svg>
+
+<div class="harness" role="toolbar" aria-label="Demo harness">
+  <b>Admiralty D</b>
+  <button data-size="360x900">360 × 900</button>
+  <button data-size="420x900" aria-pressed="true">420 × 900</button>
+  <button data-size="480x900">480 × 900</button>
+  <button data-size="900x560">900 × 560 landscape check</button>
+  <span class="gap"></span>
+  <button id="liveBtn" aria-pressed="true">Live updates</button>
+</div>
+
+<div class="stage">
+ <div class="frame" id="frame">
+  <div class="app" id="app">
+
+   <header class="hd" id="hd">
+    <div class="hd1">
+     <button class="logobtn" data-act="menu" aria-expanded="false" aria-label="Admiralty commands" title="Commands"><svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg></button>
+     <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
+     <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button>
+     <span class="sp"></span>
+     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg" id="uPct"><span class="uv"><b id="uP"></b><i id="uL"></i></span></span></button>
+    </div>
+    <div class="hd2">
+     <div class="trow" id="trow" role="toolbar" aria-label="Filter toggles"></div>
+     <button class="hid" id="hid" data-act="clear" aria-label="Clear filters"><span id="hidn">0 hidden</span><svg aria-hidden="true"><use href="#g-x"/></svg></button>
+    </div>
+   </header>
+
+   <main class="body" id="body">
+    <div class="fold f-empty" id="empty"><div><div class="empty">
+      <svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg>
+      <div><p id="emptyMsg"></p><button class="btn" id="emptyBtn"></button></div>
+    </div></div></div>
+    <ul class="tree" id="tree"></ul>
+   </main>
+
+   <footer class="sbar" id="sbar" aria-label="Status">
+    <div class="sscroll" id="sscroll">
+     <span>mux <b>herdr</b></span><span class="tag" id="sbMode">DEMO</span>
+     <span><b>3</b> fleets</span><span><b>12</b> live</span><span class="s-need" id="sbNeed">2 need you</span>
+     <button class="s-err" data-act="flag" title="Show flagged rows"><i class="dot" style="background:var(--error);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>9 errors</button>
+     <button class="s-warn" data-act="flag" title="Show flagged rows">7 warnings</button>
+     <span>Nimitz <b>v0.7.23</b></span><span class="s-warn">Claude Code v2.1.280 (newer than tested)</span><span>Machine <b>mac-studio</b></span>
+    </div>
+    <span class="clk" id="sbClock">14:32</span>
+   </footer>
+
+   <div class="ghosts" id="ghosts" aria-hidden="true"></div>
+   <div class="scrim" id="scrim"></div>
+   <div class="pop" id="pop" role="listbox" aria-label="Fleets"></div>
+   <div class="upop" id="upop" role="status"></div>
+
+
+   <section class="sheet" id="sheet" aria-label="Commands">
+    <h2 id="flHead"></h2>
+    <div class="ops">
+     <button class="op" data-cmd="up"><b>Up</b><span>Start every member</span></button>
+     <button class="op" data-cmd="back"><b>Bring back</b><span>After an update or reboot</span></button>
+     <button class="op" data-cmd="sweep"><b>Sweep</b><span>Remove stale copies</span></button>
+     <button class="op" data-cmd="layout"><b>Layout</b><span>Workspaces and tabs</span></button>
+     <button class="op dng wide" data-cmd="rmmachine"><b>Remove a machine</b><span>Asks first</span></button>
+    </div>
+    <h2>New</h2>
+    <div class="ops" style="grid-template-columns:1fr 1fr 1fr">
+     <button class="op" data-cmd="newfleet"><b>Fleet</b></button>
+     <button class="op" data-cmd="newsquad"><b>Squadron</b></button>
+     <button class="op" data-cmd="newship"><b>Ship</b></button>
+    </div>
+    <h2>Knowledge base</h2>
+    <div class="kb" id="kbLine"><span class="pill st-busy"><i class="dot" style="animation:none"></i><span class="pl">in step</span></span><span>142 pages, last commit 3m ago</span></div>
+    <div class="ops">
+     <button class="op" data-cmd="kbask"><b>Ask</b><span>Answer with citations</span></button>
+     <button class="op" data-cmd="kbnote"><b>Add a note</b><span>Hand it to the scribe</span></button>
+    </div>
+    <div id="issues"><h2>Issues: 9 errors, 7 warnings</h2>
+    <div class="issue"><span class="cs st-error" style="color:var(--error)">error</span><span>Dead stowaway "one-off probe"</span><span class="fix">nimitz rm ef22ef22</span></div>
+    <div class="issue"><span class="cs" style="color:var(--warn)">warn</span><span>Legacy session [KITS]-LEAD</span><span class="fix">nimitz adopt ab99ab9</span></div>
+    <div class="issue"><span class="cs" style="color:var(--warn)">warn</span><span>Claude Code 2.1.280 not yet tested</span><span class="fix">nimitz cc-validate</span></div></div>
+    <h2>Everything else</h2>
+    <div class="ops"><button class="op wide" data-cmd="palette"><b>Command palette</b><span class="kbd">⌘K</span></button></div>
+    <div class="foot"><svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg><span id="footTxt">Admiralty for nimitz. Claude Code 2.1.280, not yet tested by nimitz.</span></div>
+   </section>
+
+   <div class="pal" id="pal" role="dialog" aria-label="Command palette">
+    <div class="palbox">
+     <div class="palin"><svg width="14" height="14" aria-hidden="true" style="color:var(--ink-3)"><use href="#g-search"/></svg><input id="palq" aria-label="Command" autocomplete="off"><span class="kbd">esc</span></div>
+     <ul class="pallist" id="pallist" role="listbox"></ul>
+    </div>
+   </div>
+
+   <div class="bar-b" id="barb" role="status"></div>
+  </div>
+ </div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const P=new URLSearchParams(location.search);
+const STATIC=P.get('static')==='1';
+/* ?demo=1: the design's own mock world and harness, no server data */
+const MOCK=P.get('demo')==='1';
+const TOKEN=P.get('t')||'';
+const REDUCED=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const DUR=(STATIC||REDUCED)?0:380;
+if(STATIC)document.body.classList.add('static');
+if(!MOCK)document.body.classList.add('full');
+
+/* ---------------- mock data (?demo=1 only) ---------------- */
+const MODEL={opus:['Opus','Opus 5.5'],sonnet:['Sonnet','Sonnet 5.5'],haiku:['Haiku','Haiku 5.5'],fable:['Fable','Fable 5.2']};
+const ASK_KITS={kind:'Permission request',q:'Run this command?',cmd:'nimitz rm ef22ef22',
+  why:'It removes the dead stowaway "one-off probe" and its stale pane.',
+  replies:[['Approve','pri'],['Deny'],['Always allow nimitz rm']],ph:'Or say what to do instead'};
+const ASK_PIPE={kind:'Question',q:'Ship the flaky test fix now or after the release?',
+  why:'test_reconnect_backoff fails about 1 run in 20. The fix is ready on fix/flaky-backoff, and the release branch is cut at 17:00.',
+  replies:[['Ship it now'],['After the release'],['Show me the diff first']],ph:'Type an answer'};
+const ASK_INGEST={kind:'Question',q:'214 rows in the October batch are malformed. Skip them or stop the import?',
+  why:'They all come from probe-07 between 02:10 and 02:40. The other 48,112 rows parsed cleanly.',
+  replies:[['Skip and log them'],['Stop the import'],['Show me five examples']],ph:'Type an answer'};
+const MOCK_FLEETS=()=>({
+ MAIN:{root:{id:'admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'40m',topic:'1 crew busy',model:'opus',ctx:61,tin:912,tout:88,cost:14.2,folder:'~/fleets/main',sid:'a71c0e52',pane:'w1:p1',kids:[
+   {id:'scribe',rank:'crew',name:'minutes-scribe',state:'busy',age:'40s',topic:'Take the minutes of the fleet review'},
+   {id:'argos',rank:'commodore',name:'ARGOS',squad:'ARGOS',state:'busy',age:'30m',topic:"Reviewing BOLT's importer plan against the squadron brief",model:'opus',ctx:44,tin:640,tout:71,cost:9.85,folder:'~/TechDepot/Github/argos',sid:'c0de44aa',pane:'w2:p1',kids:[
+     {id:'bolt',rank:'ship',name:'BOLT',squad:'ARGOS',state:'busy',age:'50m',topic:'2 crew busy, 1 failed',err:true,model:'sonnet',ctx:88,tin:1840,tout:212,cost:6.42,folder:'~/TechDepot/Github/argos/bolt',sid:'3f9a2c1e',pane:'w2:p2',kids:[
+       {id:'bolt-cr',rank:'crew',name:'code-reviewer',state:'failed',age:'4m',topic:'review the importer diff'},
+       {id:'bolt-gp',rank:'crew',name:'general-purpose',state:'busy',age:'1m',topic:'fix layout bug'},
+       {id:'bolt-j7',rank:'job',name:'#7',state:'pending',age:'',topic:'importer: parser edge cases'}]},
+     {id:'boom',rank:'ship',name:'BOOM',squad:'ARGOS',state:'idle',age:'1h',topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass',model:'sonnet',ctx:35,tin:702,tout:96,cost:2.31,folder:'~/TechDepot/Github/argos/boom',sid:'77b1e0d4',pane:'w2:p3',kids:[
+       {id:'boom-tr',rank:'crew',name:'test-runner',state:'done',age:'42m',topic:'ran the probe log suite, 48 passed'}]},
+     {id:'ingest',rank:'ship',name:'INGEST',squad:'ARGOS',state:'busy',age:'3m',topic:'Indexing the October log batch',model:'haiku',ctx:23,tin:388,tout:41,cost:.37,folder:'~/TechDepot/Github/argos/ingest',sid:'1ab94f20',pane:'w2:p4',kids:[
+       {id:'ingest-sp',rank:'crew',name:'general-purpose',state:'done',age:'1h',topic:'split the October batch into shards'}]}]},
+   {id:'kits',rank:'commodore',name:'KITS',squad:'KITS',state:'needs',age:'16m',topic:'permission prompt: run <code>nimitz rm ef22ef22</code>?',ask:ASK_KITS,model:'opus',ctx:52,tin:590,tout:64,cost:8.9,folder:'~/TechDepot/Github/kits',sid:'9e31b7c2',pane:'w3:p1',kids:[
+     {id:'docs',rank:'ship',name:'DOCS',squad:'KITS',state:'stopped',age:'1h',topic:'Stopped after the docs build finished',model:'sonnet',ctx:12,tin:96,tout:14,cost:.42,folder:'~/TechDepot/Github/kits/docs',sid:'5d02aa61',pane:'none'},
+     {id:'pipeline',rank:'ship',name:'PIPELINE',squad:'KITS',state:'needs',age:'13m',topic:'question: ship the flaky test fix now or after the release?',ask:ASK_PIPE,model:'fable',ctx:37,tin:455,tout:58,cost:1.96,folder:'~/TechDepot/Github/kits/pipeline',sid:'e8f4410b',pane:'w3:p3'}]}]},
+  stow:[
+   {id:'probe',rank:'stow',name:'one-off probe',state:'dead',age:'1d',fix:'nimitz rm ef22ef22',err:true,folder:'/tmp/probe',sid:'ef22ef22',pane:'none'},
+   {id:'lead',rank:'stow',name:'[KITS]-LEAD',state:'legacy',age:'8h',fix:'nimitz adopt ab99ab9',folder:'~/TechDepot/Github/kits',sid:'ab99ab90',pane:'w3:p5'}]},
+ FORGE:{root:{id:'f-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'3h',topic:'Nothing queued',model:'opus',ctx:18,tin:120,tout:12,cost:1.9,folder:'~/fleets/forge',sid:'f0a11c3e',pane:'w4:p1',kids:[
+   {id:'smithy',rank:'commodore',name:'SMITHY',squad:'SMITHY',state:'idle',age:'3h',topic:'Squadron brief is up to date',model:'sonnet',ctx:22,tin:140,tout:16,cost:.61,folder:'~/TechDepot/Github/forge',sid:'f1b22d4f',pane:'w5:p1',kids:[
+     {id:'anvil',rank:'ship',name:'ANVIL',squad:'SMITHY',state:'idle',age:'2h',topic:'Merged the mesh exporter cleanup',model:'sonnet',ctx:41,tin:520,tout:60,cost:1.74,folder:'~/TechDepot/Github/forge/anvil',sid:'f2c33e50',pane:'w5:p2'},
+     {id:'tongs',rank:'ship',name:'TONGS',squad:'SMITHY',state:'idle',age:'5h',topic:'Waiting for the next job',model:'haiku',ctx:9,tin:60,tout:7,cost:.08,folder:'~/TechDepot/Github/forge/tongs',sid:'f3d44f61',pane:'w5:p3'}]}]},stow:[]},
+ LAB:{root:{id:'l-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'1h',topic:'1 ship busy',model:'opus',ctx:27,tin:210,tout:25,cost:3.1,folder:'~/fleets/lab',sid:'1ab0c0de',pane:'w6:p1',kids:[
+   {id:'bench',rank:'commodore',name:'BENCH',squad:'BENCH',state:'idle',age:'50m',topic:'Handed the sweep to ASSAY',model:'sonnet',ctx:31,tin:240,tout:22,cost:.84,folder:'~/TechDepot/Github/lab',sid:'1ab1d1ef',pane:'w7:p1',kids:[
+     {id:'assay',rank:'ship',name:'ASSAY',squad:'BENCH',state:'busy',age:'12m',topic:'Running the shader permutation sweep, 212 of 600',model:'fable',ctx:58,tin:910,tout:120,cost:2.2,folder:'~/TechDepot/Github/lab/assay',sid:'1ab2e2f0',pane:'w7:p2'},
+     {id:'flask',rank:'ship',name:'FLASK',squad:'BENCH',state:'idle',age:'4h',topic:'Notes filed to the knowledge base',model:'haiku',ctx:14,tin:80,tout:9,cost:.11,folder:'~/TechDepot/Github/lab/flask',sid:'1ab3f301',pane:'w7:p3'}]}]},stow:[]}
+});
+/* status keys: the design's, plus the TUI statuses it did not draw (parked, not started, unknown) and a live stowaway */
+const ST={needs:['needs','needs you'],busy:['busy','busy'],idle:['idle','idle'],stopped:['stopped','stopped'],parked:['stopped','parked'],notstarted:['stopped','not started'],unknown:['idle','unknown'],
+  dead:['error','dead'],legacy:['warn','legacy, live'],live:['idle','live'],failed:['error','failed'],pending:['warn','pending'],done:['idle','done']};
+const ICON={admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stowaway',grp:'stowaway'};
+/* 20-strand rope rim, glyphs and colours copied from set 3 of badges-v2.html. Everything is a literal attribute, so each badge is plain SVG. */
+const STR=[[44.19,21.09,46.67,27.27],[44.10,27.47,44.55,34.11],[42.05,33.51,40.42,39.97],[38.22,38.62,34.68,44.26],[33.01,42.30,27.90,46.57],[26.91,44.19,20.73,46.67],[20.53,44.10,13.89,44.55],[14.49,42.05,8.03,40.42],[9.38,38.22,3.74,34.68],[5.70,33.01,1.43,27.90],[3.81,26.91,1.33,20.73],[3.90,20.53,3.45,13.89],[5.95,14.49,7.58,8.03],[9.78,9.38,13.32,3.74],[14.99,5.70,20.10,1.43],[21.09,3.81,27.27,1.33],[27.47,3.90,34.11,3.45],[33.51,5.95,39.97,7.58],[38.62,9.78,44.26,13.32],[42.30,14.99,46.57,20.10]];
+const METAL={admiral:['#F3F6F8','#B2B7B9'],commodore:['#DEC682','#A18744'],ship:['#B6BDC2','#787F83'],crew:['#C79D79','#8C6645'],job:['#C79D79','#8C6645'],stowaway:['#7D8286','#525658']};   /* [glyph, rope] */
+const STC={needs:'#F92672',busy:'#A6E22E',idle:'#A19D86',stopped:'#55544A',error:'#FD971F',warn:'#E6DB74'};
+const RC='stroke-linecap="round" stroke-linejoin="round"';
+const GLYPH={
+  admiral:c=>`<g fill="none" stroke="${c}" ${RC} stroke-width="3.6"><circle cx="24" cy="11" r="3"/><path d="M24 14.5V36.5M17 19.5H31M11 26.5Q12.5 36 24 36.5Q35.5 36 37 26.5"/></g>`,
+  commodore:c=>`<polygon points="24.00,12.00 27.44,20.27 36.36,20.98 29.56,26.81 31.64,35.52 24.00,30.85 16.36,35.52 18.44,26.81 11.64,20.98 20.56,20.27" fill="${c}" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/>`,
+  ship:c=>`<g fill="none" stroke="${c}" ${RC} stroke-width="3"><circle cx="24" cy="24" r="8.2"/><line x1="33.50" y1="24.00" x2="39.60" y2="24.00"/><line x1="30.72" y1="30.72" x2="35.03" y2="35.03"/><line x1="24.00" y1="33.50" x2="24.00" y2="39.60"/><line x1="17.28" y1="30.72" x2="12.97" y2="35.03"/><line x1="14.50" y1="24.00" x2="8.40" y2="24.00"/><line x1="17.28" y1="17.28" x2="12.97" y2="12.97"/><line x1="24.00" y1="14.50" x2="24.00" y2="8.40"/><line x1="30.72" y1="17.28" x2="35.03" y2="12.97"/></g><circle cx="24" cy="24" r="2.6" fill="${c}"/>`,
+  crew:c=>`<path d="M11 17L24 30.5L37 17" fill="none" stroke="${c}" ${RC} stroke-width="5"/>`,
+  job:c=>`<path d="M12.5 25L20.5 33L35.5 15.5" fill="none" stroke="${c}" ${RC} stroke-width="5"/>`,
+  stowaway:c=>`<path d="M17.5 18C17.5 9.5 30.5 9.5 30.5 18C30.5 23.8 24 23.6 24 29.6" fill="none" stroke="${c}" ${RC} stroke-width="4.2"/><circle cx="24" cy="37.4" r="2.8" fill="${c}"/>`};
+/* st given: a bead, whose rim is a solid ring in the status colour */
+const bx=(rank,label,st)=>{const r=ICON[rank],m=METAL[r];
+  const rim=st?`<circle cx="24" cy="24" r="21.7" fill="none" stroke="${STC[st]||STC.idle}" stroke-width="3.6"/>`
+    :`<g stroke="${m[1]}" stroke-width="2.1" stroke-linecap="round">`+STR.filter((_,i)=>r!=='stowaway'||i%2===0).map(l=>`<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}"/>`).join('')+'</g>';
+  return `<svg class="bx" viewBox="0 0 48 48" ${label?'role="img" aria-label="'+label+'"':'aria-hidden="true"'}><circle cx="24" cy="24" r="24" fill="#1A1B17"/>${rim}<g class="gl">${GLYPH[r](m[0])}</g></svg>`;};
+const mins=a=>{const m=/^(\d+)([smhd])$/.exec(a||'');return m?+m[1]*({s:1/60,m:1,h:60,d:1440})[m[2]]:0};
+const RANKNAME={admiral:'Admiral',commodore:'Commodore',ship:'Ship',stow:'Stowaway'};
+
+/* ---------------- server data -> the design's node shape ---------------- */
+let FLEETS=MOCK?MOCK_FLEETS():{}, FL=Object.keys(FLEETS), M=null;   /* M: the last model from the server */
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STATUS={needs_you:'needs',busy:'busy',idle:'idle',stopped:'stopped',parked:'parked',not_started:'notstarted',unknown:'unknown'};
+/* the text Approve and Deny send through `nimitz signal` */
+const REPLY_TEXT={Approve:'yes',Deny:'no'};
+function askOf(a){
+  if(!a)return null;
+  if(a.kind==='permission'){const plain=/^(permission prompt|pane: blocked)/i.test(a.text);
+    // A Claude Code permission dialog takes keys in its pane: a typed "yes"
+    // or a signal does not answer it, so no Approve/Deny here; Open pane does.
+    return{kind:'Permission request',q:plain?'It is waiting for your approval in its pane.':a.text,why:a.why||'Answer the prompt in its pane (Open pane).',replies:[],ph:'Or send it a message'};}
+  if(a.kind==='question')return{kind:'Question',q:a.text,why:a.why||'',replies:[],ph:'Type an answer'};
+  return{kind:'Waiting',q:a.text||'It is waiting for input.',why:a.why||'',replies:[],ph:'Type a reply'};
+}
+function memberOf(m,gstate){
+  const kids=[];
+  m.crew.forEach(c=>kids.push({id:'c:'+m.id+':'+c.id,rank:'crew',name:c.name,state:c.work,age:c.age,topic:esc(c.about),old:!c.recent}));
+  m.tasks.forEach(t=>kids.push({id:'t:'+m.id+':'+t.id,rank:'job',name:'#'+t.id+(t.owner?' '+t.owner:''),state:t.work,age:'',topic:esc(t.subject)}));
+  return{id:m.id,rank:m.rank,name:m.rank==='commodore'?m.squadron:m.name,squad:m.squadron||'',state:STATUS[m.status]||'unknown',age:m.age,
+    topic:esc(m.topic),err:m.worst==='error',warn:m.worst==='warn',live:m.live,gstate,ask:askOf(m.ask),
+    model:m.model,ctx:m.context_pct,tin:m.tokens_in,tout:m.tokens_out,cost:m.cost_usd,
+    folder:m.cwd||'',sid:m.short_id||(m.session_id||'').slice(0,8)||'none',pane:m.pane||'none',acts:m.acts,issues:m.issues,effort:m.effort,reasons:m.reasons,
+    sname:m.session_name,copies:m.copies,target:m.id,kids};
+}
+function stowOf(s,fleet){
+  return{id:'s:'+s.session_id,rank:'stow',name:s.name,state:s.legacy?'legacy':s.live?'live':'dead',age:s.age,fix:s.fix||'',err:s.issues.some(i=>i.severity==='error'),
+    live:s.live,folder:s.cwd,sid:s.short_id||s.session_id.slice(0,8),pane:s.pane||'none',acts:s.acts,issues:s.issues,target:'stowaway:'+s.session_id,unassigned:!fleet};
+}
+function fleetsOf(model){
+  const out={};
+  model.fleets.forEach((f,i)=>{
+    const root=memberOf(f.admiral,f.state);
+    const sqs=f.squadrons.map(sq=>{const c=memberOf(sq.commodore,sq.state);sq.ships.forEach(s=>c.kids.push(memberOf(s)));return c;});
+    root.kids.push(...sqs);
+    const stow=f.stowaways.map(s=>stowOf(s,f.id));
+    if(i===0)model.unassigned.forEach(s=>stow.push(stowOf(s,null)));   /* stowaways no fleet holds ride with the first fleet */
+    out[f.id]={root,stow,info:f};
+  });
+  return out;
+}
+const sigOf=fl=>Object.keys(fl).map(f=>{const w=d=>d.id+'|'+d.rank+(d.kids?'('+d.kids.map(w).join(',')+')':'');return f+':'+w(fl[f].root)+'['+fl[f].stow.map(w).join(',')+']';}).join(';');
+
+/* ---------------- state ---------------- */
+const S={fleets:new Set(FL.slice(0,1)),view:P.get('view')==='needs'?'needs':'fleet',open:new Set(),folded:new Set(),peek:new Set(),
+  f:{state:new Set(),flagged:false,stow:true,done:false,q:''},search:false,live:!STATIC};
+const shownFleets=()=>S.f.q?FL:FL.filter(f=>S.fleets.has(f));   /* search looks in every fleet */
+let N={},roots=[];
+const ico=(id,cls)=>`<svg class="${cls||''}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const fmtK=k=>k>=1000?(k/1000).toFixed(2)+'M':Math.round(k)+'k';
+const isMember=d=>d.rank==='admiral'||d.rank==='commodore'||d.rank==='ship'||d.rank==='stow';
+const allMembers=fl=>{const out=[];if(!FLEETS[fl])return out;const w=d=>{if(isMember(d))out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);FLEETS[fl].stow.forEach(w);return out};
+const has=(d,a)=>!d.acts||d.acts.includes(a);   /* mock data: every act */
+
+/* ---------------- build (once per fleet; afterwards the DOM is only patched, so CSS can animate it) ---------------- */
+function pathHTML(d){
+  const pf=`<span class="pp pf">${esc(d.fleet)}/</span>`;
+  if(d.rank==='admiral')return pf+'<span class="nm">ADMIRAL</span>';
+  if(d.rank==='commodore')return pf+`<span class="ps">${esc(d.squad)}</span><span class="psl">/</span><span class="nm">COMMODORE</span>`;   /* the commodore line is the squadron's name */
+  if(d.rank==='ship')return pf+`<span class="pp">${esc(d.squad)}/</span><span class="nm">${esc(d.name)}</span>`;
+  return `<span class="nm">${esc(d.name)}</span>`;}
+function cardHTML(d){
+  const stow=d.rank==='stow',com=d.rank==='commodore',crewed=d.rank==='ship'&&(d.kids||[]).length>0;
+  const head=`<span class="path">${pathHTML(d)}</span><span class="sst"><i class="dot"></i></span><span class="sr sl"></span>`;
+  const age=`<span class="cap mage"><i class="rg dial"></i><span class="av"></span></span>`;
+  const pane=`<button class="ib pane" data-act="pane">${ico('g-pane')}</button>`;
+  const badge=`<button class="bdg" data-act="open" aria-expanded="false" aria-label="${RANKNAME[d.rank]} ${esc(d.name)}: show details">${bx(d.rank)}</button>`;
+  if(stow)return `<article class="card">${badge}
+   <div class="l1">${head}<span class="tp"></span>${age}${pane}</div>
+   <div class="fold f-ask"><div class="askw"></div></div>
+   <div class="fold f-det"><div class="detw"></div></div>
+  </article>`;
+  return `<article class="card">${com?'<i class="tail"></i>':''}${badge}
+   ${com||crewed?`<button class="ib tog" data-act="fold" aria-expanded="true">${ico('g-chev')}</button>`:''}
+   <div class="l1">${head}<span class="cap mctx"><i class="cbar"><b></b></i><span class="cv"></span></span>${age}<span class="sp"></span>${pane}</div>
+   <div class="fold f-l2"><div><div class="l2">${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span></div></div></div>
+   <div class="fold f-ask"><div class="askw"></div></div>
+   <div class="fold f-det"><div class="detw"></div></div>
+  </article>`;
+}
+function buildNode(d,parent,fleet){
+  d.fleet=fleet;const li=document.createElement('li');
+  li.className='node rk-'+d.rank; li.dataset.id=d.id; li.dataset.mode='card';
+  const n={d,el:li,parent,kids:[],member:isMember(d),group:d.rank==='grp',mode:'card'};
+  let inner;
+  if(n.member)inner=cardHTML(d);
+  else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
+  else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="ct"></span><span class="cap cs"><span class="cl"></span></span></div>`;
+  li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
+  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),tp:$('.tp',li),age:$('.mage',li),pane:$('.pane',li),bdg:$('.bdg',li),tog:$('.tog',li),
+    l2:$('.f-l2',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
+  N[d.id]=n;
+  if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n,fleet);n.kids.push(c);ul.appendChild(c.el)});}
+  return n;
+}
+function buildFleet(){   /* every fleet is built once; a fleet that is switched off is folded to nothing */
+  N={};roots=[];const tree=$('#tree');tree.innerHTML='';
+  FL.forEach(f=>{const fl=FLEETS[f];
+    const r=buildNode(fl.root,null,f);r.fleet=f;roots.push(r);
+    if(fl.stow.length){const g=buildNode({id:'stowgrp-'+f,rank:'grp',name:'Stowaways',kids:fl.stow},null,f);g.fleet=f;roots.push(g);}});
+  roots.forEach(r=>tree.appendChild(r.el));
+  Object.values(N).forEach(sync);
+}
+
+/* ---------------- sync: patch one node's text from its data ---------------- */
+function crewSummary(d){const c=(d.kids||[]).filter(k=>k.rank==='crew'),j=(d.kids||[]).filter(k=>k.rank==='job');
+  const cnt=(a,s)=>a.filter(k=>k.state===s).length;const parts=[];
+  ['busy','failed','done'].forEach(s=>{const x=cnt(c,s);if(x)parts.push(x+' '+s)});
+  return{crew:parts.join(', ')||'none',jobs:j.length?j.map(k=>k.name+' '+k.state).join(', '):'none'};}
+const btn=(d,cmd,label,act,cls)=>{const ok=!act||has(d,act);return `<button class="btn${cls?' '+cls:''}" data-cmd="${cmd}"${ok?'':' disabled title="Not available for '+esc(d.name)+' now"'}>${label}</button>`;};
+function sync(n){
+  const d=n.d,st=ST[d.state]||ST.idle;
+  if(!n.member){
+    if(n.group)return;
+    n.el.dataset.st=st[0];$('.ct',n.el).innerHTML=d.topic; const cs=$('.cs',n.el); cs.className='cap cs st-'+st[0];$('.sst',n.el).className='sst st-'+st[0];$('.sst',n.el).title=st[1]; $('.cl',n.el).textContent=st[1]+(d.age?' '+d.age:'');
+    return;
+  }
+  const q=n.q;
+  n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.sl.textContent=', '+st[1]+(d.age?' '+d.age:'');
+  q.sst.title=st[1];
+  /* context: not collected yet on live data; the capsule hides until it is */
+  if(q.ctx){const on=d.ctx!=null;q.ctx.hidden=!on;if(on){q.ctx.classList.toggle('hot',d.ctx>=80);$('b',q.ctx).style.width=d.ctx+'%';$('.cv',q.ctx).textContent=Math.round(d.ctx)+'%';q.ctx.title='Context window: '+Math.round(d.ctx)+'% used';}}
+  q.age.hidden=!d.age;$('.rg',q.age).style.setProperty('--p',Math.min(100,Math.max(6,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title='Run time: '+st[1]+' for '+d.age+' (the dial is one hour)';
+  const hp=!!d.pane&&d.pane!=='none';q.pane.disabled=!hp;q.pane.title=hp?'Jump to Herdr pane '+d.pane:'No pane';q.pane.setAttribute('aria-label',q.pane.title);
+  if(d.rank==='stow')q.tp.innerHTML=d.fix?'<span class="fix">'+esc(d.fix)+'</span>':(d.unassigned?'in no fleet’s folders':'');
+  else q.tp.innerHTML=d.topic;
+  q.tp.title=q.tp.textContent;
+  // ask panel: rebuilt only when the question changes, so a half-typed answer survives a refresh
+  const ak=d.ask?JSON.stringify(d.ask):'';
+  if(ak&&q.askKey!==ak&&q.sentFor!==ak){q.askKey=ak;const a=d.ask;
+    q.askw.innerHTML=`<div class="ask">
+      <div class="askh"><span>${esc(a.kind)}</span><button class="btn sm" data-cmd="open">Open pane</button></div>
+      <p class="q">${esc(a.q)}</p>${a.cmd?`<pre class="cmd">${esc(a.cmd)}</pre>`:''}${a.why?`<p class="why">${esc(a.why)}</p>`:''}
+      ${a.replies.length?`<div class="replies">${a.replies.map(r=>`<button class="btn ${r[1]||''}" data-reply="${esc(r[0])}">${esc(r[0])}</button>`).join('')}</div>`:''}
+      <form class="answer"><input placeholder="${esc(a.ph)}" aria-label="Answer ${esc(d.name)}"><button class="btn ic" aria-label="Send answer">${ico('g-send')}</button></form>
+    </div>`;}
+  if(!ak){q.askKey='';q.sentFor='';}
+  // details
+  const cs=crewSummary(d), stow=d.rank==='stow';
+  const iss=(d.issues||[]).length?`<dt>Issue</dt><dd class="w" title="${esc(d.issues.map(i=>i.code+': '+i.message).join('\n'))}">${esc(d.issues[0].code)}: ${esc(d.issues[0].message)}${d.issues.length>1?' (+'+(d.issues.length-1)+')':''}</dd>`:'';
+  const info=stow
+   ?`<dt>Folder</dt><dd class="w mono">${esc(d.folder)}</dd><dt>Session</dt><dd class="mono">${esc(d.sid)}</dd><dt>Pane</dt><dd>${esc(d.pane)}</dd><dt>State</dt><dd class="w">${st[1]}, ${esc(d.age)}</dd>${d.fix?`<dt>Fix</dt><dd class="w mono">${esc(d.fix)}</dd>`:''}${iss}`
+   :`<dt>Folder</dt><dd class="w mono">${esc(d.folder)}</dd><dt>Session</dt><dd class="mono">${esc(d.sid)}</dd><dt>Pane</dt><dd>${esc(d.pane)}</dd>
+     <dt>State</dt><dd${d.cost!=null?'':' class="w"'}>${st[1]}${d.age?', '+esc(d.age):''}</dd>${d.cost!=null?`<dt>Cost</dt><dd class="tn">$${d.cost.toFixed(2)}</dd>`:''}
+     ${d.model&&d.ctx!=null?`<dt>Model</dt><dd class="w tn">${MODEL[d.model]?MODEL[d.model][1]:esc(d.model)}, ${Math.round(d.ctx*2)}k of 200k context</dd>`:''}
+     ${d.tin!=null&&d.tout!=null?`<dt>Tokens</dt><dd class="w tn">${fmtK(d.tin)} in, ${fmtK(d.tout)} out</dd>`:''}
+     <dt>Crew</dt><dd>${cs.crew}</dd><dt>Jobs</dt><dd>${esc(cs.jobs)}</dd>${d.sname?`<dt>Runs as</dt><dd class="w mono">${esc(d.sname)}</dd>`:''}${iss}`;
+  const canOpen=(d.pane&&d.pane!=='none')||has(d,'open');
+  const cmds=stow
+   ?`${btn(d,'adopt','Adopt','adopt')}<button class="btn" data-cmd="open"${canOpen?'':' disabled'}>Open pane</button>${btn(d,'remove','Remove','rm','dng')}`
+   :d.live===false||d.state==='stopped'
+   ?`${btn(d,'start','Start','start')}<button class="btn" data-cmd="open"${canOpen?'':' disabled'}>Open pane</button>${btn(d,'relaunch','Relaunch','relaunch')}`
+   :`<button class="btn" data-cmd="open"${canOpen?'':' disabled'}>Open pane</button><button class="btn" data-cmd="msg">Message</button>${btn(d,'relaunch','Relaunch','relaunch')}${btn(d,'stop','Stop','stop','dng')}`;
+  const key=info+cmds;
+  if(q.detKey!==key){q.detKey=key;const hadMsg=q.detw.querySelector('.f-msg.on'),typed=hadMsg?$('input',hadMsg).value:'';
+    q.detw.innerHTML=`<div class="det"><dl class="info">${info}</dl><div class="cmds">${cmds}</div>
+      <div class="fold f-msg${hadMsg?' on':''}"><div><form class="msg"><input placeholder="Message to ${esc(d.name)}" aria-label="Message to ${esc(d.name)}"><button class="btn ic" aria-label="Send message">${ico('g-send')}</button></form></div></div></div>`;
+    if(typed)$('.f-msg input',q.detw).value=typed;}
+}
+
+/* ---------------- filters ---------------- */
+const isLive=x=>x.live!==undefined?x.live:(x.state!=='stopped'&&x.state!=='dead');
+function fleetSum(f){const m=allMembers(f),c=s=>m.filter(x=>x.state===s).length;return{live:m.filter(isLive).length,need:c('needs'),busy:c('busy'),idle:c('idle'),err:m.filter(isErr).length};}
+const isErr=m=>!!m.err||m.state==='dead';
+const isFlagged=m=>m.state==='needs'||isErr(m)||!!m.warn||m.state==='legacy';
+const oldDone=d=>d.old!==undefined?(d.old&&d.state==='done'):(d.state==='done'&&mins(d.age)>30);
+/* usage: the pair shows the weekly limit, or the 5-hour one once that reaches 80%. Not collected yet on live data: the ring hides. */
+const U=MOCK?{wk:38,wkLeft:'2d',wkLeftP:37,wkReset:'Thu 09:00, in 2d 14h',h5:64,h5Left:'1h52',h5LeftP:37,h5Reset:'in 1h 52m'}:null;
+const lvl=v=>v>=95?'crit':v>=80?'hot':'';
+function paintUsage(){
+  $('#usage').hidden=!U;if(!U)return;
+  const five=U.h5>=80,v=five?U.h5:U.wk,pc=$('#uPct');
+  pc.className='gg '+lvl(v);pc.style.setProperty('--p',v);$('#uP').textContent=v+'%';$('#uL').textContent=five?U.h5Left:U.wkLeft;
+  const t=(five?'5-hour':'Weekly')+' limit: '+v+'% used, resets '+(five?U.h5Reset:U.wkReset);
+  $('#usage').title=t+'. Click for both limits.';$('#usage').setAttribute('aria-label','Claude Code usage. '+t);
+  $('#upop').innerHTML=`<p class="${lvl(U.wk)}"><b>Weekly</b><i>${U.wk}%</i><span>resets ${U.wkReset}</span></p><p class="${lvl(U.h5)}"><b>5-hour</b><i>${U.h5}%</i><span>resets ${U.h5Reset}</span></p>`
+    +`<span class="note">${five?'The ring shows the 5-hour limit: it is at '+U.h5+'% and will bite first.':'The ring shows the weekly limit. It switches to the 5-hour limit when that reaches 80%.'}</span>`;
+}
+function paintTabs(){
+  const F=S.f.q?null:[...S.fleets][0],cur=[...S.fleets][0]||'';
+  const discs=f=>{const c=fleetSum(f);return '<span class="fcs">'+[['needs',c.need],['busy',c.busy],['idle',c.idle],['error',c.err]].filter(x=>x[1]).map(x=>`<i class="fc fc-${x[0]}">${x[1]}</i>`).join('')+'</span>'};
+  const words=f=>{const c=fleetSum(f);return [c.need&&c.need+' need you',c.busy&&c.busy+' busy',c.idle&&c.idle+' idle',c.err&&c.err+' with errors'].filter(Boolean).join(', ')||'nothing live'};
+  const col=f=>`<span class="fcol"><b>${esc(f)}</b>${discs(f)}</span>`;
+  $('#tabs').innerHTML=FL.map((f,i)=>`<button class="ftab" role="tab" data-fleet="${esc(f)}" aria-selected="${f===F}" aria-label="Fleet ${esc(f)}: ${words(f)}" title="Fleet ${esc(f)}: ${words(f)}${i<9?' (key '+(i+1)+')':''}">${col(f)}</button>`).join('');
+  $('#fdrop').innerHTML=cur?col(cur)+ico('g-chev','cv'):'';$('#fdrop').setAttribute('aria-label','Fleet '+cur+': '+(cur?words(cur):'')+'. Switch fleet');
+  $('#pop').innerHTML=FL.map(f=>`<button role="option" data-fleet="${esc(f)}" aria-selected="${f===cur}"><b>${esc(f)}</b>${discs(f)}<span class="w">${fleetSum(f).live} live</span></button>`).join('');
+}
+/* the TUI's FleetState scale (crates/admiralty/src/view.rs), applied to a squadron with its commodore standing in for the admiral.
+   Live data carries the server's own (gstate); the mock world derives it here. */
+function groupState(ms,head){
+  if(ms.some(m=>m.elsewhere))return'elsewhere';
+  if(ms.some(m=>m.state==='needs'))return'needs';
+  if(ms.some(isErr))return'broken';
+  if(!ms.some(isLive))return'inactive';
+  if(!isLive(head))return'noadmiral';
+  return ms.some(m=>m.state==='busy')?'busy':'idle';
+}
+function stateOf(d){
+  if(d.rank==='stow')return null;
+  if(d.gstate)return d.gstate;
+  const all=allMembers(d.fleet).filter(m=>m.rank!=='stow');
+  if(d.rank==='admiral')return groupState(all,d);
+  const ms=all.filter(m=>m.squad===d.squad);return groupState(ms,ms.find(m=>m.rank==='commodore')||d);
+}
+/* the toggle row: filtering conditions only. Built once, then only pressed states and counts are patched */
+const FST=[['broken','broken','error','An error anywhere in the squadron'],['busy','busy','busy','Something is working, nothing is wrong'],['idle','idle','idle','Live and waiting'],
+  ['noadmiral','no admiral','stopped','The admiral or commodore is not live'],['inactive','inactive','off','Nothing is live'],['elsewhere','elsewhere','unk','Not deployed on this machine']];
+const TOG=[['flagged','Flagged','Only rows with an issue or waiting on you'],['stow','Stowaways','Show sessions with no nimitz labels'],['done','Done crew','Show crew that finished over 30 minutes ago']];
+function buildToggles(){
+  $('#trow').innerHTML=`<button class="tg tg-needs" data-t="needs" aria-pressed="false" title="Fold the fleet down to what is waiting on you">Needs you <span class="cnt" id="cnt">0</span></button>`
+   +FST.map(t=>`<button class="tg st-${t[2]}" data-ts="${t[0]}" aria-pressed="false" title="${t[3]}"><i class="dot"></i>${t[1]}<span class="n"></span></button>`).join('')+'<i class="sep"></i>'
+   +TOG.map(t=>`<button class="tg" data-t="${t[0]}" aria-pressed="false" title="${t[2]}">${t[1]}<span class="n"></span></button>`).join('')
+   +`<span class="tsearch" id="tsearch"><button class="tg tg-ic" data-t="search" aria-pressed="false" aria-label="Search every fleet by name" title="Search every fleet (key /)">${ico('g-search')}</button><input id="q" type="search" placeholder="Name, any fleet" aria-label="Search every fleet by name"></span>`;
+  $('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();paint();});
+}
+function paintToggles(){
+  const shown=shownFleets(),mem=shown.flatMap(allMembers),f=S.f,press=(sel,on)=>$(sel).setAttribute('aria-pressed',!!on);
+  press('[data-t=needs]',S.view==='needs');
+  const sq=mem.filter(m=>m.rank==='commodore').map(stateOf);
+  $$('[data-ts]').forEach(b=>{const v=b.dataset.ts;b.setAttribute('aria-pressed',f.state.has(v));$('.n',b).textContent=sq.filter(x=>x===v).length||'';});
+  const crew=[];shown.forEach(fl=>{const w=d=>{if(d.rank==='crew'&&oldDone(d))crew.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root)});
+  const cnt={flagged:mem.filter(isFlagged).length,stow:mem.filter(m=>m.rank==='stow').length,done:crew.length?'+'+crew.length:''};
+  TOG.forEach(t=>{const b=$('[data-t='+t[0]+']');b.setAttribute('aria-pressed',!!f[t[0]]);$('.n',b).textContent=cnt[t[0]]||'';});
+  const son=S.search||!!f.q;press('[data-t=search]',son);$('#tsearch').classList.toggle('on',son);$('#q').inert=!son;
+  $('#flHead').innerHTML='Fleets: '+FL.map(fl=>{const c=fleetSum(fl),t=esc(fl)+' '+c.live+' of '+allMembers(fl).length+' live';return S.fleets.has(fl)?'<b>'+t+'</b>':t}).join(', ');
+  $('#body').classList.toggle('multi',shown.length>1);
+  paintTabs();
+}
+const filterOn=()=>S.f.state.size||S.f.flagged||S.f.q;
+function matches(d){
+  const f=S.f;
+  if(f.state.size&&!f.state.has(stateOf(d)))return false;
+  if(f.flagged&&!isFlagged(d))return false;
+  if(f.q){const t=(d.fleet+'/'+(d.squad||'')+'/'+d.name+' '+(d.fix||'')).toLowerCase();if(!t.includes(f.q.toLowerCase()))return false;}
+  return true;
+}
+
+/* ---------------- compute modes, then paint ----------------
+   card: full collapsed card      way:  head only, a waypoint on the path to a wanted node
+   ask:  card + question panel    stub: slim mark on the edge    gone: folded to zero height */
+function compute(){
+  const fo=filterOn(),shown=new Set(shownFleets());let hidden=0,want=0;
+  const walk=(n,fa,off)=>{   /* off: the whole fleet is switched off, so nothing in it counts */
+    const d=n.d;
+    if(n.member){n.match=(!fo||matches(d))&&!(d.rank==='stow'&&!S.f.stow);if(!off&&!n.match)hidden++;n.want=!off&&n.match&&(S.view==='fleet'||d.state==='needs');if(n.want)want++;}
+    const f=fa||(S.view==='fleet'&&S.folded.has(d.id));
+    let desc=false;n.kids.forEach(k=>{if(walk(k,f,off))desc=true});n.desc=desc;
+    return (n.member&&n.want&&!fa)||desc;
+  };
+  roots.forEach(r=>{const off=!shown.has(r.fleet);walk(r,off,off)});
+  const setMode=(n,pm,fa)=>{
+    let m;n.rib=false;
+    if(n.member){
+      if(fa)m='gone';
+      else if(S.view==='fleet')m=n.want?'card':n.desc?'way':'gone';
+      else m=n.want?'ask':n.desc?'way':n.match?'stub':'gone';
+      if(n.d.rank==='commodore'&&m!=='gone'&&n.kids.some(k=>k.d.rank==='ship')){
+        if(S.view==='fleet')n.rib=S.folded.has(n.d.id);
+        else if(m==='stub'&&!S.peek.has(n.d.id)){n.rib=true;m='card';}   /* a squadron nobody is waiting on rides as a ribbon */
+      }
+      if(m==='stub'&&S.peek.has(n.d.id))m='card';
+    }else if(n.group)m='way';
+    else m=(pm==='card'&&!fa&&!(oldDone(n.d)&&!S.f.done))?'card':'gone';
+    n.cf=n.d.rank==='ship'&&S.view==='fleet'&&S.folded.has(n.d.id);   /* a ship's crew folded away */
+    n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib||n.cf));
+    if(n.group)n.mode=n.kids.some(k=>k.mode!=='gone')?'way':'gone';
+    const vis=n.kids.filter(k=>k.mode!=='gone');
+    n.kids.forEach(k=>{k.last=true;k.nx=''});
+    vis.forEach((k,i)=>{k.last=i===vis.length-1;k.nx=vis[i+1]?vis[i+1].d.rank:''});
+  };
+  let seen=false;
+  roots.forEach(r=>{setMode(r,'card',!shown.has(r.fleet));r.last=true;r.nx='';
+    if(!r.group){r.el.classList.toggle('nextfleet',seen&&r.mode!=='gone');if(r.mode!=='gone')seen=true;}});
+  return{hidden,want};
+}
+/* ribbon: beads are always built; CSS shows them only on a folded squadron */
+function ribSync(n){
+  const d=n.d,q=n.q,ships=n.kids.filter(k=>k.d.rank==='ship');
+  n.el.classList.toggle('ribbed',!!n.rib);
+  q.tog.hidden=!ships.length;q.tog.setAttribute('aria-expanded',!n.rib);q.tog.setAttribute('aria-label',(n.rib?'Show the ships of ':'Fold the ships of ')+d.squad);q.tog.title=n.rib?'Show ships':'Fold to a ribbon';
+  const sig=ships.map(k=>k.d.id+k.d.state+k.d.age).join('|');
+  if(q.beadSig!==sig){q.beadSig=sig;q.rl.textContent='';
+    q.beads.innerHTML=ships.map(k=>{const st=ST[k.d.state]||ST.idle,t=esc(k.d.name)+', '+st[1]+(k.d.age?' '+k.d.age:'');
+      return `<button class="bead st-${st[0]}" data-bead="${esc(k.d.id)}" title="${t}" aria-label="${t}">${bx('ship',null,st[0])}</button>`}).join('')+'<button class="bmore" data-act="fold" hidden></button>';}
+  if(!n.rib){q.rl.textContent='';$$('.sel',q.beads).forEach(b=>b.classList.remove('sel'));}
+}
+function layoutRibs(){
+  Object.values(N).forEach(n=>{if(!n.rib)return;const q=n.q,beads=$$('.bead',q.beads),more=$('.bmore',q.beads);
+    beads.forEach(b=>b.hidden=false);more.hidden=true;
+    const w=q.rib.clientWidth;
+    if(beads.length*25-5>w){const k=Math.max(1,Math.floor((w-34)/25));beads.forEach((b,i)=>b.hidden=i>=k);more.hidden=false;more.textContent='+'+(beads.length-k);more.setAttribute('aria-label','Show all '+beads.length+' ships');}});
+}
+/* FLIP for the ribbon: measure ship badges and beads before and after, then fly a ghost bead between them
+   while the grid rows animate the rest of the layout. */
+const beadOf=(id,root)=>$$('[data-bead]',root||document).find(b=>b.dataset.bead===id);
+function ribRects(){const o={};Object.values(N).forEach(n=>{if(n.d.rank!=='ship'||!n.parent)return;const bead=beadOf(n.d.id,n.parent.el);if(!bead)return;
+  o[n.d.id]={mode:n.mode,ribbed:!!n.parent.rib,badge:$('.bdg',n.el).getBoundingClientRect(),bead:bead.getBoundingClientRect()};});return o;}
+function fly(id,from,to,toBead){
+  const bead=beadOf(id);if(!bead)return;const g=bead.cloneNode(true),ar=app.getBoundingClientRect(),base=toBead?to:from,other=toBead?from:to;
+  g.classList.add('ghost');g.hidden=false;g.style.left=(base.left-ar.left)+'px';g.style.top=(base.top-ar.top)+'px';$('#ghosts').appendChild(g);
+  const tf='translate('+(other.left-base.left)+'px,'+(other.top-base.top)+'px) scale('+(other.width/base.width)+')';
+  if(toBead)bead.style.visibility='hidden';
+  g.animate(toBead?[{transform:tf},{transform:'none'}]:[{transform:'none',opacity:1},{transform:tf,opacity:1,offset:.75},{transform:tf,opacity:0}],{duration:DUR,easing:'cubic-bezier(.3,.7,.1,1)'})
+   .onfinish=()=>{g.remove();bead.style.visibility='';};
+}
+function change(mut){
+  if(!DUR){mut();paint();return;}
+  const grab=()=>({view:S.view,folded:new Set(S.folded),peek:new Set(S.peek)});
+  const body=$('#body'),before=grab(),top=body.scrollTop,A=ribRects();
+  body.classList.add('notrans');mut();paint();const B=ribRects(),after=grab();
+  Object.assign(S,before);paint();body.scrollTop=top;void body.offsetHeight;body.classList.remove('notrans');void body.offsetHeight;
+  Object.assign(S,after);paint();
+  Object.keys(A).forEach(id=>{const a=A[id],b=B[id];if(!b)return;
+    if(!a.ribbed&&b.ribbed&&b.bead.width&&a.mode!=='gone')fly(id,a.badge,b.bead,true);
+    else if(a.ribbed&&!b.ribbed&&a.bead.width&&b.mode!=='gone')fly(id,a.bead,b.badge,false);});
+}
+function setFold(el,on){el.classList.toggle('on',on);const inner=el.firstElementChild;if(inner)inner.inert=!on;}
+function paint(){
+  const {hidden,want}=compute();
+  Object.values(N).forEach(n=>{
+    const el=n.el,d=n.d;
+    el.dataset.mode=n.mode;el.classList.toggle('last',!!n.last);
+    $('.node-in',el).inert=n.mode==='gone';
+    const kid=n.kids.find(k=>k.mode!=='gone');el.classList.toggle('kv',!!kid);
+    if(!n.member)return;
+    if(d.rank==='commodore')ribSync(n);
+    const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);
+    el.classList.toggle('open',open);n.q.bdg.setAttribute('aria-expanded',open);
+    if(d.rank==='ship'&&n.q.tog){n.q.tog.hidden=!n.kids.some(k=>!(oldDone(k.d)&&!S.f.done));el.classList.toggle('cfold',!!n.cf);n.q.tog.setAttribute('aria-expanded',!n.cf);n.q.tog.title=n.cf?'Show crew':'Fold crew';n.q.tog.setAttribute('aria-label',n.q.tog.title+' of '+d.name);}
+    if(n.q.l2)setFold(n.q.l2,shown);
+    setFold(n.q.det,open);
+    setFold(n.q.ask,!!d.ask&&(n.mode==='ask'||open));
+    n.q.card.title=n.mode==='stub'?'Show '+d.name:'';
+  });
+  layoutRibs();
+  // header and controls
+  paintToggles();
+  const shownF=shownFleets(),here=shownF.flatMap(allMembers).filter(m=>m.state==='needs').length;
+  const cnt=$('#cnt');cnt.textContent=here;cnt.classList.toggle('zero',here===0);
+  $('#hid').classList.toggle('on',hidden>0);$('#hidn').textContent=hidden+' hidden';
+  // empty states
+  const em=$('#empty');let show=false;const b=$('#emptyBtn');b.hidden=false;
+  if(problem){show=true;$('#emptyMsg').innerHTML=problem;b.hidden=true;}
+  else if(!FL.length&&M){show=true;$('#emptyMsg').innerHTML='<b>No fleets on this machine.</b>Create one with <span class="fix">nimitz fleet new NAME</span>.';b.hidden=true;}
+  else if(S.view==='needs'&&want===0){show=true;
+    $('#emptyMsg').innerHTML=filterOn()&&here?'<b>Nothing here needs you.</b>'+here+' waiting item'+(here>1?'s are':' is')+' hidden by your filters.':'<b>Nothing needs you.</b>Every session in '+esc(shownF.join(', '))+' is getting on with it.';
+    b.textContent=filterOn()&&here?'Clear filters':'Back to fleet';b.dataset.do=filterOn()&&here?'clear':'fleet';}
+  else if(S.view==='fleet'&&want===0&&FL.length){show=true;$('#emptyMsg').innerHTML='<b>No member matches.</b>'+hidden+' are hidden by your filters.';b.textContent='Clear filters';b.dataset.do='clear';}
+  setFold(em,show);
+}
+
+/* ---------------- the server ---------------- */
+let problem='';   /* a message the empty state shows instead of the fleet (no token, server gone) */
+let online=false;
+async function api(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:Object.assign({'X-Admiralty-Token':TOKEN},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  let v={};try{v=await r.json();}catch(e){}
+  if(r.status===401){problem='<b>This page needs its token.</b>Open the URL <span class="fix">admiralty serve</span> printed (it ends in <span class="fix">?t=...</span>).';paint();}
+  if(!r.ok&&!v.error)v.error='HTTP '+r.status;
+  return Object.assign({ok:r.ok},v);
+}
+
+/* ---------------- actions ---------------- */
+function setView(v){if(S.view===v)return;$('#body').scrollTop=0;change(()=>{S.view=v;S.peek.clear();});}
+function clearFilters(){const f=S.f;f.state.clear();f.flagged=false;f.stow=true;f.q='';S.search=false;$('#q').value='';paint();}
+function switchFleet(f){closeMenu();if(!FLEETS[f])return;if(S.fleets.has(f)&&!S.f.q)return;S.fleets=new Set([f]);S.peek.clear();if(S.f.q){S.f.q='';S.search=false;$('#q').value='';}$('#body').scrollTop=0;paint();paintSheet();}
+let barT;
+function toast(msg,bad){const b=$('#barb');b.className='bar-b on';b.removeAttribute('role');b.setAttribute('role','status');b.onclick=null;b.innerHTML=`<div class="toast${bad?' bad':''}">${ico(bad?'g-x':'g-tick')}<span>${esc(msg)}</span></div>`;clearTimeout(barT);barT=setTimeout(()=>b.classList.remove('on'),bad?5200:2400);}
+/* bodyHTML is markup the caller escaped */
+function confirmAct(title,bodyHTML,label,run,safe,cmd){const b=$('#barb');clearTimeout(barT);b.className='bar-b confirm on'+(safe?' safe':'');b.setAttribute('role','alertdialog');
+  b.innerHTML=`<p><b>${esc(title)}</b>${bodyHTML}</p>${cmd?`<pre class="cmd">${esc(cmd)}</pre>`:''}<div><button class="btn" data-c="no">Cancel</button><button class="btn ${safe?'go':'solid-dng'}" data-c="yes">${esc(label)}</button></div>`;
+  b.onclick=e=>{const c=e.target.closest('[data-c]');if(!c)return;b.classList.remove('on');b.onclick=null;if(c.dataset.c==='yes')run();};
+  if(!STATIC)$('[data-c=no]',b).focus();}
+const WORD={start:'Start',stop:'Stop',relaunch:'Relaunch',open:'Open',rm:'Remove',remove:'Remove',adopt:'Adopt',up:'Up',restore:'Bring back',sweep:'Sweep',layout:'Lay out'};
+/* every act: the server's plan first, then a confirm that runs it */
+async function runAct(target,act,label,extra){
+  if(MOCK)return toast(label+': demo page, nothing runs');
+  const p=await api('/api/act',Object.assign({target,act,confirm:false},extra||{}));
+  if(!p.ok)return toast(p.error||'Not available',true);
+  const pl=p.plan,ref=pl.refusals||[],warn=pl.warnings||[];
+  if(ref.length)return toast((WORD[act]||act)+' refused: ['+ref[0].code+'] '+ref[0].message+(ref[0].fix?'  fix: '+ref[0].fix:''),true);
+  const steps=(pl.steps||[]).slice(0,3).map(s=>esc(s.why)).filter(Boolean);
+  const more=(pl.steps||[]).length>3?' (+'+((pl.steps||[]).length-3)+' more)':'';
+  const body=(steps.length?steps.join('. ')+more+'.':'')+(warn.length?' Warning: '+esc(warn.map(w=>w.message).join('; ')):'')+(p.live?'':' Demo data: nothing runs.');
+  confirmAct(label+'?',body,label,async()=>{
+    toast(pl.command+' ...');
+    const r=await api('/api/act',Object.assign({target,act,confirm:true,plan_id:p.plan_id},extra||{}));
+    toast(r.message||r.error||'Done',!r.ok);
+  },!p.dangerous,pl.command);
+}
+async function sendMessage(d,text){
+  if(MOCK){toast('Message sent to '+d.name);return true;}
+  const r=await api('/api/message',{member:d.target,text});
+  toast(r.message||r.error,!r.ok);return r.ok;
+}
+async function jumpTo(d){
+  if(MOCK)return toast('Jumping to pane '+d.pane);
+  const r=await api('/api/jump',{member:d.target});
+  toast(r.message||r.error,!r.ok);
+}
+function memberCmd(d,cmd){
+  const n=N[d.id];
+  switch(cmd){
+    case'open':if(d.pane&&d.pane!=='none')return jumpTo(d);return runAct(d.target,'open','Open '+d.name);
+    case'msg':{const f=$('.f-msg',n.el);const on=!f.classList.contains('on');setFold(f,on);if(on)setTimeout(()=>$('input',f).focus(),DUR?120:0);break;}
+    case'relaunch':return runAct(d.target,'relaunch','Relaunch '+d.name);
+    case'start':return runAct(d.target,'start','Start '+d.name);
+    case'stop':return runAct(d.target,'stop','Stop '+d.name);
+    case'adopt':{const m=/adopt\s+\S+\s+(\S+)/.exec(d.fix||''),guess=m&&!m[1].includes('<')?m[1]:'';
+      return openPal('Adopt '+d.name+' as F/SQ/SHIP',v=>runAct(d.target,'adopt','Adopt '+d.name+' as '+v.toUpperCase(),{as:v.toUpperCase()}),guess||(m?m[1]:''));}
+    case'remove':return runAct(d.target,'rm','Remove '+d.name);
+  }
+}
+async function answer(d,text){
+  const n=N[d.id],key=n.q.askKey;
+  const ok=await sendMessage(d,text);
+  if(!ok)return;
+  n.q.sentFor=key;
+  n.q.askw.innerHTML=`<div class="ask"><div class="sent">${ico('g-tick')}<span>Sent to ${esc(d.name)}: ${esc(text)}</span></div></div>`;
+  if(MOCK)setTimeout(()=>{d.state='busy';d.age='now';d.topic='Carrying on: '+esc(text);d.ask=null;n.q.askKey=null;sync(n);paint();},DUR?750:0);
+}
+const curFleet=()=>[...S.fleets][0]||FL[0]||'';
+function fleetCmd(c){
+  const F=curFleet();closeMenu();
+  const cli=(what,cmd)=>v=>toast(what+' is not in the web GUI yet. Run: '+cmd.replace('NAME',v.toUpperCase()),true);
+  const P1={newfleet:['Name the new fleet',cli('A new fleet','nimitz fleet new NAME')],newsquad:['Name the new squadron in '+F,cli('A new squadron','nimitz squadron new '+F+'/NAME')],
+    newship:['Name the new ship (SQUADRON/SHIP)',cli('A new ship','nimitz ship new '+F+'/NAME')],kbask:['Ask the knowledge base',()=>toast('Asking the knowledge base is not in the web GUI yet',true)],kbnote:['Write a note for the knowledge base',()=>toast('Notes are not in the web GUI yet',true)]};
+  if(P1[c])return openPal(P1[c][0],P1[c][1]);
+  if(c==='palette')return openPal();
+  if(c==='rmmachine')return toast('Removing a machine is not in the web GUI yet. Run: nimitz machine rm NAME --force',true);
+  const act={up:'up',back:'restore',sweep:'sweep',layout:'layout'}[c];if(!act)return;
+  runAct('fleet:'+F,act,{up:'Bring '+F+' up',back:'Bring '+F+' back',sweep:'Sweep '+F,layout:'Lay out '+F}[c]);
+}
+
+/* overlays */
+function closeMenu(){['#sheet','#pop','#upop','#scrim'].forEach(x=>$(x).classList.remove('on'));$('.logobtn').setAttribute('aria-expanded',false);$('#fdrop').setAttribute('aria-expanded',false);$('#usage').setAttribute('aria-expanded',false);$('#sheet').inert=true;$('#pop').inert=true;}
+function openFleets(){closeMenu();$('#pop').inert=false;$('#pop').classList.add('on');$('#scrim').classList.add('on');$('#fdrop').setAttribute('aria-expanded',true);}
+function openUsage(){closeMenu();$('#upop').classList.add('on');$('#scrim').classList.add('on');$('#usage').setAttribute('aria-expanded',true);}
+function openMenu(){closeMenu();paintSheet();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.logobtn').setAttribute('aria-expanded',true);}
+let palItems=[],palSel=0,palPrompt=null;
+function palActions(){
+  const a=[['Show the fleet','view',()=>setView('fleet')],['Show what needs you','view',()=>setView('needs')]];
+  [['Up: start every member','up'],['Bring back','back'],['Sweep stale copies','sweep'],['Layout workspaces and tabs','layout'],['New fleet','newfleet'],['New squadron','newsquad'],['New ship','newship'],['Ask the knowledge base','kbask'],['Add a knowledge base note','kbnote']]
+    .forEach(([l,c])=>a.push([l,'fleet '+[...S.fleets].join(', '),()=>fleetCmd(c)]));
+  a.push(['Remove a machine','danger',()=>fleetCmd('rmmachine'),1]);
+  FL.forEach(f=>a.push(['Switch to fleet '+f,'fleet',()=>switchFleet(f)]));
+  shownFleets().flatMap(allMembers).forEach(d=>{a.push(['Open '+d.name,RANKNAME[d.rank],()=>memberCmd(d,'open')]);
+    if(d.rank!=='stow'){a.push(['Relaunch '+d.name,RANKNAME[d.rank],()=>memberCmd(d,'relaunch')]);a.push(['Stop '+d.name,'danger',()=>memberCmd(d,'stop'),1]);}
+    else{a.push(['Adopt '+d.name,'Stowaway',()=>memberCmd(d,'adopt')]);a.push(['Remove '+d.name,'danger',()=>memberCmd(d,'remove'),1]);}});
+  a.push(['Clear filters','filter',clearFilters]);
+  return a;
+}
+function openPal(prompt,cb,value){palPrompt=prompt?cb:null;const q=$('#palq');q.value=value||'';q.placeholder=prompt||'Type a command';$('#pal').classList.add('on');renderPal();if(!STATIC)q.focus();}
+function closePal(){$('#pal').classList.remove('on');}
+function renderPal(){
+  const l=$('#pallist');
+  if(palPrompt){l.innerHTML='<li aria-selected="true">Press Enter to send<span>esc cancels</span></li>';return;}
+  const t=$('#palq').value.toLowerCase();palItems=palActions().filter(x=>x[0].toLowerCase().includes(t));palSel=Math.min(palSel,Math.max(0,palItems.length-1));
+  l.innerHTML=palItems.map((x,i)=>`<li role="option" data-i="${i}" class="${x[3]?'dng':''}" aria-selected="${i===palSel}">${esc(x[0])}<span>${esc(x[1])}</span></li>`).join('')||'<li>No command matches</li>';
+  const s=$('[aria-selected=true]',l);if(s)s.scrollIntoView({block:'nearest'});
+}
+function runPal(i){if(palPrompt){const v=$('#palq').value.trim();if(!v)return;closePal();palPrompt(v);return;}const x=palItems[i];if(!x)return;closePal();x[2]();}
+
+/* the menu sheet's live parts: the KB of the fleet shown, the issues, the footer */
+function paintSheet(){
+  if(MOCK)return;
+  const F=curFleet(),fl=FLEETS[F],kb=fl&&fl.info.kb;
+  const tone={ok:'busy',warn:'warn',error:'error',none:'off'}[kb?kb.tone:'none'];
+  const det=kb&&kb.tone==='ok'?kb.pages+' pages'+(kb.committed_age?', last commit '+esc(kb.committed_age)+' ago':''):kb&&kb.tone==='none'?'no knowledge base for '+esc(F)+' on this machine':'';
+  $('#kbLine').innerHTML=`<span class="pill st-${tone}"><i class="dot" style="animation:none"></i><span class="pl">${esc(kb?kb.word:'not looked at yet')}</span></span><span>${det}</span>`;
+  const t=M?M.totals:{errors:0,warnings:0},is=M?M.issues.filter(i=>i.severity!=='info'):[];
+  $('#issues').innerHTML=`<h2>Issues: ${t.errors} error${t.errors===1?'':'s'}, ${t.warnings} warning${t.warnings===1?'':'s'}</h2>`
+    +is.slice(0,8).map(i=>`<div class="issue"><span class="cs" style="color:var(--${i.severity==='error'?'error':'warn'})">${i.severity}</span><span title="${esc(i.message)}">${esc(i.message)}</span>${i.fix?`<span class="fix">${esc(i.fix)}</span>`:''}</div>`).join('')
+    +(is.length>8?`<div class="issue"><span class="cs"></span><span>${is.length-8} more: nimitz doctor</span></div>`:'');
+  $('#footTxt').textContent='Admiralty '+(M?M.admiralty_version:'')+' for nimitz.'+(M&&M.cc_version?' Claude Code '+M.cc_version+(M.compat_ok?'.':', not yet tested by nimitz.'):'');
+}
+/* the status bar: the TUI's ADMIRALTY and status rows as one slim line */
+function paintStatus(){
+  if(MOCK)return;
+  const t=M?M.totals:{fleets:0,live:0,needs_you:0,errors:0,warnings:0},tag=online?(M?M.mode.toUpperCase():'...'):'OFFLINE';
+  $('#sscroll').innerHTML=`<span>mux <b>${esc(M?M.mux:'?')}</b></span><span class="tag" id="sbMode"${online?'':' style="background:var(--error);color:#2a1500"'}>${esc(tag)}</span>`
+   +`<span><b>${t.fleets}</b> fleets</span><span><b>${t.live}</b> live</span><span class="s-need${t.needs_you?'':' zero'}" id="sbNeed">${t.needs_you} need you</span>`
+   +(t.errors?`<button class="s-err" data-act="flag" title="Show flagged rows"><i class="dot" style="background:var(--error);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>${t.errors} error${t.errors===1?'':'s'}</button>`:'')
+   +(t.warnings?`<button class="s-warn" data-act="flag" title="Show flagged rows">${t.warnings} warning${t.warnings===1?'':'s'}</button>`:'')
+   +(M&&M.nimitz_version?`<span>Nimitz <b>v${esc(M.nimitz_version)}</b></span>`:'')
+   +(M&&M.cc_version?`<span class="${M.compat_ok?'':'s-warn'}">Claude Code v${esc(M.cc_version)}${M.compat_ok?'':' (outside the tested range)'}</span>`:'')
+   +(M&&M.machine?`<span>Machine <b>${esc(M.machine)}</b></span>`:'');
+}
+/* a fresh model: patch the nodes in place when the tree has the same shape (so CSS animates the change), else rebuild */
+function take(model){
+  if(!model||model.schema!==1){problem='<b>This page and the server disagree.</b>Reload the page after updating admiralty.';paint();return;}
+  M=model;problem='';
+  const next=fleetsOf(model),sig=sigOf(next),same=sig===sigOf(FLEETS)&&Object.keys(N).length;
+  const before={};Object.values(N).forEach(n=>{if(n.member)before[n.d.id]=n.d.state;});
+  FL=Object.keys(next);
+  if(!FL.some(f=>S.fleets.has(f)))S.fleets=new Set(FL.slice(0,1));
+  if(same){
+    const fresh={};const w=d=>{fresh[d.id]=d;(d.kids||[]).forEach(w)};FL.forEach(f=>{w(next[f].root);next[f].stow.forEach(w);});
+    Object.values(N).forEach(n=>{const d=fresh[n.d.id];if(!d)return;const kids=n.d.kids;Object.assign(n.d,d);n.d.kids=kids;n.d.fleet=n.fleet||n.d.fleet;});
+    FLEETS=Object.fromEntries(FL.map(f=>[f,Object.assign(FLEETS[f],{info:next[f].info})]));
+    Object.values(N).forEach(sync);
+  }else{FLEETS=next;buildFleet();}
+  paint();paintStatus();paintSheet();
+  // a member that has just started to need you: its card flashes and the count bumps
+  Object.values(N).forEach(n=>{if(n.member&&n.d.state==='needs'&&before[n.d.id]&&before[n.d.id]!=='needs'&&DUR){const c=n.q.card;c.classList.remove('ping');void c.offsetWidth;c.classList.add('ping');const b=$('#cnt');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');}});
+}
+function connect(){
+  api('/api/model').then(v=>{if(v.ok&&v.schema){online=true;take(v);}else paintStatus();}).catch(()=>{online=false;paintStatus();});
+  if(!TOKEN){problem='<b>This page needs its token.</b>Open the URL <span class="fix">admiralty serve</span> printed (it ends in <span class="fix">?t=...</span>).';paint();return;}
+  const es=new EventSource('/api/events?t='+encodeURIComponent(TOKEN));
+  es.addEventListener('model',e=>{online=true;try{take(JSON.parse(e.data));}catch(err){}});
+  es.onopen=()=>{online=true;paintStatus();};
+  es.onerror=()=>{online=false;paintStatus();};   /* EventSource tries again on its own */
+}
+
+/* ---------------- events ---------------- */
+const app=$('#app');
+app.addEventListener('click',e=>{
+  const t=e.target;
+  const fl=t.closest('[data-fleet]');if(fl)return switchFleet(fl.dataset.fleet);
+  const ts=t.closest('[data-ts]');if(ts){const s=S.f.state,v=ts.dataset.ts;s.has(v)?s.delete(v):s.add(v);return paint();}
+  const tg=t.closest('[data-t]');
+  if(tg){const k=tg.dataset.t;
+    if(k==='needs')return setView(S.view==='needs'?'fleet':'needs');
+    if(k==='search'){const on=!(S.search||S.f.q);S.search=on;if(!on){S.f.q='';$('#q').value='';}paint();
+      if(on){const r=$('#trow');r.scrollTo({left:r.scrollWidth,behavior:DUR?'smooth':'auto'});if(!STATIC)setTimeout(()=>$('#q').focus(),DUR?200:0);}return;}
+    S.f[k]=!S.f[k];return paint();}
+  if(t.closest('#scrim'))return closeMenu();
+  const op=t.closest('.sheet [data-cmd]');if(op)return fleetCmd(op.dataset.cmd);
+  const pi=t.closest('#pallist li[data-i]');if(pi)return runPal(+pi.dataset.i);
+  if(t.id==='pal')return closePal();
+  if(t.closest('#emptyBtn'))return $('#emptyBtn').dataset.do==='clear'?clearFilters():setView('fleet');
+  const bead=t.closest('[data-bead]');
+  if(bead){const cn=N[bead.closest('.node').dataset.id],was=bead.classList.contains('sel');$$('.sel',cn.q.beads).forEach(b=>b.classList.remove('sel'));
+    if(!was){bead.classList.add('sel');cn.q.rl.textContent=bead.title;}else cn.q.rl.textContent='';return;}
+  const act=t.closest('[data-act]');
+  const nodeEl=t.closest('.node'),n=nodeEl&&N[nodeEl.dataset.id];
+  if(act){switch(act.dataset.act){
+    case'menu':return $('#sheet').classList.contains('on')?closeMenu():openMenu();
+    case'fleets':return $('#pop').classList.contains('on')?closeMenu():openFleets();
+    case'usage':return $('#upop').classList.contains('on')?closeMenu():openUsage();
+    case'pane':if(n)jumpTo(n.d);return;
+    case'clear':return clearFilters();
+    case'open':if(n){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}return;
+    case'flag':S.f.flagged=true;paint();{const b=$('[data-t=flagged]'),r=$('#trow');r.scrollTo({left:Math.max(0,b.offsetLeft-120),behavior:DUR?'smooth':'auto'});}return;
+    case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
+  }}
+  if(!n||!n.member)return;
+  const rep=t.closest('[data-reply]');if(rep){const r=rep.dataset.reply;return answer(n.d,REPLY_TEXT[r]||r);}
+  const cmd=t.closest('[data-cmd]');if(cmd){if(cmd.disabled)return;return memberCmd(n.d,cmd.dataset.cmd);}
+  if(t.closest('.l1,.l2,.bdg')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}
+});
+function toggleOpen(n){const id=n.d.id;if(S.open.has(id))S.open.delete(id);else{S.open.add(id);if(DUR)setTimeout(()=>n.q.card.scrollIntoView({block:'nearest',behavior:'smooth'}),DUR+20);}paint();}
+app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,inp=$('input',f),v=inp.value.trim();if(!v)return;const n=N[f.closest('.node').dataset.id];
+  if(f.classList.contains('answer'))answer(n.d,v);else if(await sendMessage(n.d,v)){inp.value='';setFold($('.f-msg',n.el),false);}});
+$('#palq').addEventListener('input',()=>{palSel=0;renderPal();});
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return $('#pal').classList.contains('on')?closePal():openPal();}
+  if(e.key==='Escape'){if($('#pal').classList.contains('on'))return closePal();if($('#barb').classList.contains('confirm')&&$('#barb').classList.contains('on'))return $('#barb').classList.remove('on');closeMenu();}
+  const typing=/^(INPUT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
+  if(!typing&&!e.metaKey&&!e.ctrlKey&&!$('#pal').classList.contains('on')){
+    if(/^[1-9]$/.test(e.key)&&FL[+e.key-1])return switchFleet(FL[+e.key-1]);      /* 1, 2, 3: the fleets, as in the TUI */
+    if(e.key==='/'){e.preventDefault();return $('[data-t=search]').click();}
+  }
+  if($('#pal').classList.contains('on')){
+    if(e.key==='ArrowDown'){e.preventDefault();palSel=Math.min(palSel+1,palItems.length-1);renderPal();}
+    if(e.key==='ArrowUp'){e.preventDefault();palSel=Math.max(palSel-1,0);renderPal();}
+    if(e.key==='Enter'){e.preventDefault();runPal(palSel);}
+  }
+});
+
+/* ---------------- live mock updates, about every 3 s (?demo=1 only) ---------------- */
+let tick=0;
+function bumpTokens(){Object.values(N).forEach(n=>{const d=n.d;if(n.member&&d.state==='busy'&&d.model){d.tin+=6+Math.round(Math.random()*18);d.tout+=1+Math.round(Math.random()*3);d.cost+=.02+Math.random()*.05;if(d.ctx<96)d.ctx+=Math.random()<.6?1:0;sync(n);}});}
+function live(){
+  if(!S.live)return;tick++;bumpTokens();
+  const boom=N.boom,ing=N.ingest,gp=N['bolt-gp'];
+  const step=tick%6;
+  if(step===1&&boom&&boom.d.state==='idle'){boom.d.state='busy';boom.d.age='now';boom.d.topic='Writing the retention test for rotated probe logs';sync(boom);}
+  if(step===2){U.h5=Math.min(99,U.h5+1);paintUsage();if(gp&&gp.d.state==='busy'){gp.d.age='2m';sync(gp);}}
+  if(step===3&&ing&&ing.d.state==='busy'&&!ing.d.asked){ing.d.asked=true;ing.d.state='needs';ing.d.age='now';ing.d.topic='question: 214 malformed rows, skip them or stop the import?';ing.d.ask=ASK_INGEST;sync(ing);
+    paint();const c=ing.q.card;c.classList.remove('ping');void c.offsetWidth;c.classList.add('ping');const b=$('#cnt');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');return;}
+  if(step===4&&boom&&boom.d.state==='busy'&&boom.d.age==='now'){boom.d.state='idle';boom.d.age='now';boom.d.topic='Committed 8c41d07: retention test added; 49/49 tests pass';sync(boom);}
+  if(step===5&&gp&&gp.d.state==='busy'){gp.d.state='done';gp.d.age='now';sync(gp);const bolt=N.bolt;bolt.d.topic='1 crew failed, 1 done';sync(bolt);}
+  paint();
+}
+
+/* ---------------- harness and static mode ---------------- */
+const frame=$('#frame');
+function setSize(w,h){frame.style.width=w+'px';frame.style.height=h+'px';$$('.harness [data-size]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.size===w+'x'+h));}
+$$('.harness [data-size]').forEach(b=>b.onclick=()=>{const[w,h]=b.dataset.size.split('x');setSize(+w,+h)});
+$('#liveBtn').onclick=e=>{S.live=!S.live;e.currentTarget.setAttribute('aria-pressed',S.live)};
+if(MOCK&&(P.get('w')||P.get('h')))setSize(+P.get('w')||420,+P.get('h')||900);
+if(P.get('open'))P.get('open').split(',').forEach(id=>S.open.add(MOCK?id.toLowerCase():id.toUpperCase()));
+if(P.get('fold'))P.get('fold').split(',').forEach(id=>S.folded.add(MOCK?id.toLowerCase():id.toUpperCase()));
+/* static mode: on=needs,broken,busy,idle,noadmiral,inactive,elsewhere,flagged,done,search  off=stow  fleet=forge  q=bolt */
+const csv=k=>(P.get(k)||'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean);
+csv('state').concat(csv('on')).forEach(v=>{if(v==='needs')S.view='needs';else if(FST.some(t=>t[0]===v))S.f.state.add(v);else if(v==='search')S.search=true;else if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=true;});
+csv('off').forEach(v=>{if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=false;});
+const wantFleet=csv('fleet').concat(csv('fleets')).map(v=>v.toUpperCase());
+if(wantFleet.length&&FLEETS[wantFleet[0]])S.fleets=new Set([wantFleet[0]]);
+if(P.get('q')){S.f.q=P.get('q');S.search=true;}
+if(MOCK){if(P.get('u5'))U.h5=+P.get('u5');if(P.get('wk'))U.wk=+P.get('wk');}
+buildToggles();if(S.f.q)$('#q').value=S.f.q;
+closeMenu();
+buildFleet();
+if(MOCK&&P.get('answered'))P.get('answered').split(',').forEach(id=>{const n=N[id];if(n){n.d.state='busy';n.d.ask=null;n.d.topic='Carrying on';sync(n);}});
+paint();
+new ResizeObserver(()=>app.style.setProperty('--hd-h',$('#hd').offsetHeight+'px')).observe($('#hd'));
+new ResizeObserver(()=>layoutRibs()).observe($('#body'));
+paintUsage();
+if(P.get('drop'))openFleets();
+if(P.get('usage')&&U)openUsage();
+if(P.get('menu'))openMenu();
+if(S.search){const r=$('#trow');r.scrollLeft=r.scrollWidth;}
+if(P.get('tx'))$('#trow').scrollLeft=+P.get('tx');   /* static mode: scroll the toggle row */
+if(P.get('palette'))openPal();
+if(MOCK&&P.get('confirm'))confirmAct('Stop '+N[P.get('confirm')].d.name+'?','Its session ends now.','Stop',()=>{});
+const clock=()=>{const t=new Date();$('#sbClock').textContent=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');};
+clock();
+if(!STATIC)setInterval(clock,20000);
+if(MOCK){if(!STATIC)setInterval(live,3000);}
+else{paintStatus();connect();
+  /* a fleet named in the URL, once the data has it */
+  if(wantFleet.length){const once=setInterval(()=>{if(FLEETS[wantFleet[0]]){switchFleet(wantFleet[0]);clearInterval(once);}},200);setTimeout(()=>clearInterval(once),5000);}}
+})();
+</script>
+</body>
+</html>

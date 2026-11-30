@@ -17,12 +17,52 @@ admiralty --demo                   # fixture data with a multiplexer; nothing ru
 admiralty --demo-monitor           # fixture data, no multiplexer
 admiralty dump [--width N] [...]   # the list as plain text
 admiralty --exit-after-jump        # quit once a pane jump lands (ADMIRALTY_EXIT_AFTER_JUMP=1; the Herdr plugin sets it)
+admiralty serve [--port N] [...]   # the side-panel web GUI on 127.0.0.1 (see Web GUI)
 ```
 
 `ADMIRALTY_ICONS=ascii` for a terminal without a Nerd Font, `ADMIRALTY_MOUSE=0`
 to leave the mouse to the terminal. Folds, filters and
 the fleet tab are saved to `$NIMITZ_STATE/admiralty-ui.json` (`ADMIRALTY_STATE`
 moves it). Actions are logged to `$NIMITZ_STATE/admiralty-actions.log`.
+
+## Web GUI
+
+```
+admiralty serve                        # http://127.0.0.1:7690/?t=TOKEN, this machine's fleets
+admiralty serve --port 0               # a free port
+admiralty serve --demo                 # fixture data; plans are shown, nothing runs
+admiralty serve --fixture FILE | --sandbox DIR
+        [--token T] [--interval SECS] [--open]
+```
+
+The same fleets as the TUI, drawn as the side panel of
+`docs/design/admiralty-gui/d-sidepanel.html`, in any browser or a host's pane.
+It prints its URL; `--open` opens it in the system browser. It refreshes every
+`--interval` seconds (2) and pushes each change to the page. ctrl-c (or
+SIGTERM) stops it.
+
+- **Discovery.** While it runs, `$NIMITZ_HOME/admiralty-web.json` (mode 0600)
+  holds `{url, port, token, pid, started_at}`; it is removed on exit. A second
+  server never replaces a live one's file. A host that starts the server can
+  pass `--token` instead.
+- **Security.** It listens on 127.0.0.1 only. Every `/api/*` call needs the
+  token (`X-Admiralty-Token`, or `t=` for the event stream); the page reads it
+  from its own `?t=`. A `Host` other than 127.0.0.1, localhost or [::1] is
+  refused (DNS rebinding). Stop, rm, remove and sweep run only after their
+  plan: the page asks `/api/act` for the plan, shows it, and confirms with the
+  plan's id (good for 120 s, once).
+- **Endpoints.** `GET /healthz` (200 `ok`, no token: a readiness probe);
+  `GET /` (the page); `GET /api/model` (the view model, JSON); `GET
+  /api/events` (Server-Sent Events: `model` on each change, a heartbeat every
+  15 s); `POST /api/act {target, act, confirm, plan_id}` (target `F/SQ/SHIP`,
+  `fleet:F`, `squadron:F/SQ` or `stowaway:<session>`; act `start`, `stop`,
+  `relaunch`, `open`, `sweep`, `rm`, `remove`, `adopt` (with `as`), `up`,
+  `restore`, `layout`); `POST /api/message {member, text}` (`nimitz signal`;
+  Approve and Deny send `yes` and `no`); `POST /api/jump {member}` (focuses
+  its pane). Actions use the TUI's plans and go to the same action log.
+- Model, context, token, cost and usage-limit figures are not collected yet:
+  their capsules and the usage ring stay hidden. `?demo=1` shows the design's
+  own mock page, with them.
 
 ## Layout
 

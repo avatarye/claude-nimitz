@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- **`admiralty serve`: Admiralty as a web page.** The side-panel design
+  (`docs/design/admiralty-gui/d-sidepanel.html`) on live data, served on
+  127.0.0.1 (port 7690; `--port 0` picks a free one), for any browser or a
+  host's pane. It updates as the fleet changes, and its buttons answer a
+  member (`nimitz signal`), jump to its pane, and run the TUI's actions, each
+  after its plan; stop, rm, remove and sweep always ask first. Every API call
+  needs the token the URL carries, and a request for another host name is
+  refused. While it runs, `$NIMITZ_HOME/admiralty-web.json` tells a host its
+  URL and token; `GET /healthz` answers readiness probes. Model, context,
+  token, cost and usage figures are not collected yet and stay hidden.
+  `--demo` serves the fixture world, where nothing runs.
+
 ### Fixed
 
 - **kb-scribe never writes an Obsidian vault's config.** `.obsidian/`, at

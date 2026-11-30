@@ -14,6 +14,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 unicode-width = { workspace = true }
 nucleo-matcher.workspace = true
+tiny_http.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

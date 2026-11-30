@@ -18,6 +18,8 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 ratatui = "0.30"
 unicode-width = "0.2"
 nucleo-matcher = "0.3.1"
+# `admiralty serve`: a small synchronous HTTP server (no async runtime)
+tiny_http = "0.12"
 
 [profile.release]
 opt-level = 3
