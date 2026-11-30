@@ -16,20 +16,21 @@
    ever drawn as a pill or dot. Needs-you is the hue opposite terracotta.
    ------------------------------------------------------------------ */
 :root{
-  --bg:#1B1716; --bg-hd:#231E1C; --card:#2A2422; --card-hi:#342C29; --line:#433834; --line-2:#5A4B45;
-  --ink:#FBE6DA; --ink-2:#CDBAAE; --ink-3:#A08E83;
-  /* rank ladder: the logo palette, senior = brighter */
-  --rk-admiral:#FBE6DA; --rk-commodore:#D77757; --rk-ship:#AE5B40; --rk-crew:#9A6A58; --rk-job:#9A6A58; --rk-stow:#8D8783;
-  /* status lamps */
-  --needs:#6CCBEA; --busy:#A9C97B; --idle:#A89F99; --stopped:#8A807B; --error:#F2A73B; --warn:#E0CB8F;
-  --danger:#FF7B72; --on-needs:#0B2731;
+  /* Monokai */
+  --bg:#272822; --bg-hd:#1F201B; --card:#33342C; --card-hi:#3E3F36; --line:#45463B; --line-2:#5C5D50;
+  --ink:#F8F8F2; --ink-2:#CFCFC2; --ink-3:#A8A698;
+  /* rank metals, flat, for lines. The badges use the gradients in <defs>. */
+  --mt-admiral:#DCE8F4; --mt-commodore:#E8B923; --mt-ship:#A9ACAC; --mt-crew:#C27A42; --mt-stow:#7A7E82;
+  /* status */
+  --needs:#F92672; --busy:#A6E22E; --idle:#A19D86; --stopped:#55544A; --error:#FD971F; --warn:#E6DB74;
+  --danger:#FF6A5C; --on-needs:#22030D;
   --dur:380ms; --ease:cubic-bezier(.3,.7,.1,1);
   --sans:Archivo,system-ui,sans-serif; --mono:"Red Hat Mono",ui-monospace,monospace;
 }
 @media (prefers-reduced-motion:reduce){:root{--dur:0ms}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:#0F0D0C;color:var(--ink);font:400 12px/1.35 var(--sans);font-stretch:100%;-webkit-font-smoothing:antialiased}
+body{background:#1B1C18;color:var(--ink);font:400 12px/1.35 var(--sans);font-stretch:100%;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
 :focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:5px}
@@ -37,13 +38,13 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .tn{font-variant-numeric:tabular-nums}
 
 /* ---------- harness (outside the app) ---------- */
-.harness{position:fixed;inset:0 0 auto 0;height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#0F0D0C;border-bottom:1px solid #2a2321;z-index:50;font-size:11.5px;color:var(--ink-2)}
+.harness{position:fixed;inset:0 0 auto 0;height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#1B1C18;border-bottom:1px solid #3A3B32;z-index:50;font-size:11.5px;color:var(--ink-2)}
 .harness b{font-weight:700;color:var(--ink);margin-right:8px;font-stretch:110%}
-.harness button{white-space:nowrap;flex:none;height:24px;padding:0 9px;border-radius:5px;border:1px solid #3a302c;color:var(--ink-2);font-weight:500}
-.harness button[aria-pressed=true]{background:var(--ink);color:#1B1716;border-color:var(--ink);font-weight:700}
+.harness button{white-space:nowrap;flex:none;height:24px;padding:0 9px;border-radius:5px;border:1px solid #45463B;color:var(--ink-2);font-weight:500}
+.harness button[aria-pressed=true]{background:var(--ink);color:#272822;border-color:var(--ink);font-weight:700}
 .harness .gap{flex:1}
 .stage{padding:56px 16px 24px;display:grid;justify-items:center}
-.frame{width:420px;height:900px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #3a302c,0 30px 80px #000a;transition:width .55s var(--ease),height .55s var(--ease)}
+.frame{width:420px;height:900px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #45463B,0 30px 80px #000a;transition:width .55s var(--ease),height .55s var(--ease)}
 body.static .harness{display:none}
 body.static .stage{padding:0;display:block}
 body.static .frame{position:absolute;left:0;top:0;margin:0;border-radius:0;box-shadow:none;transition:none}
@@ -55,7 +56,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .hd1{display:flex;align-items:center;gap:7px;height:34px}
 .hd1 .logo{width:32px;height:32px;flex:none}
 /* fleet tabs: one tap, each with its own tiny state summary */
-.tabs{flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;height:34px;padding:2px;border-radius:9px;background:#151211;border:1px solid var(--line)}
+.tabs{flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;height:34px;padding:2px;border-radius:9px;background:#1A1B17;border:1px solid var(--line)}
 .ftab{border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1;min-width:0;position:relative}
 .ftab b{font-weight:800;font-size:12.5px;font-stretch:110%;letter-spacing:.04em;color:var(--ink-2)}
 .ftab[aria-selected=true]{background:var(--card-hi);box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -81,10 +82,10 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 /* ---------- controls ---------- */
 .ctl{flex:none;background:var(--bg-hd);border-bottom:1px solid var(--line);padding:3px 10px 0;position:relative;z-index:5}
 .ctlA{display:flex;gap:6px;align-items:center}
-.seg{flex:1;position:relative;display:grid;grid-template-columns:1fr 1fr;height:34px;border-radius:9px;background:#151211;border:1px solid var(--line);padding:2px}
+.seg{flex:1;position:relative;display:grid;grid-template-columns:1fr 1fr;height:34px;border-radius:9px;background:#1A1B17;border:1px solid var(--line);padding:2px}
 .seg button{position:relative;z-index:1;border-radius:7px;font-weight:700;font-size:13px;font-stretch:96%;color:var(--ink-2);display:flex;align-items:center;justify-content:center;gap:6px;transition:color var(--dur) var(--ease)}
 .seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:7px;background:var(--ink);transition:transform var(--dur) var(--ease),background-color var(--dur) var(--ease)}
-.seg[data-view=fleet] [data-view=fleet]{color:#1B1716}
+.seg[data-view=fleet] [data-view=fleet]{color:#272822}
 .seg[data-view=needs] [data-view=needs]{color:var(--on-needs)}
 .seg[data-view=needs] .thumb{transform:translateX(100%);background:var(--needs)}
 .cnt{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--needs);color:var(--on-needs);font-size:11px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums;transition:background-color var(--dur),color var(--dur)}
@@ -106,13 +107,12 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .chip[aria-pressed=true] .dot{filter:brightness(.55) saturate(1.6)}
 .chip .n{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
 .chip .n:empty{display:none}
-.chip[aria-pressed=true] .n{color:#1B1716}
-.chip svg{width:12px;height:12px;color:var(--rk-commodore)}
-.chip[aria-pressed=true],.chip.st-needs[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#1B1716}
-.chip[aria-pressed=true] svg{color:#5C2C1E}
+.chip[aria-pressed=true] .n{color:#272822}
+.chip svg{width:15px;height:15px;margin-left:-3px}
+.chip[aria-pressed=true],.chip.st-needs[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#272822}
 .chips .sep{flex:none;width:1px;height:14px;background:var(--line)}
 .more{padding:0 0 7px;display:flex;flex-direction:column;gap:6px}
-.search{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:7px;background:#151211;border:1px solid var(--line)}
+.search{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:7px;background:#1A1B17;border:1px solid var(--line)}
 .search svg{width:13px;height:13px;color:var(--ink-3);flex:none}
 .search input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:12px}
 .search:focus-within{border-color:var(--ink-2)}
@@ -126,171 +126,168 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .fold.on{grid-template-rows:1fr;opacity:1}
 
 /* ---------- body and tree ---------- */
-.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:3px 8px 28px;scrollbar-width:thin;scrollbar-color:#4a3e39 transparent}
-.body{--b:48px}
+.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:3px 8px 28px;scrollbar-width:thin;scrollbar-color:#5C5D50 transparent}
+.body{--b:44px;--g:3px;--B:calc(var(--b) + 2*var(--g));--c:calc(var(--g) + var(--b)/2)}   /* badge, gap, body end, badge centre */
 .tree,.kids{list-style:none;margin:0;padding:0}
-.kids{padding-left:calc(var(--b)/2 + 12px)}
-.node{--rk:var(--rk-ship);--gap:5px;--elb:calc(var(--gap) + var(--b)/2);--ew:12px;position:relative;display:grid;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr);transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.kids{padding-left:calc(var(--c) + 12px)}
+.node{--gap:5px;--elb:calc(var(--gap) + var(--B)/2);--ew:calc(12px + var(--g));position:relative;display:grid;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr);transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
 .node>.node-in{min-height:0;min-width:0;overflow-x:visible;overflow-y:clip}
 .node[data-mode=gone]{grid-template-rows:0fr;opacity:0}
-.rk-admiral{--rk:var(--rk-admiral)} .rk-commodore{--rk:var(--rk-commodore)} .rk-ship{--rk:var(--rk-ship)}
-.rk-crew{--rk:var(--rk-crew)} .rk-job{--rk:var(--rk-job)} .rk-stow,.rk-grp{--rk:var(--rk-stow)}
-/* edges join badges: the trunk drops from the centre of the parent badge, each elbow ends on the
-   left of the child badge at its centre. Elbow in the child's rank colour, pass-through in the next sibling's. */
-.node::before{content:"";position:absolute;left:-12px;top:0;width:var(--ew);height:var(--elb);border:0 solid var(--rk);border-left-width:1.5px;border-bottom-width:1.5px;border-bottom-left-radius:9px;transition:height var(--dur) var(--ease),width var(--dur) var(--ease);pointer-events:none}
-.node::after{content:"";position:absolute;left:-12px;top:calc(var(--elb) - 9px);bottom:0;border-left:1.5px solid var(--nx,transparent);transition:top var(--dur) var(--ease),opacity var(--dur) var(--ease);pointer-events:none}
+.rk-admiral{--mt:var(--mt-admiral)} .rk-commodore{--mt:var(--mt-commodore)} .rk-ship{--mt:var(--mt-ship)} .rk-crew,.rk-job{--mt:var(--mt-crew)} .rk-stow,.rk-grp{--mt:var(--mt-stow)}
+/* edges join badges and take the metal of the commanding officer: platinum from the admiral,
+   gold from a commodore, silver from a ship. */
+.node>.node-in>.kids{--edge:var(--mt)}
+.node::before{content:"";position:absolute;left:-12px;top:0;width:var(--ew);height:var(--elb);border:0 solid var(--edge);border-left-width:1.5px;border-bottom-width:1.5px;border-bottom-left-radius:9px;transition:height var(--dur) var(--ease),width var(--dur) var(--ease);pointer-events:none}
+.node::after{content:"";position:absolute;left:-12px;top:calc(var(--elb) - 9px);bottom:0;border-left:1.5px solid var(--edge);transition:top var(--dur) var(--ease),opacity var(--dur) var(--ease);pointer-events:none}
 .node.last::after{opacity:0}
 .tree>.node::before,.tree>.node::after{display:none}
-.rk-commodore::before{border-left-width:2px;border-bottom-width:2px}
-.node[data-nx=commodore]::after{border-left-width:2px}
-.rk-crew::before,.rk-job::before{border-left-width:1px;border-bottom-width:1px}
-.node[data-nx=crew]::after,.node[data-nx=job]::after{border-left-width:1px}
 .rk-commodore{--gap:15px}
-.rk-crew,.rk-job{--elb:15px}
-.node[data-mode=stub]{--gap:1px;--elb:11px;--ew:calc(3px + var(--b)/2)}
+.rk-crew,.rk-job{--elb:17px;--ew:14px}
+.node[data-mode=stub]{--gap:1px;--elb:11px;--ew:calc(12px + var(--g) + var(--b)*.31)}
 .rk-commodore[data-mode=stub]{--gap:8px;--elb:18px}
 /* squadron band: one quiet slab behind a commodore and its ships */
 .rk-commodore>.node-in{position:relative;z-index:0}
-.rk-commodore>.node-in::before{content:"";position:absolute;z-index:-1;left:-5px;right:-5px;top:calc(var(--gap) - 5px);bottom:0;border-radius:calc(var(--b)/2 + 5px) 14px 14px 20px;background:#ffffff0a;border:1px solid #ffffff10;transition:top var(--dur) var(--ease)}
-.rk-commodore>.node-in>.kids{padding-bottom:6px}
+.rk-commodore>.node-in::before{content:"";position:absolute;z-index:-1;left:-5px;right:-5px;top:calc(var(--gap) - 5px);bottom:0;border-radius:calc(var(--B)/2 + 5px) 14px 14px 20px;background:#ffffff0a;border:1px solid #ffffff10;transition:top var(--dur) var(--ease)}
+.rk-commodore>.node-in>.kids{padding-bottom:7px}
 
-/* ---------- member card: a round rank badge with the body growing out of it ---------- */
-.card{--sx:calc(5px - var(--b));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--b);padding:4px 5px 4px calc(var(--b) + 7px);
+/* ---------- member card: a round rank badge, concentric with the round end of the body that grows out of it ---------- */
+.card{--sx:calc(6px - var(--B));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--B);padding:4px 5px 4px calc(var(--B) + 6px);
   transition:margin var(--dur) var(--ease),padding var(--dur) var(--ease),min-height var(--dur) var(--ease)}
-.node.kv>.node-in>.card{--sx:calc(var(--b)/-2 + 5px)}
+.node.kv>.node-in>.card{--sx:calc(var(--c) + 6px - var(--B))}
 /* the body: status lives here, as its colour */
-.card::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:calc(var(--b)/2) 10px 10px calc(var(--b)/2);background:var(--card);border:1px solid var(--line);
-  clip-path:inset(0 0 0 0 round calc(var(--b)/2) 10px 10px calc(var(--b)/2));
+.card::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:calc(var(--B)/2) 10px 10px calc(var(--B)/2);background:var(--card);border:1px solid var(--line);
+  clip-path:inset(0 0 0 0 round calc(var(--B)/2) 10px 10px calc(var(--B)/2));
   transition:clip-path var(--dur) var(--ease),opacity var(--dur) var(--ease),background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
 .rk-stow>.node-in>.card::before{border-style:dashed}
-.node[data-st=needs]>.node-in>.card::before{background-color:color-mix(in srgb,var(--needs) 30%,var(--card));border-color:color-mix(in srgb,var(--needs) 80%,var(--line))}
-.node[data-st=busy]>.node-in>.card::before{background-color:color-mix(in srgb,var(--busy) 16%,var(--card));border-color:color-mix(in srgb,var(--busy) 32%,var(--line));animation:busybg 2.6s ease-in-out infinite}
-.node[data-st=error]>.node-in>.card::before{background-color:color-mix(in srgb,var(--error) 19%,var(--card));border-color:color-mix(in srgb,var(--error) 45%,var(--line))}
-.node[data-st=warn]>.node-in>.card::before{background-color:color-mix(in srgb,var(--warn) 12%,var(--card));border-color:color-mix(in srgb,var(--warn) 32%,var(--line))}
-.node[data-st=stopped]>.node-in>.card::before{background-color:#201B19;border-color:#352C29}
+.node[data-st=needs]>.node-in>.card::before{background-color:color-mix(in srgb,var(--needs) 30%,var(--card));border-color:color-mix(in srgb,var(--needs) 85%,var(--line))}
+.node[data-st=busy]>.node-in>.card::before{background-color:color-mix(in srgb,var(--busy) 15%,var(--card));border-color:color-mix(in srgb,var(--busy) 34%,var(--line));animation:busybg 2.6s ease-in-out infinite}
+.node[data-st=error]>.node-in>.card::before{background-color:color-mix(in srgb,var(--error) 20%,var(--card));border-color:color-mix(in srgb,var(--error) 50%,var(--line))}
+.node[data-st=warn]>.node-in>.card::before{background-color:color-mix(in srgb,var(--warn) 11%,var(--card));border-color:color-mix(in srgb,var(--warn) 30%,var(--line))}
+.node[data-st=stopped]>.node-in>.card::before{background-color:#2A2B25;border-color:#3C3D34}
 .node[data-st=stopped]>.node-in>.card :is(.nm,.tp){color:var(--ink-3)}
-@keyframes busybg{0%,100%{background-color:color-mix(in srgb,var(--busy) 7%,var(--card))}50%{background-color:color-mix(in srgb,var(--busy) 27%,var(--card))}}
+.node[data-st=stopped]>.node-in>.card .bx{filter:brightness(.5) saturate(.6)}
+.node[data-st=needs]>.node-in>.card .pp{color:var(--ink-2)}
+@keyframes busybg{0%,100%{background-color:color-mix(in srgb,var(--busy) 6%,var(--card))}50%{background-color:color-mix(in srgb,var(--busy) 25%,var(--card))}}
 @media (prefers-reduced-motion:reduce){.node[data-st=busy]>.node-in>.card::before,.node[data-st=busy]>.node-in>.crew{animation:none}}
 .card.ping::before{animation:ping 1.1s var(--ease)}
 @keyframes ping{0%{background-color:var(--needs)}}
 /* when a card is open, the trunk to its children runs on through the body from the badge */
-.card::after{content:"";position:absolute;left:calc(var(--b)/2 - .75px);top:calc(var(--b) - 1px);bottom:0;border-left:1.5px solid var(--kx,transparent);pointer-events:none}
-/* rank badge: rope rim, disc in the rank colour, icon inside */
-.bdg{position:absolute;left:0;top:0;width:var(--b);height:var(--b);border-radius:50%;background:#151110;display:grid;place-items:center;cursor:pointer;transition:transform var(--dur) var(--ease),top var(--dur) var(--ease)}
-.bdg .rope{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--rk);stroke-width:2.7;stroke-dasharray:1.45 .75}
-.bdg .disc{width:calc(var(--b) - 15px);height:calc(var(--b) - 15px);border-radius:50%;background:var(--rk);color:#1B1716;display:grid;place-items:center}
-.bdg .disc svg{width:calc(var(--b) - 25px);height:calc(var(--b) - 25px)}
-.rk-stow>.node-in>.card .disc{background:none;color:var(--rk)}
-.rk-stow>.node-in>.card .rope{stroke-dasharray:.7 1.5;stroke-width:2}
-.l1{display:flex;align-items:center;gap:6px;height:21px;cursor:pointer}
-.nm{font-weight:700;font-size:13.5px;font-stretch:90%;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:24px;flex:0 1 auto;transition:font-size var(--dur) var(--ease),color var(--dur) var(--ease)}
+.card::after{content:"";position:absolute;left:calc(var(--c) - .75px);top:calc(var(--g) + var(--b));bottom:0;border-left:1.5px solid transparent;pointer-events:none}
+.node.kv>.node-in>.card::after{border-left-color:var(--mt)}
+/* rank badge */
+.bdg{position:absolute;left:var(--g);top:var(--g);width:var(--b);height:var(--b);border-radius:50%;cursor:pointer;filter:drop-shadow(0 2px 2.5px #000b);transition:transform var(--dur) var(--ease),top var(--dur) var(--ease)}
+.bx{display:block;width:100%;height:100%;--hi:#F8F8F2;--dk:#272822;--disc:#1A1B17;--gap:#1A1B17;--rope:var(--rk)}
+.m-admiral{--rk:url(#mg-plat);--rk2:url(#mg-plat-d)} .m-commodore{--rk:url(#mg-gold);--rk2:url(#mg-gold-d)} .m-ship{--rk:url(#mg-silv);--rk2:url(#mg-silv-d)}
+.m-crew,.m-job{--rk:url(#mg-brnz);--rk2:url(#mg-brnz-d)} .m-stowaway{--rk:url(#mg-iron);--rk2:url(#mg-iron-d)}
+/* squadron toggle: sits on the commodore's badge where the trunk leaves it */
+.tog{position:absolute;left:calc(var(--c) - 8.5px);top:calc(var(--g) + var(--b) - 11px);width:17px;height:17px;border-radius:50%;background:#1A1B17;border:1.5px solid var(--mt-commodore);color:var(--mt-commodore);display:grid;place-items:center;z-index:2;box-shadow:0 1px 3px #000a;transition:opacity var(--dur) var(--ease)}
+.tog::after{content:"";position:absolute;inset:-6px}
+.tog svg{width:9px;height:9px;transform:rotate(180deg);transition:transform var(--dur) var(--ease)}
+.node.ribbed>.node-in>.card .tog svg{transform:none}
+.tog:hover{background:var(--mt-commodore);color:#1A1B17}
+.tog[hidden]{display:none}
+/* top line: path name and two round gauges. bottom line: the task, or the question */
+.l1{display:flex;align-items:center;gap:5px;height:22px;cursor:pointer}
+.path{display:flex;align-items:baseline;min-width:0;flex:0 1 auto;white-space:nowrap}
+.pp{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;font-stretch:86%;color:var(--ink-3);transition:font-size var(--dur) var(--ease)}
+.nm{flex:none;font-weight:700;font-size:13.5px;font-stretch:90%;letter-spacing:.02em;transition:font-size var(--dur) var(--ease),color var(--dur) var(--ease)}
 .rk-stow .nm{font-weight:600;letter-spacing:0}
 .sp{flex:1}
+.gg{--p:0;--gc:var(--ink-2);position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center;font-size:8.5px;font-weight:700;font-stretch:78%;font-variant-numeric:tabular-nums;color:var(--ink);transition:opacity var(--dur) var(--ease)}
+.gg::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff2e 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.7px),#000 calc(100% - 2.2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.7px),#000 calc(100% - 2.2px))}
+.gg.hot{--gc:var(--error);color:var(--error)}
+.gg.age::before{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff40 0 6deg,transparent 6deg 30deg)}   /* a dial: twelve ticks */
 .pill{--st:var(--idle);flex:none;height:17px;padding:0 7px 0 5px;border-radius:9px;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;font-stretch:90%;white-space:nowrap;color:var(--st);background:color-mix(in srgb,var(--st) 15%,transparent)}
 .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--st)}
 .st-busy{--st:var(--busy)} .st-idle{--st:var(--idle)} .st-stopped{--st:var(--stopped)} .st-error{--st:var(--error)} .st-warn{--st:var(--warn)} .st-needs{--st:var(--needs)}
 .st-idle .dot{background:none;border:1.5px solid var(--st)}
-.st-stopped .dot{border-radius:1.5px}
+.st-stopped .dot{border-radius:1.5px;background:#8A887A}
 .st-error .dot{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:8px}
 .st-warn .dot{border-radius:0;transform:rotate(45deg) scale(.82)}
 .st-needs .dot{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);width:8px;height:8px}
 .st-busy .dot{animation:pulse 1.8s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.st-busy .dot{animation:none}}
-/* the state dot only shows on a stub; a full card says its state in words (.stl) and in its colour */
+/* the state dot only shows on a stub; a full card says its state with its colour */
 .sst{display:inline-flex;align-items:center;flex:none;max-width:0;opacity:0;overflow:hidden;transition:max-width var(--dur) var(--ease),opacity var(--dur) var(--ease)}
-.mdl{flex:none;height:16px;padding:0 4px;border-radius:4px;border:1px solid #ffffff2e;font-size:10.5px;font-weight:500;font-stretch:88%;color:var(--ink-2);line-height:14px}
-.ctx{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-stretch:90%;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.ctx i{width:20px;height:4px;border-radius:2px;background:#ffffff24;overflow:hidden}
-.ctx b{display:block;height:100%;background:var(--ink-2);transition:width var(--dur) var(--ease)}
-.ctx.hot b{background:var(--error)} .ctx.hot .cv{color:var(--error)}
-.cv{min-width:24px;text-align:right}
-.chev{width:22px;height:21px;flex:none;border-radius:5px;display:grid;place-items:center;color:var(--ink-2)}
+.chev{width:22px;height:22px;flex:none;border-radius:5px;display:grid;place-items:center;color:var(--ink-2);transition:opacity var(--dur) var(--ease)}
 .chev svg{width:11px;height:11px;transition:transform var(--dur) var(--ease)}
 .node.open>.node-in>.card .chev svg{transform:rotate(180deg)}
 .chev:hover{color:var(--ink);background:#ffffff14}
-.mdl,.ctx,.chev{transition:opacity var(--dur) var(--ease)}
-.l2{display:flex;align-items:center;gap:7px;padding:0 4px 0 0;height:19px;cursor:pointer}
+.l2{display:flex;align-items:center;gap:7px;padding:0 4px 0 0;height:20px;cursor:pointer}
 .tp{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+.node[data-st=needs]>.node-in>.card .tp{color:var(--ink);font-weight:600}
 .tp code,.q code{font-family:var(--mono);font-size:.9em;color:var(--ink)}
-.stl{flex:none;font-size:10.5px;font-weight:700;font-stretch:90%;color:var(--st);font-variant-numeric:tabular-nums;white-space:nowrap}
-.stl .age{font-weight:500;margin-left:3px;color:var(--ink-2)}
-.stl.st-idle,.stl.st-stopped{color:var(--ink-2);font-weight:600}
-.stl.st-needs{color:var(--ink);font-weight:800}
-.foldb{flex:none;font-size:10.5px;font-weight:600;font-stretch:90%;color:var(--ink-2);display:inline-flex;align-items:center;gap:3px;padding:0 5px;height:16px;border-radius:4px;background:#ffffff12}
-.foldb svg{width:8px;height:8px;transition:transform var(--dur) var(--ease)}
-.foldb[aria-expanded=false] svg{transform:rotate(-90deg)}
-.foldb:hover{color:var(--ink);background:#ffffff22}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
-/* squadron ribbon: folded, the ships ride as beads on a rope that leaves the commodore's badge.
-   Bead rim = the ship's status; the icon keeps the ship's rank colour. */
-.rib{display:none;flex:1;min-width:0;align-items:center;gap:6px;height:20px}
-.beads{display:flex;align-items:center;gap:5px;position:relative;flex:none}
-.beads::before{content:"";position:absolute;left:0;right:8px;top:50%;height:2.6px;margin-top:-1.3px;background:repeating-linear-gradient(90deg,var(--rk-commodore) 0 3px,transparent 3px 4.5px)}
-.tail{position:absolute;left:calc(var(--b) - 5px);width:13px;top:calc(var(--b)/2 + 8.7px);height:2.6px;background:repeating-linear-gradient(90deg,var(--rk-commodore) 0 3px,transparent 3px 4.5px);opacity:0;transition:opacity var(--dur) var(--ease)}
-.bead{position:relative;width:20px;height:20px;flex:none;border-radius:50%;background:#151110;border:2px solid var(--st);color:var(--rk-ship);display:grid;place-items:center;padding:0}
-.bead svg{width:11px;height:11px}
+/* squadron ribbon: folded, the ships ride as beads on a gold rope that leaves the commodore's badge.
+   Bead rim = the ship's status; the emblem inside keeps the ship's metal. */
+.rib{display:none;flex:1;min-width:0;align-items:center;gap:7px;height:20px}
+.beads{display:flex;align-items:center;gap:6px;position:relative;flex:none}
+.beads::before{content:"";position:absolute;left:0;right:8px;top:50%;height:2.6px;margin-top:-1.3px;background:repeating-linear-gradient(90deg,var(--mt-commodore) 0 3px,#8F6208 3px 4.5px)}
+.tail{position:absolute;left:calc(var(--c) + var(--b)/2 - 6px);width:calc(var(--B) + 12px - var(--c) - var(--b)/2);top:calc(var(--B)/2 + 9.7px);height:2.6px;background:repeating-linear-gradient(90deg,var(--mt-commodore) 0 3px,#8F6208 3px 4.5px);opacity:0;transition:opacity var(--dur) var(--ease)}
+.bead{position:relative;width:20px;height:20px;flex:none;border-radius:50%;padding:0;display:block}
+.bead .bx{--rope:var(--st);--gap:var(--st)}
 .bead[hidden],.bmore[hidden]{display:none}
-.bead.st-idle{--st:#958b85} .bead.st-stopped{--st:#6f6561;border-style:dotted;color:#8a6f63}
-.bead.st-needs{background:var(--needs);color:var(--on-needs)}
+.bead.st-stopped{opacity:.6}
 .bead.st-busy{animation:rim 2.6s ease-in-out infinite}
-@keyframes rim{0%,100%{border-color:color-mix(in srgb,var(--busy) 30%,#151110)}50%{border-color:var(--busy)}}
+@keyframes rim{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 2.5px color-mix(in srgb,var(--busy) 60%,transparent)}}
 @media (prefers-reduced-motion:reduce){.bead.st-busy{animation:none}}
-.bead.sel{box-shadow:0 0 0 1.5px #151110,0 0 0 3px var(--ink)}
-.bmore{position:relative;height:20px;padding:0 6px;border-radius:10px;background:#3a302d;font-size:10.5px;font-weight:700;color:var(--ink);flex:none}
+.bead.sel{box-shadow:0 0 0 1.5px #1A1B17,0 0 0 3px var(--ink);animation:none}
+.bmore{position:relative;height:20px;padding:0 6px;border-radius:10px;background:#45463B;font-size:10.5px;font-weight:700;color:var(--ink);flex:none}
 .rl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--ink-2)}
-.node.ribbed>.node-in>.card{padding-top:3px;padding-bottom:3px}
-.node.ribbed>.node-in>.card .l1{height:20px}
-.node.ribbed>.node-in>.card .l2{height:22px}
 .node.ribbed>.node-in>.card .rib{display:flex}
 .node.ribbed>.node-in>.card .tp{display:none}
 .node.ribbed>.node-in>.card .tail{opacity:1}
 .ghosts{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
 .ghost{position:absolute;margin:0;transform-origin:0 0;animation:none!important}
 .notrans,.notrans *,.notrans *::before,.notrans *::after{transition:none!important}
-.node[data-mode=gone]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--b)) 0 0 round calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2))}
+.node[data-mode=gone]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--B)) 0 0 round calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2))}
 
 /* stub: the body draws back into the badge, the badge shrinks to a bead on the edge */
-.node[data-mode=stub]>.node-in>.card{min-height:20px;padding:0 5px 0 calc(var(--b)/2 + 15px)}
-.node[data-mode=stub]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--b)) 0 0 round calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2));opacity:0;animation:none}
+.node[data-mode=stub]>.node-in>.card{min-height:20px;padding:0 5px 0 calc(var(--c) + var(--b)*.19 + 6px)}
+.node[data-mode=stub]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--B)) 0 0 round calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2) calc(var(--B)/2));opacity:0;animation:none}
 .node[data-mode=stub]>.node-in>.card .bdg{transform:scale(.38);top:calc(10px - var(--b)/2)}
 .node[data-mode=stub]>.node-in>.card .l1{height:20px}
 .node[data-mode=stub]>.node-in>.card .nm{font-size:11px;color:var(--ink-2)}
+.node[data-mode=stub]>.node-in>.card .pp{font-size:10px}
 .node[data-mode=stub]>.node-in>.card .sst{max-width:12px;opacity:1}
-.node[data-mode=stub]>.node-in>.card :is(.mdl,.ctx,.chev){opacity:0;pointer-events:none}
+.node[data-mode=stub]>.node-in>.card :is(.gg,.chev,.tog){opacity:0;pointer-events:none}
 .node[data-mode=stub]>.node-in>.card:hover .nm{color:var(--ink)}
 
 /* crew and jobs: the same shape, small */
-.crew{position:relative;margin-top:3px;height:24px;display:flex;align-items:center;gap:6px;padding:0 9px 0 30px;font-size:11.5px;border-radius:12px}
-.cb{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--rk);border:2.5px solid #151110;color:#1B1716;display:grid;place-items:center}
-.cb svg{width:13px;height:13px}
-.node[data-st=busy]>.node-in>.crew{background-color:color-mix(in srgb,var(--busy) 13%,transparent);animation:crewbg 2.6s ease-in-out infinite}
-.node[data-st=error]>.node-in>.crew{background-color:color-mix(in srgb,var(--error) 16%,transparent)}
-.node[data-st=warn]>.node-in>.crew{background-color:color-mix(in srgb,var(--warn) 9%,transparent)}
-@keyframes crewbg{0%,100%{background-color:color-mix(in srgb,var(--busy) 5%,transparent)}50%{background-color:color-mix(in srgb,var(--busy) 22%,transparent)}}
+.crew{position:relative;margin-top:3px;height:28px;display:flex;align-items:center;gap:6px;padding:0 9px 0 33px;font-size:11.5px;border-radius:14px 9px 9px 14px;background-color:#2E2F28}
+.cb{position:absolute;left:2px;top:2px;width:24px;height:24px;filter:drop-shadow(0 1px 2px #000b)}
+.node[data-st=busy]>.node-in>.crew{background-color:color-mix(in srgb,var(--busy) 14%,#2E2F28);animation:crewbg 2.6s ease-in-out infinite}
+.node[data-st=error]>.node-in>.crew{background-color:color-mix(in srgb,var(--error) 19%,#2E2F28)}
+.node[data-st=warn]>.node-in>.crew{background-color:color-mix(in srgb,var(--warn) 9%,#2E2F28)}
+@keyframes crewbg{0%,100%{background-color:color-mix(in srgb,var(--busy) 5%,#2E2F28)}50%{background-color:color-mix(in srgb,var(--busy) 24%,#2E2F28)}}
 .crew .cn{font-weight:600;flex:none;font-stretch:94%}
 .crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
-.crew .cs{flex:none;font-size:10.5px;font-stretch:90%;color:var(--st);font-variant-numeric:tabular-nums;font-weight:700}
-.grp{margin-top:14px;height:24px;display:flex;align-items:center;gap:7px;padding-left:calc(var(--b)/2 - 12px);color:var(--ink-2)}
-.grp .gb{width:24px;height:24px;flex:none;border-radius:50%;border:1.5px dashed var(--rk);color:var(--rk);display:grid;place-items:center}
-.grp .gb svg{width:14px;height:14px}
+.crew .cs{flex:none;font-size:10.5px;font-stretch:90%;color:color-mix(in srgb,var(--st) 80%,var(--ink));font-variant-numeric:tabular-nums;font-weight:700}
+.crew .cs.st-idle,.crew .cs.st-stopped{color:var(--ink-2)}
+.grp{margin-top:14px;height:26px;display:flex;align-items:center;gap:7px;padding-left:calc(var(--c) - 12px);color:var(--ink-2)}
+.grp .gb{width:24px;height:24px;flex:none;filter:drop-shadow(0 1px 2px #000b)}
 .grp b{font-weight:700;font-stretch:90%;font-size:12px}
 .grp span{color:var(--ink-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fix{font-family:var(--mono);font-size:10.5px;color:var(--ink)}
 
 /* ---------- ask panel (needs you) ---------- */
+/* ---------- ask panel (needs you) ---------- */
 .f-ask,.f-det{margin-left:var(--sx)}
 .ask{margin:5px 0 3px;padding:7px 3px 2px 0;border-top:1px solid color-mix(in srgb,var(--needs) 45%,transparent);display:flex;flex-direction:column;gap:6px}
+.askh .btn,.ask .btn:not(.pri){background:#00000030;border-color:#ffffff40}
 .askh{display:flex;align-items:center;gap:6px;font-size:11px;font-stretch:92%;color:var(--ink);font-weight:700}
 .askh .w{color:var(--ink-3);font-weight:400}
 .askh .btn{margin-left:auto}
 .q{margin:0;font-size:13.5px;line-height:1.3;font-weight:600;color:var(--ink);text-wrap:pretty}
 .why{margin:0;color:var(--ink-2);text-wrap:pretty}
-.cmd{margin:0;padding:6px 8px;border-radius:5px;background:#131010;border:1px solid var(--line);font:500 11.5px/1.3 var(--mono);color:var(--ink);white-space:pre-wrap;word-break:break-all}
+.cmd{margin:0;padding:6px 8px;border-radius:5px;background:#1A1B17;border:1px solid var(--line);font:500 11.5px/1.3 var(--mono);color:var(--ink);white-space:pre-wrap;word-break:break-all}
 .cmd::before{content:"$ ";color:var(--ink-3)}
 .replies{display:flex;flex-wrap:wrap;gap:5px}
 .answer{display:flex;gap:5px}
-.answer input,.msg input{flex:1;min-width:0;height:28px;padding:0 8px;border-radius:6px;background:#131010;border:1px solid var(--line-2);font-size:12px;outline:0}
+.answer input,.msg input{flex:1;min-width:0;height:28px;padding:0 8px;border-radius:6px;background:#1A1B17;border:1px solid var(--line-2);font-size:12px;outline:0}
 .answer input:focus,.msg input:focus{border-color:var(--needs)}
 .sent{display:flex;align-items:center;gap:6px;color:var(--busy);font-weight:600;padding:2px 0}
 .sent svg{width:14px;height:14px}
@@ -299,10 +296,10 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .btn:hover{background:#ffffff18}
 .btn.sm{height:22px;padding:0 7px;font-size:10.5px}
 .btn.pri{background:var(--needs);border-color:var(--needs);color:var(--on-needs);font-weight:800}
-.btn.pri:hover{background:#8ad8f1}
+.btn.pri:hover{background:#ff5c95}
 .btn.dng{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent);background:color-mix(in srgb,var(--danger) 8%,transparent)}
-.btn.dng:hover{background:var(--danger);color:#2a0d0a}
-.btn.solid-dng{background:var(--danger);border-color:var(--danger);color:#2a0d0a;font-weight:800}
+.btn.dng:hover{background:var(--danger);color:#2a0a06}
+.btn.solid-dng{background:var(--danger);border-color:var(--danger);color:#2a0a06;font-weight:800}
 .btn svg{width:12px;height:12px}
 .btn.ic{width:28px;height:28px;padding:0;justify-content:center}
 
@@ -323,7 +320,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .empty p b{display:block;color:var(--ink);font-size:14px;font-stretch:94%}
 
 /* ---------- overlays ---------- */
-.scrim{position:absolute;inset:0;background:#0d0b0acc;z-index:4;opacity:0;pointer-events:none;transition:opacity var(--dur) var(--ease)}
+.scrim{position:absolute;inset:0;background:#141510cc;z-index:4;opacity:0;pointer-events:none;transition:opacity var(--dur) var(--ease)}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{position:absolute;left:0;right:0;top:var(--hd-h,62px);max-height:calc(100% - var(--hd-h,62px) - 12px);overflow-y:auto;background:var(--bg-hd);border-top:1px solid var(--line);border-bottom:1px solid var(--line-2);border-radius:0 0 12px 12px;z-index:7;padding:8px 10px 12px;
   transform:translateY(-10px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur);box-shadow:0 24px 40px #0009}
@@ -346,7 +343,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .issue .fix{margin-left:auto;flex:none}
 .foot{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:10.5px;color:var(--ink-3);display:flex;gap:6px;align-items:center}
 .foot svg{width:22px;height:22px}
-.pal{position:absolute;inset:0;z-index:9;display:none;align-items:flex-start;justify-content:center;padding:56px 10px 10px;background:#0d0b0ad9}
+.pal{position:absolute;inset:0;z-index:9;display:none;align-items:flex-start;justify-content:center;padding:56px 10px 10px;background:#141510d9}
 .pal.on{display:flex}
 .palbox{width:min(100%,460px);max-height:100%;display:flex;flex-direction:column;background:var(--card-hi);border:1px solid var(--line-2);border-radius:11px;overflow:hidden;box-shadow:0 30px 60px #000c;animation:rise var(--dur) var(--ease)}
 @keyframes rise{from{transform:translateY(8px);opacity:0}}
@@ -368,14 +365,13 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
 /* ---------- size adaptations (container, not viewport) ---------- */
 @container app (max-width:390px){
-  .body{--b:44px}
-  .card{padding-top:3px;padding-bottom:3px} .l1{height:20px;gap:5px} .l2{height:18px}
-  .node.ribbed>.node-in>.card{padding-top:2px;padding-bottom:2px} .node.ribbed>.node-in>.card .l2{height:20px}
-  .mdl{border-color:transparent;padding:0} .ctx i{width:14px}
+  .body{--b:40px}
+  .card{padding-top:3px;padding-bottom:3px} .l1{gap:4px} .l2{height:18px}
+  .node.ribbed>.node-in>.card .l2{height:20px}
   .fs em{display:none}
 }
 @container app (max-width:350px){
-  .hd2{gap:8px} .ctx i{display:none} .cv{min-width:0} .ftab b{font-size:12px}
+  .hd2{gap:8px} .ftab b{font-size:12px} .pp{font-size:10px}
 }
 @container app (min-width:640px){
   .hd{flex-direction:row;align-items:center;gap:18px}
@@ -443,36 +439,21 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 </defs></svg>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- rank icons: 20 grid, 1.5 round stroke, one tinted fill each -->
-    <symbol id="i-admiral" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M10 .9l.82 1.8 1.96.2-1.47 1.32.42 1.93L10 5.16l-1.73.99.42-1.93L7.22 2.9l1.96-.2z" fill="currentColor" stroke-width=".6"/>
-      <path d="M10 7v10.6M6.9 9.3h6.2"/>
-      <path d="M3.6 11.6c.2 3.6 2.9 6 6.4 6s6.2-2.4 6.4-6"/>
-      <path d="M2.3 13.7l1.3-2.1 2.1 1.1M17.7 13.7l-1.3-2.1-2.1 1.1"/>
-    </symbol>
-    <symbol id="i-commodore" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4.2 2v16"/>
-      <path d="M4.2 3.4h13.3l-3.7 4.3 3.7 4.3H4.2z" fill="currentColor" fill-opacity=".28"/>
-      <circle cx="8" cy="7.7" r="1.35" fill="currentColor" stroke="none"/>
-    </symbol>
-    <symbol id="i-ship" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M1.8 11.6h16.4l-2.4 4.6a1.6 1.6 0 0 1-1.4.9H5.6a1.6 1.6 0 0 1-1.4-.9z" fill="currentColor" fill-opacity=".28"/>
-      <path d="M5.8 11.6V8.4h6.6l2 3.2M9 8.4V3.2M6.8 5.2h4.4"/>
-    </symbol>
-    <symbol id="i-crew" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6.4 6.4c.3-2.3 1.8-3.6 3.6-3.6s3.3 1.3 3.6 3.6z" fill="currentColor" fill-opacity=".28"/>
-      <path d="M4.9 6.4h10.2M14.3 6.4l2.3 2.6M7.1 7.6a3 3 0 1 0 5.8 0"/>
-      <path d="M3.2 17.4c.7-2.5 3.3-3.8 6.8-3.8s6.1 1.3 6.8 3.8"/>
-    </symbol>
-    <symbol id="i-job" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3.2" y="2.8" width="13.6" height="14.4" rx="1.6"/>
-      <path d="M6.8 2.8v14.4M9.4 10.3l1.9 1.9 3.1-3.9"/>
-    </symbol>
-    <symbol id="i-stow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M2.2 12.6h15.6l-2.1 3.7a1.6 1.6 0 0 1-1.4.8H5.7a1.6 1.6 0 0 1-1.4-.8z" stroke-dasharray="2.2 2"/>
-      <path d="M7.9 4.6a2.1 2.1 0 1 1 3 1.9c-.6.3-.9.7-.9 1.4"/>
-      <circle cx="10" cy="10.1" r=".5" fill="currentColor"/>
-    </symbol>
+    <!-- metals: one diagonal sheen across the whole 464 badge box, so rim and emblem catch the same light -->
+    <linearGradient id="mg-plat" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.28" stop-color="#DCE8F4"/><stop offset="0.5" stop-color="#8EA2B8"/><stop offset="0.62" stop-color="#F4F9FF"/><stop offset="0.82" stop-color="#B2C2D2"/><stop offset="1" stop-color="#7C8C9E"/></linearGradient><linearGradient id="mg-plat-d" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#B4C4D4"/><stop offset="0.5" stop-color="#62748A"/><stop offset="1" stop-color="#8394A6"/></linearGradient>
+    <linearGradient id="mg-gold" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#FFF6C2"/><stop offset="0.28" stop-color="#F6C945"/><stop offset="0.5" stop-color="#A9760A"/><stop offset="0.62" stop-color="#FFE680"/><stop offset="0.82" stop-color="#D9A520"/><stop offset="1" stop-color="#8F6208"/></linearGradient><linearGradient id="mg-gold-d" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#C79A1E"/><stop offset="0.5" stop-color="#7A5407"/><stop offset="1" stop-color="#A67C12"/></linearGradient>
+    <linearGradient id="mg-silv" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#F0F0EE"/><stop offset="0.28" stop-color="#B9BBBA"/><stop offset="0.5" stop-color="#686B6C"/><stop offset="0.62" stop-color="#D6D7D6"/><stop offset="0.82" stop-color="#969999"/><stop offset="1" stop-color="#5A5D5E"/></linearGradient><linearGradient id="mg-silv-d" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#979A9A"/><stop offset="0.5" stop-color="#4B4E4F"/><stop offset="1" stop-color="#6E7171"/></linearGradient>
+    <linearGradient id="mg-brnz" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#F7C79B"/><stop offset="0.28" stop-color="#CF8448"/><stop offset="0.5" stop-color="#6F3C17"/><stop offset="0.62" stop-color="#E9A56D"/><stop offset="0.82" stop-color="#A9632E"/><stop offset="1" stop-color="#5E3112"/></linearGradient><linearGradient id="mg-brnz-d" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#A9632E"/><stop offset="0.5" stop-color="#52290E"/><stop offset="1" stop-color="#7C4520"/></linearGradient>
+    <linearGradient id="mg-iron" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#A3A7AA"/><stop offset="0.28" stop-color="#72767A"/><stop offset="0.5" stop-color="#46494D"/><stop offset="0.62" stop-color="#878B8F"/><stop offset="0.82" stop-color="#5C6064"/><stop offset="1" stop-color="#3C3F43"/></linearGradient><linearGradient id="mg-iron-d" gradientUnits="userSpaceOnUse" x1="96" y1="30" x2="368" y2="434"><stop offset="0" stop-color="#63676B"/><stop offset="0.5" stop-color="#34373A"/><stop offset="1" stop-color="#4A4D51"/></linearGradient>
+    <!-- rank badges: set 1 "Flag rank" from badges.html, paths unchanged. Colours via --rk, --rk2, --rope, --disc, --gap, --hi -->
+    <symbol id="rope" viewBox="0 0 464 464"><path d="M247.33 459.353C240.003 458.724 234.634 457.563 228.951 455.338C225.566 454.008 224.623 453.96 222.277 454.976C216.86 457.321 207.525 458.627 198.36 458.337C184.673 457.878 173.96 454.661 163.44 447.793C161.385 446.439 159.499 445.327 159.209 445.303C158.918 445.303 156.742 445.254 154.348 445.23C136.864 445.061 119.235 436.79 108.739 423.828C106.321 420.854 105.644 420.419 102.5 419.862C94.9552 418.508 81.5339 410.262 73.6987 402.161C69.0798 397.397 66.6132 393.818 63.6629 387.675C61.7767 383.782 61.4139 383.323 58.9473 381.872C44.2926 373.263 32.5882 356.915 30.4118 342.019C30.0249 339.407 29.6621 338.681 27.9452 337.085C15.08 325.018 7.58337 306.615 9.25197 291.09C9.75981 286.205 9.73563 286.132 7.80102 282.65C0.062571 268.818 -2.18642 250.342 2.26319 237.501C4.43963 231.262 4.39126 232.399 2.74684 226.063C-1.19493 211.045 1.2717 193.247 8.98597 180.986C11.3559 177.19 11.2833 177.407 11.2591 172.426C11.1382 156.949 18.1512 139.562 28.985 128.437C32.7333 124.592 32.8784 124.375 33.4104 121.473C36.3849 105.682 53.0225 84.7153 68.9347 76.7834C71.9576 75.284 72.2961 74.9455 73.6745 72.1645C80.7842 57.7758 102.089 41.6218 118.703 37.9944C122.523 37.148 122.62 37.0997 125.933 33.9076C139.935 20.3653 164.142 11.6595 181.916 13.8118C186.148 14.3196 186.825 14.2954 188.349 13.4732C189.074 13.1105 190.598 12.2883 191.734 11.6595C208.469 2.71195 236.907 2.01065 253.11 10.1844C255.383 11.321 256.423 11.4419 258.817 10.8131C276.809 6.21843 302.394 12.7236 316.275 25.4194C318.234 27.209 318.959 27.475 322.393 27.7168C340.699 29.0227 361.593 41.7427 371.024 57.3405C372.838 60.3392 373.709 61.0888 376.248 61.9352C392.112 67.207 409.281 85.6342 414.214 102.659C415.254 106.238 415.738 106.963 418.374 108.922C431.626 118.764 442.557 138.933 443.935 156.127C444.322 160.818 444.37 161.012 446.353 163.381C457.477 176.706 462.87 199.825 458.783 216.704C458.009 219.993 458.058 220.694 459.484 223.741C464.708 235.131 465.506 253.921 461.322 266.786C460.403 269.592 459.315 271.913 456.558 277.112C455.397 279.265 455.373 279.531 455.905 283.448C457.985 299.07 451.891 318.15 441.226 329.419C438.663 332.104 438.518 332.418 438.131 335.804C436.293 351.547 422.437 371.304 407.758 379.066C405.751 380.13 405.001 380.977 403.574 383.806C396.73 397.324 379.537 411.834 365.607 415.897C362.222 416.864 361.424 417.372 359.489 419.669C358.594 420.733 356.636 422.643 355.136 423.949C339.659 437.274 323.167 444.432 307.061 444.771C301.112 444.916 301.088 444.916 299.202 446.197C287.328 454.347 262.42 460.659 247.33 459.353Z" fill="var(--gap)"/><circle cx="232" cy="232" r="180" fill="var(--disc)"/><g fill="var(--rope)"><path d="M449.787 227.852C450.367 228.554 451.141 231.359 451.383 232.302C453.584 240.161 454.116 248.408 452.907 256.485C450.029 275.033 440.308 278.563 427.152 288.188C427.031 288.285 426.644 288.502 426.499 288.575C425.846 287.922 425.242 284.609 425.024 283.545C422.074 269.471 425.363 253.994 435.616 243.523C441.517 237.525 444.854 235.131 449.787 227.852Z"/><path d="M445.289 283.327C446.716 292.347 444.37 303.81 440.549 312.08C433.319 327.848 419.68 329.831 404.832 335.102C404.42 334.498 404.541 334.304 404.662 333.385C406.452 318.948 412.981 305.696 425 297.111C428.966 294.258 432.714 292.251 436.849 289.712C439.679 287.946 442.702 285.455 445.289 283.327Z"/><path d="M427.708 333.676L427.878 333.869C426.935 341.632 420.478 353.409 415.375 359.43C401.93 375.294 390.951 372.295 372.911 373.722L372.741 373.577C372.741 373.408 372.741 373.19 372.814 373.045C379.198 358.898 390.999 345.598 406.307 341.148C414.094 338.875 420.429 337.496 427.708 333.676Z"/><path d="M393.03 379.163C393.877 379.018 393.538 378.897 394.143 379.211C393.828 380.155 392.112 382.355 391.434 383.274C386.114 390.505 379.875 396.913 372.112 401.532C358.594 409.609 349.985 406.828 336.08 403.418L331.195 402.499C341.497 391.158 356.829 379.768 372.693 379.671C380.093 379.598 385.51 380.203 393.03 379.163Z"/><path d="M316.928 407.481C324.835 406.296 334.726 409.585 342.319 411.568C345.149 412.318 348.728 412.632 351.654 412.801C340.603 423.345 327.109 431.833 311.704 433.864C301.064 436.524 286.99 428.375 277.51 423.998C289.166 415.751 302.563 408.932 316.928 407.481Z"/><path d="M238.116 420.54C248.878 420.104 262.299 422.523 271.755 427.625C279.638 431.905 284.136 435.001 292.769 437.951C282.661 443.15 272.867 446.754 261.501 448.205C253.303 449.462 245.057 449.148 237.052 446.947C224.84 443.634 216.521 434.638 207.453 426.464C218.577 422.861 226.46 421.023 238.116 420.54Z"/><path d="M150.333 411.979C153.26 411.81 156.113 411.568 158.991 411.665C173.234 412.076 188.711 417.444 199.255 427.238C206.002 433.502 210.137 439.741 217.658 445.665C203.027 449.535 185.108 448.471 171.953 440.684C164.988 436.573 161.748 432.728 157.492 426.053C155.484 422.039 152.534 415.606 150.333 411.979Z"/><path d="M107.167 386.37C108.232 386.611 109.296 386.853 110.335 387.119C125.377 390.722 135.244 398.775 143.175 411.761C145.497 411.229 150.092 414.687 151.954 416.114C151.494 415.171 150.406 413.14 150.213 412.221L150.333 411.979C152.534 415.606 155.484 422.039 157.492 426.053C154.033 427.673 152.873 425.4 149.898 426.561C151.398 429.85 152.437 431.881 154.469 434.88C134.325 433.695 113.745 422.619 109.9 401.339C108.981 396.381 108.401 391.254 107.167 386.37Z"/><path d="M72.949 350.603C87.5795 359.043 98.0748 369.853 100.953 387.143C101.678 391.52 102.089 395.897 102.766 400.25C103.081 402.33 103.492 404.41 103.975 406.465C104.241 407.626 104.725 408.448 104.749 409.537L104.435 409.73L103.613 409.44C93.867 405.546 84.2665 399.21 77.8098 390.867C67.4354 377.47 70.9661 365.814 72.949 350.603Z"/><path d="M47.9684 310.049C48.7906 310.629 49.4193 311.162 50.1206 311.863C60.6401 321.826 68.1609 335.755 66.2988 350.652C65.2832 358.584 64.3642 364.799 64.5577 373.021L61.4381 370.893C54.0382 365.282 48.6939 359.672 44.4135 351.401C36.1914 335.465 43.2528 324.728 47.9684 310.049Z"/><path d="M35.466 263.425C36.9895 264.61 40.0365 271.454 40.762 273.316C45.0181 284.101 45.7919 296.555 41.6083 307.51C38.779 314.934 35.5385 320.665 34.4019 328.766L31.5242 325.647C25.672 318.368 21.5851 310.46 20.0132 301.247C17.2322 284.754 26.7118 275.492 35.466 263.425Z"/><path d="M33.9908 215.858C34.2326 216.245 34.8614 218.107 35.0307 218.59C39.4319 232.471 38.1019 248.432 29.4445 260.426C24.6563 267.077 21.2466 270.752 17.4257 278.273L16.3859 276.363C11.8879 267.318 9.46962 256.339 10.9206 246.304C12.4683 235.567 19.0701 228.167 27.1471 221.541C29.4203 219.679 31.5967 217.647 33.9908 215.858Z"/><path d="M44.7763 167.009L45.0906 167.226C45.405 170.709 45.405 174.215 45.0906 177.673C44.0266 190.103 39.045 201.953 29.9523 210.634C25.5753 214.842 20.642 218.373 16.4826 222.822C15.5878 223.79 14.6689 225.023 13.7016 225.845L13.4356 225.458C10.8964 215.447 10.6304 206.136 13.5565 196.173C18.393 179.777 30.8229 174.312 44.7763 167.009Z"/><path d="M69.2975 121.86C69.37 122.198 69.3942 122.198 69.3217 122.609C65.6701 139.368 55.5375 154.482 39.9639 162.245C33.4104 165.485 27.5582 168.629 21.8511 173.079C21.44 172.16 21.7786 169.427 21.9237 168.363C23.1812 159.706 25.4785 151.967 29.8798 144.35C38.9966 128.679 52.9984 125.777 69.2975 121.86Z"/><path d="M88.3292 82.7081C91.9566 82.4421 102.428 83.1918 106.321 83.5303C106.007 84.1591 105.644 84.7878 105.257 85.3924C96.8899 98.8621 86.322 109.357 71.0386 114.653C66.4197 116.249 62.2845 117.144 57.5447 118.232C53.0467 119.321 47.9926 121.207 43.7606 123.093C46.2756 114.726 52.2003 104.835 58.0284 98.4752C66.6132 89.044 75.5124 83.4336 88.3292 82.7081Z"/><path d="M123.708 47.8609C134.832 46.41 142.716 52.2138 152.244 54.2452C145.932 61.5725 131.785 70.8344 122.765 73.7605C118.703 75.0906 116.043 75.7193 111.835 76.2755C101.46 76.9043 94.1089 74.9697 83.3234 76.1063C91.6664 63.4587 108.546 49.6746 123.708 47.8609Z"/><path d="M173.573 24.1861C173.646 24.1619 173.718 24.1619 173.791 24.1619C189.413 23.0495 196.498 30.6187 207.163 39.5905C193.959 47.0629 181.215 50.4727 166.028 50.2067C156.452 49.4328 151.494 46.9178 142.668 44.0643C139.741 43.1211 135.703 42.6859 132.583 42.0571C143.224 31.6344 158.822 25.3469 173.573 24.1861Z"/><path d="M225.034 14.9967C233.522 15.0935 241.236 15.6738 248.805 19.9058C256.858 24.428 261.187 31.8278 266.241 39.1552C256.229 41.912 247.427 43.0244 237.101 42.6858C214.466 41.0898 213.015 30.7638 195.603 21.4051C205.905 16.5686 214.031 15.4562 225.034 14.9967Z"/><path d="M268.732 20.0751C276.615 19.2045 289.577 22.1548 296.808 25.2502C306.215 29.2887 313.01 35.286 316.662 44.9832C318.234 49.0942 319.394 53.1811 321.063 57.2922C319.104 57.268 317.508 57.1954 315.549 57.0262C301.161 55.9138 283.701 50.1583 274.922 38.2121C269.917 31.3684 268.127 27.088 261.815 20.8247C264.258 20.4862 266.265 20.2444 268.732 20.0751Z"/><path d="M321.426 38.0428C332.38 39.5179 345.753 45.2734 353.806 52.8667C366.986 65.345 366.599 74.7278 367.324 90.9786C367.034 90.906 366.72 90.8335 366.43 90.7609C350.566 86.2871 334.75 74.6311 329.309 58.7673C326.794 51.4883 325.271 44.8381 321.426 38.0428Z"/><path d="M372.983 71.8259C382.511 75.5984 394.288 86.2388 399.415 94.9929C407.177 108.293 406.089 117.555 402.704 131.605L401.954 134.483C401.253 134.072 400.575 133.637 399.898 133.201C386.332 124.399 375.184 111.219 374.627 94.5818C374.337 86.5773 374.627 79.7337 372.983 71.8259Z"/><path d="M411.772 117.072C419.39 122.634 428.579 136.877 431.336 145.849C436.051 161.108 432.497 168.581 425.774 181.809L424.444 184.42C413.634 172.764 403.695 156.102 407.419 139.828C409.499 130.759 411.458 126.769 411.772 117.072Z"/><path d="M438.228 170.249C439.34 170.926 441.299 174.36 441.952 175.594C446.692 184.178 449.376 193.731 449.739 203.525C450.15 218.058 443.137 226.353 433.802 236.244L432.4 237.961C424.129 223.258 420.647 204.83 428.966 189.62C433.077 182.123 435.955 178.762 438.228 170.249Z"/></g></symbol>
+    <symbol id="rope-fray" viewBox="0 0 464 464"><path d="M247.33 459.353C240.003 458.724 234.634 457.563 228.951 455.338C225.566 454.008 224.623 453.96 222.277 454.976C216.86 457.321 207.525 458.627 198.36 458.337C184.673 457.878 173.96 454.661 163.44 447.793C161.385 446.439 159.499 445.327 159.209 445.303C158.918 445.303 156.742 445.254 154.348 445.23C136.864 445.061 119.235 436.79 108.739 423.828C106.321 420.854 105.644 420.419 102.5 419.862C94.9552 418.508 81.5339 410.262 73.6987 402.161C69.0798 397.397 66.6132 393.818 63.6629 387.675C61.7767 383.782 61.4139 383.323 58.9473 381.872C44.2926 373.263 32.5882 356.915 30.4118 342.019C30.0249 339.407 29.6621 338.681 27.9452 337.085C15.08 325.018 7.58337 306.615 9.25197 291.09C9.75981 286.205 9.73563 286.132 7.80102 282.65C0.062571 268.818 -2.18642 250.342 2.26319 237.501C4.43963 231.262 4.39126 232.399 2.74684 226.063C-1.19493 211.045 1.2717 193.247 8.98597 180.986C11.3559 177.19 11.2833 177.407 11.2591 172.426C11.1382 156.949 18.1512 139.562 28.985 128.437C32.7333 124.592 32.8784 124.375 33.4104 121.473C36.3849 105.682 53.0225 84.7153 68.9347 76.7834C71.9576 75.284 72.2961 74.9455 73.6745 72.1645C80.7842 57.7758 102.089 41.6218 118.703 37.9944C122.523 37.148 122.62 37.0997 125.933 33.9076C139.935 20.3653 164.142 11.6595 181.916 13.8118C186.148 14.3196 186.825 14.2954 188.349 13.4732C189.074 13.1105 190.598 12.2883 191.734 11.6595C208.469 2.71195 236.907 2.01065 253.11 10.1844C255.383 11.321 256.423 11.4419 258.817 10.8131C276.809 6.21843 302.394 12.7236 316.275 25.4194C318.234 27.209 318.959 27.475 322.393 27.7168C340.699 29.0227 361.593 41.7427 371.024 57.3405C372.838 60.3392 373.709 61.0888 376.248 61.9352C392.112 67.207 409.281 85.6342 414.214 102.659C415.254 106.238 415.738 106.963 418.374 108.922C431.626 118.764 442.557 138.933 443.935 156.127C444.322 160.818 444.37 161.012 446.353 163.381C457.477 176.706 462.87 199.825 458.783 216.704C458.009 219.993 458.058 220.694 459.484 223.741C464.708 235.131 465.506 253.921 461.322 266.786C460.403 269.592 459.315 271.913 456.558 277.112C455.397 279.265 455.373 279.531 455.905 283.448C457.985 299.07 451.891 318.15 441.226 329.419C438.663 332.104 438.518 332.418 438.131 335.804C436.293 351.547 422.437 371.304 407.758 379.066C405.751 380.13 405.001 380.977 403.574 383.806C396.73 397.324 379.537 411.834 365.607 415.897C362.222 416.864 361.424 417.372 359.489 419.669C358.594 420.733 356.636 422.643 355.136 423.949C339.659 437.274 323.167 444.432 307.061 444.771C301.112 444.916 301.088 444.916 299.202 446.197C287.328 454.347 262.42 460.659 247.33 459.353Z" fill="var(--gap)"/><circle cx="232" cy="232" r="180" fill="var(--disc)"/><g fill="var(--rope)"><path d="M449.787 227.852C450.367 228.554 451.141 231.359 451.383 232.302C453.584 240.161 454.116 248.408 452.907 256.485C450.029 275.033 440.308 278.563 427.152 288.188C427.031 288.285 426.644 288.502 426.499 288.575C425.846 287.922 425.242 284.609 425.024 283.545C422.074 269.471 425.363 253.994 435.616 243.523C441.517 237.525 444.854 235.131 449.787 227.852Z"/><path d="M445.289 283.327C446.716 292.347 444.37 303.81 440.549 312.08C433.319 327.848 419.68 329.831 404.832 335.102C404.42 334.498 404.541 334.304 404.662 333.385C406.452 318.948 412.981 305.696 425 297.111C428.966 294.258 432.714 292.251 436.849 289.712C439.679 287.946 442.702 285.455 445.289 283.327Z"/><path d="M427.708 333.676L427.878 333.869C426.935 341.632 420.478 353.409 415.375 359.43C401.93 375.294 390.951 372.295 372.911 373.722L372.741 373.577C372.741 373.408 372.741 373.19 372.814 373.045C379.198 358.898 390.999 345.598 406.307 341.148C414.094 338.875 420.429 337.496 427.708 333.676Z"/><path d="M393.03 379.163C393.877 379.018 393.538 378.897 394.143 379.211C393.828 380.155 392.112 382.355 391.434 383.274C386.114 390.505 379.875 396.913 372.112 401.532C358.594 409.609 349.985 406.828 336.08 403.418L331.195 402.499C341.497 391.158 356.829 379.768 372.693 379.671C380.093 379.598 385.51 380.203 393.03 379.163Z"/><path d="M316.928 407.481C324.835 406.296 334.726 409.585 342.319 411.568C345.149 412.318 348.728 412.632 351.654 412.801C340.603 423.345 327.109 431.833 311.704 433.864C301.064 436.524 286.99 428.375 277.51 423.998C289.166 415.751 302.563 408.932 316.928 407.481Z"/><path d="M238.116 420.54C248.878 420.104 262.299 422.523 271.755 427.625C279.638 431.905 284.136 435.001 292.769 437.951C282.661 443.15 272.867 446.754 261.501 448.205C253.303 449.462 245.057 449.148 237.052 446.947C224.84 443.634 216.521 434.638 207.453 426.464C218.577 422.861 226.46 421.023 238.116 420.54Z"/><path d="M150.333 411.979C153.26 411.81 156.113 411.568 158.991 411.665C173.234 412.076 188.711 417.444 199.255 427.238C206.002 433.502 210.137 439.741 217.658 445.665C203.027 449.535 185.108 448.471 171.953 440.684C164.988 436.573 161.748 432.728 157.492 426.053C155.484 422.039 152.534 415.606 150.333 411.979Z"/><path d="M107.167 386.37C108.232 386.611 109.296 386.853 110.335 387.119C125.377 390.722 135.244 398.775 143.175 411.761C145.497 411.229 150.092 414.687 151.954 416.114C151.494 415.171 150.406 413.14 150.213 412.221L150.333 411.979C152.534 415.606 155.484 422.039 157.492 426.053C154.033 427.673 152.873 425.4 149.898 426.561C151.398 429.85 152.437 431.881 154.469 434.88C134.325 433.695 113.745 422.619 109.9 401.339C108.981 396.381 108.401 391.254 107.167 386.37Z"/><path d="M72.949 350.603C87.5795 359.043 98.0748 369.853 100.953 387.143C101.678 391.52 102.089 395.897 102.766 400.25C103.081 402.33 103.492 404.41 103.975 406.465C104.241 407.626 104.725 408.448 104.749 409.537L104.435 409.73L103.613 409.44C93.867 405.546 84.2665 399.21 77.8098 390.867C67.4354 377.47 70.9661 365.814 72.949 350.603Z"/><path d="M47.9684 310.049C48.7906 310.629 49.4193 311.162 50.1206 311.863C60.6401 321.826 68.1609 335.755 66.2988 350.652C65.2832 358.584 64.3642 364.799 64.5577 373.021L61.4381 370.893C54.0382 365.282 48.6939 359.672 44.4135 351.401C36.1914 335.465 43.2528 324.728 47.9684 310.049Z"/><path d="M35.466 263.425C36.9895 264.61 40.0365 271.454 40.762 273.316C45.0181 284.101 45.7919 296.555 41.6083 307.51C38.779 314.934 35.5385 320.665 34.4019 328.766L31.5242 325.647C25.672 318.368 21.5851 310.46 20.0132 301.247C17.2322 284.754 26.7118 275.492 35.466 263.425Z"/><path d="M33.9908 215.858C34.2326 216.245 34.8614 218.107 35.0307 218.59C39.4319 232.471 38.1019 248.432 29.4445 260.426C24.6563 267.077 21.2466 270.752 17.4257 278.273L16.3859 276.363C11.8879 267.318 9.46962 256.339 10.9206 246.304C12.4683 235.567 19.0701 228.167 27.1471 221.541C29.4203 219.679 31.5967 217.647 33.9908 215.858Z"/><path d="M44.7763 167.009L45.0906 167.226C45.405 170.709 45.405 174.215 45.0906 177.673C44.0266 190.103 39.045 201.953 29.9523 210.634C25.5753 214.842 20.642 218.373 16.4826 222.822C15.5878 223.79 14.6689 225.023 13.7016 225.845L13.4356 225.458C10.8964 215.447 10.6304 206.136 13.5565 196.173C18.393 179.777 30.8229 174.312 44.7763 167.009Z"/><path d="M69.2975 121.86C69.37 122.198 69.3942 122.198 69.3217 122.609C65.6701 139.368 55.5375 154.482 39.9639 162.245C33.4104 165.485 27.5582 168.629 21.8511 173.079C21.44 172.16 21.7786 169.427 21.9237 168.363C23.1812 159.706 25.4785 151.967 29.8798 144.35C38.9966 128.679 52.9984 125.777 69.2975 121.86Z"/><path d="M88.3292 82.7081C91.9566 82.4421 102.428 83.1918 106.321 83.5303C106.007 84.1591 105.644 84.7878 105.257 85.3924C96.8899 98.8621 86.322 109.357 71.0386 114.653C66.4197 116.249 62.2845 117.144 57.5447 118.232C53.0467 119.321 47.9926 121.207 43.7606 123.093C46.2756 114.726 52.2003 104.835 58.0284 98.4752C66.6132 89.044 75.5124 83.4336 88.3292 82.7081Z"/><path d="M123.708 47.8609C134.832 46.41 142.716 52.2138 152.244 54.2452C145.932 61.5725 131.785 70.8344 122.765 73.7605C118.703 75.0906 116.043 75.7193 111.835 76.2755C101.46 76.9043 94.1089 74.9697 83.3234 76.1063C91.6664 63.4587 108.546 49.6746 123.708 47.8609Z"/><path d="M173.573 24.1861C173.646 24.1619 173.718 24.1619 173.791 24.1619C189.413 23.0495 196.498 30.6187 207.163 39.5905C193.959 47.0629 181.215 50.4727 166.028 50.2067C156.452 49.4328 151.494 46.9178 142.668 44.0643C139.741 43.1211 135.703 42.6859 132.583 42.0571C143.224 31.6344 158.822 25.3469 173.573 24.1861Z"/><path d="M225.034 14.9967C233.522 15.0935 241.236 15.6738 248.805 19.9058C256.858 24.428 261.187 31.8278 266.241 39.1552C256.229 41.912 247.427 43.0244 237.101 42.6858C214.466 41.0898 213.015 30.7638 195.603 21.4051C205.905 16.5686 214.031 15.4562 225.034 14.9967Z"/><path d="M268.732 20.0751C276.615 19.2045 289.577 22.1548 296.808 25.2502C306.215 29.2887 313.01 35.286 316.662 44.9832C318.234 49.0942 319.394 53.1811 321.063 57.2922C319.104 57.268 317.508 57.1954 315.549 57.0262C301.161 55.9138 283.701 50.1583 274.922 38.2121C269.917 31.3684 268.127 27.088 261.815 20.8247C264.258 20.4862 266.265 20.2444 268.732 20.0751Z"/><path d="M438.228 170.249C439.34 170.926 441.299 174.36 441.952 175.594C446.692 184.178 449.376 193.731 449.739 203.525C450.15 218.058 443.137 226.353 433.802 236.244L432.4 237.961C424.129 223.258 420.647 204.83 428.966 189.62C433.077 182.123 435.955 178.762 438.228 170.249Z"/></g><g stroke="var(--rope)" stroke-width="7" stroke-linecap="round" fill="none"><path d="M321.1 59.7L337.5 88.6"/><path d="M326.2 49.9L353.5 66.9"/><path d="M331.2 40.1L369.5 45.1"/><path d="M417.2 174.1L391.5 152.9"/><path d="M427.7 170.8L415.7 141.0"/><path d="M438.2 167.5L439.9 129.0"/></g></symbol>
+    <symbol id="s1-admiral" viewBox="0 0 464 464"><use href="#rope"/><g><circle cx="232" cy="96" r="24" fill="none" stroke="var(--rk)" stroke-width="20"/><rect x="164" y="134" width="136" height="30" rx="15" fill="var(--rk)"/><rect x="214" y="116" width="36" height="256" fill="var(--rk)"/><rect x="232" y="164" width="18" height="196" fill="var(--rk2)"/><path d="M118 276Q124 362 232 366Q340 362 346 276" fill="none" stroke="var(--rk)" stroke-width="38"/><polygon points="78,302 118,220 164,298" fill="var(--rk)"/><polygon points="386,302 346,220 300,298" fill="var(--rk)"/><polygon points="210,376 232,400 254,376" fill="var(--rk)"/><path d="M288 122C322 172 168 198 190 248C206 286 292 270 280 318C272 348 214 354 178 324" fill="none" stroke="var(--disc)" stroke-width="28" stroke-linecap="round"/><path d="M288 122C322 172 168 198 190 248C206 286 292 270 280 318C272 348 214 354 178 324" fill="none" stroke="var(--hi)" stroke-width="14" stroke-linecap="round"/></g><polygon points="106.0,136.0 114.9,159.8 140.2,160.9 120.4,176.7 127.2,201.1 106.0,187.1 84.8,201.1 91.6,176.7 71.8,160.9 97.1,159.8" fill="var(--rk2)"/><polygon points="106,172 106.0,136.0 114.9,159.8" fill="var(--rk)"/><polygon points="106,172 140.2,160.9 120.4,176.7" fill="var(--rk)"/><polygon points="106,172 127.2,201.1 106.0,187.1" fill="var(--rk)"/><polygon points="106,172 84.8,201.1 91.6,176.7" fill="var(--rk)"/><polygon points="106,172 71.8,160.9 97.1,159.8" fill="var(--rk)"/><polygon points="358.0,136.0 366.9,159.8 392.2,160.9 372.4,176.7 379.2,201.1 358.0,187.1 336.8,201.1 343.6,176.7 323.8,160.9 349.1,159.8" fill="var(--rk2)"/><polygon points="358,172 358.0,136.0 366.9,159.8" fill="var(--rk)"/><polygon points="358,172 392.2,160.9 372.4,176.7" fill="var(--rk)"/><polygon points="358,172 379.2,201.1 358.0,187.1" fill="var(--rk)"/><polygon points="358,172 336.8,201.1 343.6,176.7" fill="var(--rk)"/><polygon points="358,172 323.8,160.9 349.1,159.8" fill="var(--rk)"/></symbol>
+    <symbol id="s1-commodore" viewBox="0 0 464 464"><use href="#rope"/><polygon points="232.0,86.0 270.5,189.0 380.4,193.8 294.3,262.2 323.7,368.2 232.0,307.5 140.3,368.2 169.7,262.2 83.6,193.8 193.5,189.0" fill="var(--rk2)"/><polygon points="232,242 232.0,86.0 270.5,189.0" fill="var(--rk)"/><polygon points="232,242 380.4,193.8 294.3,262.2" fill="var(--rk)"/><polygon points="232,242 323.7,368.2 232.0,307.5" fill="var(--rk)"/><polygon points="232,242 140.3,368.2 169.7,262.2" fill="var(--rk)"/><polygon points="232,242 83.6,193.8 193.5,189.0" fill="var(--rk)"/></symbol>
+    <symbol id="s1-ship" viewBox="0 0 464 464"><use href="#rope"/><rect x="219" y="66" width="26" height="332" rx="13" fill="var(--rk)" transform="rotate(0 232 232)"/><rect x="219" y="66" width="26" height="332" rx="13" fill="var(--rk)" transform="rotate(45 232 232)"/><rect x="219" y="66" width="26" height="332" rx="13" fill="var(--rk)" transform="rotate(90 232 232)"/><rect x="219" y="66" width="26" height="332" rx="13" fill="var(--rk)" transform="rotate(135 232 232)"/><circle cx="384.0" cy="232.0" r="18" fill="var(--rk)"/><circle cx="339.5" cy="339.5" r="18" fill="var(--rk)"/><circle cx="232.0" cy="384.0" r="18" fill="var(--rk)"/><circle cx="124.5" cy="339.5" r="18" fill="var(--rk)"/><circle cx="80.0" cy="232.0" r="18" fill="var(--rk)"/><circle cx="124.5" cy="124.5" r="18" fill="var(--rk)"/><circle cx="232.0" cy="80.0" r="18" fill="var(--rk)"/><circle cx="339.5" cy="124.5" r="18" fill="var(--rk)"/><circle cx="232" cy="232" r="98" fill="var(--disc)"/><circle cx="232" cy="232" r="100" fill="none" stroke="var(--rk)" stroke-width="34"/><circle cx="232" cy="232" r="87" fill="none" stroke="var(--rk2)" stroke-width="10"/><rect x="222" y="150" width="20" height="164" fill="var(--rk2)" transform="rotate(0 232 232)"/><rect x="222" y="150" width="20" height="164" fill="var(--rk2)" transform="rotate(45 232 232)"/><rect x="222" y="150" width="20" height="164" fill="var(--rk2)" transform="rotate(90 232 232)"/><rect x="222" y="150" width="20" height="164" fill="var(--rk2)" transform="rotate(135 232 232)"/><circle cx="232" cy="232" r="36" fill="var(--rk)"/><circle cx="232" cy="232" r="14" fill="var(--hi)"/></symbol>
+    <symbol id="s1-crew" viewBox="0 0 464 464"><use href="#rope"/><path d="M232 146C204 120 166 106 118 112C126 126 136 134 150 138C142 146 140 154 142 162C156 158 168 158 178 162C176 172 178 180 184 188C198 178 214 176 232 184Z" fill="var(--rk)"/><g transform="translate(464 0) scale(-1 1)"><path d="M232 146C204 120 166 106 118 112C126 126 136 134 150 138C142 146 140 154 142 162C156 158 168 158 178 162C176 172 178 180 184 188C198 178 214 176 232 184Z" fill="var(--rk2)"/></g><path d="M206 150C206 186 216 204 232 214C248 204 258 186 258 150Z" fill="var(--hi)"/><circle cx="232" cy="116" r="24" fill="var(--hi)"/><polygon points="250,102 284,114 252,126" fill="var(--hi)"/><polygon points="108.0,208.0 232.0,286.0 232.0,326.0 108.0,248.0" fill="var(--rk)"/><polygon points="232.0,286.0 356.0,208.0 356.0,248.0 232.0,326.0" fill="var(--rk2)"/><polygon points="108.0,266.0 232.0,344.0 232.0,384.0 108.0,306.0" fill="var(--rk)"/><polygon points="232.0,344.0 356.0,266.0 356.0,306.0 232.0,384.0" fill="var(--rk2)"/></symbol>
+    <symbol id="s1-stowaway" viewBox="0 0 464 464"><use href="#rope-fray"/><polygon points="232.0,130.0 262.3,200.3 338.5,207.4 281.0,257.9 297.8,332.6 232.0,293.5 166.2,332.6 183.0,257.9 125.5,207.4 201.7,200.3" fill="none" stroke="var(--rk)" stroke-width="15" stroke-linejoin="round" stroke-dasharray="30 24"/></symbol>
+    <symbol id="s1-job" viewBox="0 0 464 464"><use href="#rope"/><rect x="132" y="110" width="200" height="244" rx="20" fill="var(--rk)"/><rect x="132" y="110" width="46" height="244" rx="20" fill="var(--rk2)"/><path d="M208 238l34 38 60-82" fill="none" stroke="var(--disc)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <!-- utility glyphs -->
     <symbol id="g-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></symbol>
     <symbol id="g-x" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></symbol>
@@ -628,7 +609,9 @@ const FLEETS={
      {id:'flask',rank:'ship',name:'FLASK',squad:'BENCH',state:'idle',age:'4h',topic:'Notes filed to the knowledge base',model:'haiku',ctx:14,tin:80,tout:9,cost:.11,folder:'~/TechDepot/Github/lab/flask',sid:'1ab3f301',pane:'BENCH 1.3'}]}]},stow:[]}
 };
 const ST={needs:['needs','needs you'],busy:['busy','busy'],idle:['idle','idle'],stopped:['stopped','stopped'],dead:['error','dead'],legacy:['warn','legacy, live'],failed:['error','failed'],pending:['warn','pending'],done:['idle','done']};
-const ICON={admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stow',grp:'stow'};
+const ICON={admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stowaway',grp:'stowaway'};
+const bx=(rank,label)=>`<svg class="bx m-${ICON[rank]}" viewBox="0 0 464 464" ${label?'role="img" aria-label="'+label+'"':'aria-hidden="true"'}><use href="#s1-${ICON[rank]}"/></svg>`;
+const mins=a=>{const m=/^(\d+)([smhd])$/.exec(a||'');return m?+m[1]*({s:1/60,m:1,h:60,d:1440})[m[2]]:0};
 const RANKNAME={admiral:'Admiral',commodore:'Commodore',ship:'Ship',stow:'Stowaway'};
 
 /* ---------------- state ---------------- */
@@ -643,14 +626,19 @@ const isMember=d=>d.rank==='admiral'||d.rank==='commodore'||d.rank==='ship'||d.r
 const allMembers=fl=>{const out=[];const w=d=>{if(isMember(d))out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);FLEETS[fl].stow.forEach(w);return out};
 
 /* ---------------- build (once per fleet; afterwards the DOM is only patched, so CSS can animate it) ---------------- */
-const badge=d=>`<span class="bdg"><svg class="rope" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21.4" pathLength="66"/></svg><span class="disc">${ico('i-'+ICON[d.rank])}</span></span>`;
+function pathOf(d){const F=S.fleet;
+  if(d.rank==='admiral')return[F+'/','ADMIRAL'];
+  if(d.rank==='commodore')return[F+'/'+d.squad+'/','COMMODORE'];
+  if(d.rank==='ship')return[F+'/'+d.squad+'/',d.name];
+  return['',d.name];}
 function cardHTML(d){
-  const stow=d.rank==='stow';
-  return `<article class="card">${d.rank==='commodore'?'<i class="tail"></i>':''}${badge(d)}
-   <div class="l1"><span class="nm">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="sp"></span>
-    ${stow?'':'<span class="mdl"></span><span class="ctx"><i><b></b></i><span class="cv"></span></span>'}
+  const stow=d.rank==='stow',com=d.rank==='commodore',pt=pathOf(d);
+  return `<article class="card">${com?'<i class="tail"></i>':''}<span class="bdg">${bx(d.rank,RANKNAME[d.rank])}</span>
+   ${com?`<button class="tog" data-act="fold" aria-expanded="true">${ico('g-chev')}</button>`:''}
+   <div class="l1"><span class="path"><span class="pp">${esc(pt[0])}</span><span class="nm">${esc(pt[1])}</span></span><span class="sst"><i class="dot"></i></span><span class="sr sl"></span><span class="sp"></span>
+    ${stow?'':'<span class="gg ctx"><span class="cv"></span></span>'}<span class="gg age"><span class="av"></span></span>
     <button class="chev" data-act="open" aria-expanded="false" aria-label="Details for ${esc(d.name)}">${ico('g-chev')}</button></div>
-   <div class="fold f-l2"><div><div class="l2">${d.rank==='commodore'?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span>${d.rank==='commodore'?'<button class="foldb" data-act="fold" aria-expanded="true"></button>':''}<span class="stl"><span class="sl"></span><span class="age"></span></span></div></div></div>
+   <div class="fold f-l2"><div><div class="l2">${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span></div></div></div>
    <div class="fold f-ask"><div class="askw"></div></div>
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
@@ -661,10 +649,10 @@ function buildNode(d,parent){
   const n={d,el:li,parent,kids:[],member:isMember(d),group:d.rank==='grp',mode:'card'};
   let inner;
   if(n.member)inner=cardHTML(d);
-  else if(n.group)inner=`<div class="grp"><span class="gb">${ico('i-stow')}</span><b>Stowaways</b><span>sessions with no nimitz labels</span></div>`;
-  else inner=`<div class="crew"><span class="cb">${ico('i-'+ICON[d.rank])}</span><span class="cn">${esc(d.name)}</span><span class="ct"></span><span class="cs"><span class="cl"></span></span></div>`;
+  else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow')}</span><b>Stowaways</b><span>sessions with no nimitz labels</span></div>`;
+  else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="ct"></span><span class="cs"><span class="cl"></span></span></div>`;
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
-  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),stl:$('.stl',li),sl:$('.sl',li),mdl:$('.mdl',li),ctx:$('.ctx',li),tp:$('.tp',li),age:$('.age',li),chev:$('.chev',li),foldb:$('.foldb',li),
+  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.ctx',li),tp:$('.tp',li),age:$('.age',li),chev:$('.chev',li),tog:$('.tog',li),
     l2:$('.f-l2',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
   N[d.id]=n;
   if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n);n.kids.push(c);ul.appendChild(c.el)});}
@@ -694,14 +682,13 @@ function sync(n){
     return;
   }
   const q=n.q;
-  n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.stl.className='stl st-'+st[0]; q.sl.textContent=st[1];
-  if(q.mdl){q.mdl.textContent=MODEL[d.model][0];q.mdl.title=MODEL[d.model][1];
-    q.ctx.classList.toggle('hot',d.ctx>=80);$('b',q.ctx).style.width=d.ctx+'%';$('.cv',q.ctx).textContent=d.ctx+'%';q.ctx.title='Context window '+d.ctx+'% used';}
+  n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.sl.textContent=', '+st[1]+' '+d.age;
+  if(q.ctx){q.ctx.classList.toggle('hot',d.ctx>=80);q.ctx.style.setProperty('--p',d.ctx);$('.cv',q.ctx).textContent=d.ctx;q.ctx.title='Context window '+d.ctx+'% used';}
+  q.age.style.setProperty('--p',Math.min(100,Math.max(4,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title=st[1]+' for '+d.age+' (the dial is one hour)';
   if(d.rank==='commodore'){q.tp.innerHTML=d.topic;
   }else if(d.rank==='stow'){q.tp.innerHTML='Fix: <span class="fix">'+esc(d.fix)+'</span>';}
   else q.tp.innerHTML=d.topic;
   q.tp.title=q.tp.textContent;
-  q.age.textContent=d.age;
   // ask panel
   if(d.ask&&q.askFor!==d.ask){q.askFor=d.ask;const a=d.ask;
     q.askw.innerHTML=`<div class="ask">
@@ -713,10 +700,11 @@ function sync(n){
   // details
   const cs=crewSummary(d), stow=d.rank==='stow';
   const info=stow
-   ?`<dt>Folder</dt><dd class="w mono">${esc(d.folder)}</dd><dt>Session</dt><dd class="mono">${esc(d.sid)}</dd><dt>Pane</dt><dd>${esc(d.pane)}</dd><dt>Fix</dt><dd class="w mono">${esc(d.fix)}</dd>`
+   ?`<dt>Folder</dt><dd class="w mono">${esc(d.folder)}</dd><dt>Session</dt><dd class="mono">${esc(d.sid)}</dd><dt>Pane</dt><dd>${esc(d.pane)}</dd><dt>State</dt><dd class="w">${st[1]}, ${esc(d.age)}</dd><dt>Fix</dt><dd class="w mono">${esc(d.fix)}</dd>`
    :`<dt>Folder</dt><dd class="w mono">${esc(d.folder)}</dd><dt>Session</dt><dd class="mono">${esc(d.sid)}</dd><dt>Pane</dt><dd>${esc(d.pane)}</dd>
+     <dt>State</dt><dd>${st[1]}, ${esc(d.age)}</dd><dt>Cost</dt><dd class="tn">$${d.cost.toFixed(2)}</dd>
      <dt>Model</dt><dd class="w tn">${MODEL[d.model][1]}, ${Math.round(d.ctx*2)}k of 200k context</dd>
-     <dt>Tokens</dt><dd class="tn">${fmtK(d.tin)} in, ${fmtK(d.tout)} out</dd><dt>Cost</dt><dd class="tn">$${d.cost.toFixed(2)}</dd>
+     <dt>Tokens</dt><dd class="w tn">${fmtK(d.tin)} in, ${fmtK(d.tout)} out</dd>
      <dt>Crew</dt><dd>${cs.crew}</dd><dt>Jobs</dt><dd>${cs.jobs}</dd>`;
   const cmds=stow
    ?`<button class="btn" data-cmd="adopt">Adopt</button><button class="btn" data-cmd="open">Open pane</button><button class="btn dng" data-cmd="remove">Remove</button>`
@@ -740,7 +728,7 @@ function buildChips(){
   const states=[['needs','needs you'],['busy','busy'],['idle','idle'],['stopped','stopped'],['error','error']];
   const squads=[...new Set(allMembers(S.fleet).map(m=>m.squad).filter(Boolean))];
   $('#chips').innerHTML=states.map(([k,l])=>`<button class="chip st-${k}" data-f="state" data-v="${k}" aria-pressed="false"><i class="dot" style="animation:none;background-color:${k==='idle'?'transparent':''}"></i>${l}<span class="n"></span></button>`).join('')
-    +'<i class="sep"></i>'+squads.map(s=>`<button class="chip" data-f="squad" data-v="${s}" aria-pressed="false">${ico('i-commodore')}${s}</button>`).join('');
+    +'<i class="sep"></i>'+squads.map(s=>`<button class="chip" data-f="squad" data-v="${s}" aria-pressed="false">${bx('commodore')}${s}</button>`).join('');
   $('#models').innerHTML='<span class="lbl">Model</span>'+Object.keys(MODEL).map(k=>`<button class="chip" data-f="model" data-v="${k}" aria-pressed="false">${MODEL[k][1]}</button>`).join('');
   paintChips();
 }
@@ -794,13 +782,11 @@ function compute(){
 function ribSync(n){
   const d=n.d,q=n.q,ships=n.kids.filter(k=>k.d.rank==='ship');
   n.el.classList.toggle('ribbed',!!n.rib);
-  const lab=n.rib?'Show':ships.length+' ship'+(ships.length===1?'':'s');
-  if(q.foldLab!==lab){q.foldLab=lab;q.foldb.innerHTML=lab+ico('g-chev');}
-  q.foldb.hidden=!ships.length;q.foldb.setAttribute('aria-expanded',!n.rib);q.foldb.setAttribute('aria-label',(n.rib?'Show the ships of ':'Fold the ships of ')+d.name);
+  q.tog.hidden=!ships.length;q.tog.setAttribute('aria-expanded',!n.rib);q.tog.setAttribute('aria-label',(n.rib?'Show the ships of ':'Fold the ships of ')+d.squad);q.tog.title=n.rib?'Show ships':'Fold to a ribbon';
   const sig=ships.map(k=>k.d.id+k.d.state+k.d.age).join('|');
   if(q.beadSig!==sig){q.beadSig=sig;q.rl.textContent='';
     q.beads.innerHTML=ships.map(k=>{const st=ST[k.d.state]||ST.idle,t=esc(k.d.name)+', '+st[1]+' '+k.d.age;
-      return `<button class="bead st-${st[0]}" data-bead="${k.d.id}" title="${t}" aria-label="${t}">${ico('i-ship')}</button>`}).join('')+'<button class="bmore" data-act="fold" hidden></button>';}
+      return `<button class="bead st-${st[0]}" data-bead="${k.d.id}" title="${t}" aria-label="${t}">${bx('ship')}</button>`}).join('')+'<button class="bmore" data-act="fold" hidden></button>';}
   if(!n.rib){q.rl.textContent='';$$('.sel',q.beads).forEach(b=>b.classList.remove('sel'));}
 }
 function layoutRibs(){
@@ -838,10 +824,8 @@ function paint(){
   Object.values(N).forEach(n=>{
     const el=n.el,d=n.d;
     el.dataset.mode=n.mode;el.classList.toggle('last',!!n.last);
-    if(n.nx){el.dataset.nx=n.nx;el.style.setProperty('--nx','var(--rk-'+n.nx+')');}else{delete el.dataset.nx;el.style.removeProperty('--nx');}
     $('.node-in',el).inert=n.mode==='gone';
     const kid=n.kids.find(k=>k.mode!=='gone');el.classList.toggle('kv',!!kid);
-    if(n.member){if(kid)n.q.card.style.setProperty('--kx','var(--rk-'+kid.d.rank+')');else n.q.card.style.removeProperty('--kx');}
     if(!n.member)return;
     if(d.rank==='commodore')ribSync(n);
     const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);
