@@ -8,7 +8,10 @@
 use nimitz_core::{Crew, Fleet, Issue, Member, Role, SessionInfo, Severity, Snapshot, Status, Task};
 use serde::Serialize;
 
+use std::collections::HashMap;
+
 use crate::actions::{self, Act, Target};
+use crate::usage::{Ctx, Usage};
 use crate::data::Bundle;
 use crate::theme;
 use crate::view::{self, FleetState, Work};
@@ -24,6 +27,10 @@ pub struct Meta {
     /// `demo`, `fixture`, `sandbox` or `live`
     pub mode: String,
     pub nimitz_version: Option<String>,
+    /// each live session's model and context, by session id (`usage::CtxCache`)
+    pub ctx: HashMap<String, Ctx>,
+    /// the usage limits (`usage::read_usage`); none: absent
+    pub usage: Option<Usage>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -42,6 +49,8 @@ pub struct Model {
     pub nimitz_version: Option<String>,
     pub cc_version: Option<String>,
     pub compat_ok: bool,
+    /// the 5-hour and 7-day limits from `$NIMITZ_HOME/usage.json`
+    pub usage: Usage,
     pub totals: Totals,
     pub fleets: Vec<FleetView>,
     /// stowaways that no one fleet's folders hold
@@ -96,8 +105,9 @@ pub struct SquadronView {
     pub issues: Vec<IssueView>,
 }
 
-/// Phase 2 fields (model, context, tokens, cost) are not collected yet: they
-/// stay absent from the JSON and the page hides their capsules.
+/// The model, context and output tokens come from the session's transcript
+/// tail (`usage::CtxCache`); absent when it has none (not live, no
+/// transcript yet). Cost is not collected: always absent.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct MemberView {
     pub id: String,
@@ -135,9 +145,11 @@ pub struct MemberView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub context_pct: Option<f64>,
+    pub ctx_used: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tokens_in: Option<u64>,
+    pub ctx_window: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ctx_pct: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tokens_out: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -268,7 +280,7 @@ fn open_acts(b: &Bundle, target: &Target, acts: &[Act]) -> Vec<&'static str> {
 
 pub fn build(b: &Bundle, now: f64, meta: &Meta) -> Model {
     let snap = &b.snap;
-    let fleets: Vec<FleetView> = snap.fleets.iter().map(|f| fleet_view(b, f, now)).collect();
+    let fleets: Vec<FleetView> = snap.fleets.iter().map(|f| fleet_view(b, f, now, meta)).collect();
     let unassigned = snap.stowaways.iter().filter(|s| view::stowaway_tab(snap, s) == view::UNASSIGNED).map(|s| stow_view(b, s, now)).collect();
     Model {
         schema: SCHEMA,
@@ -284,6 +296,7 @@ pub fn build(b: &Bundle, now: f64, meta: &Meta) -> Model {
         nimitz_version: meta.nimitz_version.clone(),
         cc_version: snap.cc_version.clone(),
         compat_ok: snap.compat_ok,
+        usage: meta.usage.clone().unwrap_or(Usage { state: "absent", captured_at: None, five_hour: None, seven_day: None, note: String::new() }),
         totals: totals(snap),
         fleets,
         unassigned,
@@ -311,7 +324,7 @@ pub fn totals(snap: &Snapshot) -> Totals {
     }
 }
 
-fn fleet_view(b: &Bundle, f: &Fleet, now: f64) -> FleetView {
+fn fleet_view(b: &Bundle, f: &Fleet, now: f64, meta: &Meta) -> FleetView {
     let state = FleetState::of(f);
     let target = Target::Fleet(f.id.clone());
     FleetView {
@@ -320,7 +333,7 @@ fn fleet_view(b: &Bundle, f: &Fleet, now: f64) -> FleetView {
         state_label: state.label(),
         on_machine: f.machine.is_some(),
         dir: f.dir.clone(),
-        admiral: member_view(b, &f.admiral, now),
+        admiral: member_view(b, &f.admiral, now, meta),
         squadrons: f
             .squadrons
             .iter()
@@ -331,8 +344,8 @@ fn fleet_view(b: &Bundle, f: &Fleet, now: f64) -> FleetView {
                     name: sq.id.squadron().unwrap_or_default().to_string(),
                     state: state_key(st),
                     state_label: st.squadron_label(),
-                    commodore: member_view(b, &sq.commodore, now),
-                    ships: sq.ships.iter().map(|m| member_view(b, m, now)).collect(),
+                    commodore: member_view(b, &sq.commodore, now, meta),
+                    ships: sq.ships.iter().map(|m| member_view(b, m, now, meta)).collect(),
                     issues: sq.issues.iter().map(issue).collect(),
                 }
             })
@@ -426,7 +439,8 @@ fn age_of(s: &SessionInfo, now: f64) -> String {
     }
 }
 
-pub fn member_view(b: &Bundle, m: &Member, now: f64) -> MemberView {
+pub fn member_view(b: &Bundle, m: &Member, now: f64, meta: &Meta) -> MemberView {
+    let ctx = m.session.as_ref().filter(|s| s.pid.is_some()).and_then(|s| meta.ctx.get(&s.session_id));
     let target = Target::Member(m.id.clone());
     let mut acts = vec![Act::Start, Act::Open, Act::Stop, Act::Relaunch, Act::Sweep];
     if m.role == Role::Ship {
@@ -463,10 +477,11 @@ pub fn member_view(b: &Bundle, m: &Member, now: f64) -> MemberView {
         worst: worst.map(severity_key),
         legacy: view::is_legacy(&m.issues.iter().collect::<Vec<_>>()),
         acts: open_acts(b, &target, &acts),
-        model: None,
-        context_pct: None,
-        tokens_in: None,
-        tokens_out: None,
+        model: ctx.map(|c| c.model.clone()),
+        ctx_used: ctx.map(|c| c.used),
+        ctx_window: ctx.map(|c| c.window),
+        ctx_pct: ctx.map(|c| c.pct),
+        tokens_out: ctx.map(|c| c.tokens_out),
         cost_usd: None,
     }
 }
@@ -500,7 +515,8 @@ mod tests {
     fn demo_model() -> Model {
         let mut b = fixtures::demo();
         crate::data::mark_panes(&mut b);
-        build(&b, fixtures::NOW, &Meta { live: false, mode: "demo".into(), nimitz_version: Some("0.0.0".into()) })
+        let ctx = fixtures::demo_ctx(&b.snap);
+        build(&b, fixtures::NOW, &Meta { live: false, mode: "demo".into(), nimitz_version: Some("0.0.0".into()), ctx, usage: None })
     }
 
     fn members(m: &Model) -> Vec<&MemberView> {
@@ -597,10 +613,15 @@ mod tests {
         assert!(!m.fleets[2].acts.contains(&"up"));
         assert!(m.fleets[0].acts.contains(&"up"));
         let json = serde_json::to_value(&m).unwrap();
-        let admiral = &json["fleets"][0]["admiral"];
-        for k in ["model", "context_pct", "tokens_in", "tokens_out", "cost_usd"] {
-            assert!(admiral.get(k).is_none(), "{k} is not collected yet: absent");
+        // a live member carries its transcript's model and context; a stopped one none
+        let live = all.iter().find(|x| x.live).unwrap();
+        assert!(live.model.is_some() && live.ctx_pct.is_some() && live.ctx_window == Some(crate::usage::WINDOW));
+        assert!(all.iter().filter(|x| !x.live).all(|x| x.model.is_none() && x.ctx_pct.is_none()));
+        for k in ["cost_usd", "tokens_in", "context_pct"] {
+            assert!(json["fleets"][0]["admiral"].get(k).is_none(), "{k}: not collected, absent");
         }
+        // no usage.json: the ring is still drawn, empty
+        assert_eq!(json["usage"]["state"], "absent");
         assert_eq!(json["fleets"][0]["squadrons"][0]["commodore"]["rank"], "commodore");
     }
 

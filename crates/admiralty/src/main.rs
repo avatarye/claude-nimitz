@@ -237,6 +237,8 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
         fixed_now,
         mux_vars: nimitz_core::active::user_mux_vars(&user_env, vars),
         nimitz_version: version,
+        usage_file: live.then(|| admiralty::usage::usage_path(&user_env)),
+        transcripts: live,
     };
     let server = match web::start(cfg, make) {
         Ok(s) => s,

@@ -12,9 +12,12 @@
   after its plan; stop, rm, remove and sweep always ask first. Every API call
   needs the token the URL carries, and a request for another host name is
   refused. While it runs, `$NIMITZ_HOME/admiralty-web.json` tells a host its
-  URL and token; `GET /healthz` answers readiness probes. Model, context,
-  token, cost and usage figures are not collected yet and stay hidden.
-  `--demo` serves the fixture world, where nothing runs.
+  URL and token; `GET /healthz` answers readiness probes. Each live member's
+  card shows its model and how much of its context window is used, from its
+  transcript's tail. The header's ring shows the 5-hour or weekly usage limit
+  from `$NIMITZ_HOME/usage.json`, which a status-line command writes (the
+  admiralty README has the format and a two-line example); with no file
+  the ring is empty. `--demo` serves the fixture world, where nothing runs.
 
 ### Fixed
 

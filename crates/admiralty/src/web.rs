@@ -63,6 +63,11 @@ pub struct Config {
     pub mux_vars: HashMap<String, String>,
     /// none: read `nimitz --version` (live only)
     pub nimitz_version: Option<String>,
+    /// `$NIMITZ_HOME/usage.json` (none: no usage data, the ring shows empty)
+    pub usage_file: Option<PathBuf>,
+    /// read each live session's transcript tail for its model and context
+    /// (false: the demo's made-up figures, `fixtures::demo_ctx`, or none)
+    pub transcripts: bool,
 }
 
 /// The latest model, and the refresh it came from.
@@ -342,13 +347,22 @@ pub fn start(cfg: Config, make: SourceMaker) -> Result<Server, String> {
     {
         let sh = shared.clone();
         let (interval, fixed_now, live, mode) = (cfg.interval, cfg.fixed_now, cfg.live, cfg.mode.clone());
+        let (usage_file, transcripts, env) = (cfg.usage_file.clone(), cfg.transcripts, cfg.env.clone());
         threads.push(std::thread::spawn(move || {
             let mut src = make();
+            let mut ctxs = crate::usage::CtxCache::default();
             while !sh.stop.load(Ordering::SeqCst) {
                 let mut b = src.load();
                 crate::data::mark_panes(&mut b);
                 let now = fixed_now.unwrap_or_else(nimitz_core::evidence::now);
-                let meta = Meta { live, mode: mode.clone(), nimitz_version: version.lock().unwrap_or_else(|p| p.into_inner()).clone() };
+                // the transcripts' tails and usage.json: read here, never on a request
+                let (ctx, usage) = if mode == "demo" {
+                    (crate::fixtures::demo_ctx(&b.snap), Some(crate::fixtures::demo_usage(now)))
+                } else {
+                    let ctx = if transcripts { ctxs.load(&env, &b.snap) } else { HashMap::new() };
+                    (ctx, usage_file.as_ref().map(|p| crate::usage::read_usage(p, now)))
+                };
+                let meta = Meta { live, mode: mode.clone(), nimitz_version: version.lock().unwrap_or_else(|p| p.into_inner()).clone(), ctx, usage };
                 let model = web_model::build(&b, now, &meta);
                 let text = serde_json::to_string(&model).unwrap_or_else(|e| json!({"error": e.to_string()}).to_string());
                 {

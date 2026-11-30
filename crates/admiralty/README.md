@@ -60,9 +60,39 @@ SIGTERM) stops it.
   `restore`, `layout`); `POST /api/message {member, text}` (`nimitz signal`;
   Approve and Deny send `yes` and `no`); `POST /api/jump {member}` (focuses
   its pane). Actions use the TUI's plans and go to the same action log.
-- Model, context, token, cost and usage-limit figures are not collected yet:
-  their capsules and the usage ring stay hidden. `?demo=1` shows the design's
-  own mock page, with them.
+- **Model and context.** For each live member, the last 256 KB of its
+  transcript (`~/.claude/projects/<folder>/<session>.jsonl`) give the last
+  assistant message's model and usage: context used is its input, cache
+  creation and cache read tokens, out of 1M when the model id says `[1m]` or
+  more than 200k are used, else 200k. A transcript is read again only when its
+  size or mtime changes. Cost is not collected. `?demo=1` shows the design's
+  own mock page.
+- **Usage limits.** The ring in the header shows the weekly limit, or the
+  5-hour one from 80%, read from `$NIMITZ_HOME/usage.json`. nimitz cannot see
+  Claude Code's limits itself; Claude Code gives them only to a status-line
+  command, as `rate_limits` (Pro, Max and Ultra plans, after the first reply).
+  So the file is written by yours:
+
+  ```json
+  {"captured_at": 1796000000,
+   "rate_limits": {"five_hour": {"used_percentage": 64, "resets_at": "2026-11-29T23:45:00Z"},
+                   "seven_day": {"used_percentage": 38, "resets_at": null}}}
+  ```
+
+  `rate_limits` is the status-line input's object, verbatim (Claude Code
+  2.1.332: `five_hour` and `seven_day`, each `{used_percentage, resets_at}`).
+  `used_percentage` is 0 to 100; `resets_at` is an ISO 8601 time, unix
+  seconds, or null; a missing window is shown as absent. Older than 15
+  minutes, the ring dims and its popover says it is stale; with no file, the
+  ring is empty (`—`). Two lines in your status-line script (it gets the
+  status-line JSON on stdin; needs `jq`):
+
+  ```sh
+  input=$(cat); f="${NIMITZ_HOME:-$HOME/.claude-nimitz}/usage.json"
+  echo "$input" | jq -c '{captured_at: (now|floor), rate_limits: (.rate_limits // {})}' > "$f.tmp" && mv "$f.tmp" "$f"
+  ```
+
+  (then print your status line as before, from `$input`).
 
 ## Layout
 

@@ -1,0 +1,353 @@
+//! What the web GUI shows about a session's model and context, and about the
+//! account's usage limits. Read on the loader thread, never on a request.
+//!
+//! - Context: the tail (`TAIL_BYTES`) of each live session's transcript
+//!   (`evidence::transcript` finds it): the last main-conversation assistant
+//!   message's `message.model` and `usage`. Cached by file size and mtime.
+//! - Usage limits: `$NIMITZ_HOME/usage.json`, written by the user's
+//!   status-line command from Claude Code's `rate_limits` (nimitz cannot read
+//!   those itself). See the admiralty README.
+
+use std::collections::HashMap;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use serde::Serialize;
+use serde_json::Value;
+
+/// How much of a transcript's end is read.
+pub const TAIL_BYTES: u64 = 256 * 1024;
+/// The context window of a model that does not say otherwise.
+pub const WINDOW: u64 = 200_000;
+/// The 1M window (`[1m]` in the model id, or more used than `WINDOW` holds).
+pub const WINDOW_1M: u64 = 1_000_000;
+/// usage.json older than this is shown as stale.
+pub const USAGE_STALE_S: f64 = 15.0 * 60.0;
+
+/// A session's model and context, from its transcript's tail.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Ctx {
+    pub model: String,
+    /// input + cache creation + cache read tokens of the last assistant message
+    pub used: u64,
+    pub window: u64,
+    pub pct: f64,
+    /// output tokens summed over the assistant messages in the tail
+    pub tokens_out: u64,
+}
+
+fn u(v: &Value, k: &str) -> u64 {
+    v.get(k).and_then(Value::as_u64).unwrap_or(0)
+}
+
+/// The context of a transcript tail. `whole`: the text starts at the file's
+/// start (else its first line is a part of one, and dropped). Sub-agent
+/// lines (`isSidechain`) and synthetic messages (API errors) do not count.
+pub fn parse_tail(text: &str, whole: bool) -> Option<Ctx> {
+    let body = if whole { text } else { text.split_once('\n').map(|x| x.1).unwrap_or("") };
+    let mut last: Option<(String, u64)> = None;
+    let mut out = 0u64;
+    for l in body.lines().filter(|l| l.contains("\"assistant\"") && l.contains("\"usage\"")) {
+        let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
+        if v.get("type").and_then(Value::as_str) != Some("assistant") || v.get("isSidechain").and_then(Value::as_bool).unwrap_or(false) {
+            continue;
+        }
+        let Some(m) = v.get("message") else { continue };
+        let model = m.get("model").and_then(Value::as_str).unwrap_or("");
+        let Some(us) = m.get("usage") else { continue };
+        if model.is_empty() || model.starts_with('<') {
+            continue;
+        }
+        out += u(us, "output_tokens");
+        let used = u(us, "input_tokens") + u(us, "cache_creation_input_tokens") + u(us, "cache_read_input_tokens");
+        if used > 0 {
+            last = Some((model.to_string(), used));
+        }
+    }
+    let (model, used) = last?;
+    let window = if model.contains("[1m]") || used > WINDOW { WINDOW_1M } else { WINDOW };
+    let pct = ((used as f64 / window as f64) * 1000.0).round() / 10.0;
+    Some(Ctx { model, used, window, pct: pct.min(100.0), tokens_out: out })
+}
+
+/// The tail of a file, and whether it is the whole file.
+pub fn read_tail(path: &Path, bytes: u64) -> Option<(String, bool)> {
+    let mut f = std::fs::File::open(path).ok()?;
+    let size = f.seek(SeekFrom::End(0)).ok()?;
+    let start = size.saturating_sub(bytes);
+    f.seek(SeekFrom::Start(start)).ok()?;
+    let mut raw = vec![];
+    f.read_to_end(&mut raw).ok()?;
+    Some((String::from_utf8_lossy(&raw).into_owned(), start == 0))
+}
+
+/// Each live session's context, kept between loads: a transcript is read
+/// again only when its size or mtime moved.
+#[derive(Default)]
+pub struct CtxCache {
+    files: nimitz_core::evidence::FileCache,
+    paths: HashMap<String, PathBuf>,
+    read: HashMap<PathBuf, (u64, Option<SystemTime>, Option<Ctx>)>,
+    /// how many tails were read (tests)
+    pub reads: usize,
+}
+
+impl CtxCache {
+    /// The context of a transcript file, from the cache when it has not changed.
+    pub fn of_file(&mut self, path: &Path) -> Option<Ctx> {
+        let meta = std::fs::metadata(path).ok()?;
+        let (len, mtime) = (meta.len(), meta.modified().ok());
+        if let Some((l, m, c)) = self.read.get(path) {
+            if *l == len && *m == mtime {
+                return c.clone();
+            }
+        }
+        self.reads += 1;
+        let ctx = read_tail(path, TAIL_BYTES).and_then(|(t, whole)| parse_tail(&t, whole));
+        self.read.insert(path.to_path_buf(), (len, mtime, ctx.clone()));
+        ctx
+    }
+
+    /// Every live member session's context in the snapshot, by session id.
+    pub fn load(&mut self, env: &nimitz_core::env::Env, snap: &nimitz_core::Snapshot) -> HashMap<String, Ctx> {
+        let mut out = HashMap::new();
+        let mut live = vec![];
+        for f in &snap.fleets {
+            for m in f.members() {
+                if let Some(s) = m.session.as_ref().filter(|s| s.pid.is_some()) {
+                    live.push((s.session_id.clone(), s.cwd.clone()));
+                }
+            }
+        }
+        self.paths.retain(|sid, _| live.iter().any(|(s, _)| s == sid));
+        let keep: Vec<PathBuf> = self.paths.values().cloned().collect();
+        self.read.retain(|p, _| keep.contains(p));
+        for (sid, cwd) in live {
+            let path = match self.paths.get(&sid) {
+                Some(p) if p.exists() => p.clone(),
+                _ => {
+                    let cwd = Some(cwd.as_str()).filter(|c| !c.is_empty());
+                    match nimitz_core::evidence::transcript(env, &mut self.files, cwd, &sid) {
+                        Some(p) => {
+                            self.paths.insert(sid.clone(), p.clone());
+                            p
+                        }
+                        None => continue,
+                    }
+                }
+            };
+            if let Some(c) = self.of_file(&path) {
+                out.insert(sid, c);
+            }
+        }
+        out
+    }
+}
+
+// ------------------------------------------------------------------ usage limits
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Limit {
+    pub used_percentage: f64,
+    /// unix seconds, when known
+    pub resets_at: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Usage {
+    /// ok, stale, absent, bad
+    pub state: &'static str,
+    pub captured_at: Option<f64>,
+    pub five_hour: Option<Limit>,
+    pub seven_day: Option<Limit>,
+    /// why it is bad, or the file it would be read from
+    pub note: String,
+}
+
+/// `$NIMITZ_HOME/usage.json`.
+pub fn usage_path(env: &nimitz_core::env::Env) -> PathBuf {
+    env.home.join("usage.json")
+}
+
+/// A reset time as unix seconds: a number, or an RFC 3339 / ISO 8601 string.
+pub fn parse_time(v: &Value) -> Option<f64> {
+    if let Some(n) = v.as_f64() {
+        // milliseconds
+        return Some(if n > 1e12 { n / 1000.0 } else { n });
+    }
+    iso_seconds(v.as_str()?)
+}
+
+/// `2026-11-29T22:05:00Z`, `...+01:00`, `...123Z`, or a date and time with a space.
+fn iso_seconds(s: &str) -> Option<f64> {
+    let s = s.trim();
+    let num = |a: &str| a.parse::<i64>().ok();
+    let (date, rest) = s.split_at(s.find(['T', ' '])?);
+    let rest = &rest[1..];
+    let mut d = date.split('-');
+    let (y, mo, da) = (num(d.next()?)?, num(d.next()?)?, num(d.next()?)?);
+    let (time, off) = match rest.find(['Z', '+', '-']) {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "Z"),
+    };
+    let mut t = time.split(':');
+    let (h, mi) = (num(t.next()?)?, num(t.next()?)?);
+    let sec: f64 = t.next().map(|x| x.parse().unwrap_or(0.0)).unwrap_or(0.0);
+    let offset = match off {
+        "Z" | "" => 0,
+        o => {
+            let sign = if o.starts_with('-') { -1 } else { 1 };
+            let o = o[1..].replace(':', "");
+            sign * (num(&o[..2.min(o.len())])? * 3600 + num(o.get(2..4).unwrap_or("0"))? * 60)
+        }
+    };
+    // days from the civil date (Howard Hinnant's algorithm)
+    let (y2, m2) = if mo <= 2 { (y - 1, mo + 9) } else { (y, mo - 3) };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doy = (153 * m2 + 2) / 5 + da - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    Some((days * 86400 + h * 3600 + mi * 60 - offset) as f64 + sec)
+}
+
+fn limit(v: Option<&Value>) -> Option<Limit> {
+    let v = v?;
+    let p = v.get("used_percentage").or_else(|| v.get("used_percent")).or_else(|| v.get("utilization")).and_then(Value::as_f64)?;
+    Some(Limit { used_percentage: p.clamp(0.0, 100.0), resets_at: v.get("resets_at").and_then(parse_time) })
+}
+
+/// Read usage.json: absent (no file), bad (not readable as one), stale
+/// (captured over `USAGE_STALE_S` ago), else ok.
+pub fn read_usage(path: &Path, now: f64) -> Usage {
+    let none = |state, note: String| Usage { state, captured_at: None, five_hour: None, seven_day: None, note };
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(_) => return none("absent", path.display().to_string()),
+    };
+    let v: Value = match serde_json::from_slice(&bytes) {
+        Ok(v) => v,
+        Err(e) => return none("bad", format!("{}: {e}", path.display())),
+    };
+    // the file itself, or Claude Code's status-line `rate_limits` saved whole
+    let lim = v.get("rate_limits").unwrap_or(&v);
+    let (five, seven) = (limit(lim.get("five_hour")), limit(lim.get("seven_day")));
+    if five.is_none() && seven.is_none() {
+        return none("bad", format!("{}: no five_hour or seven_day used_percentage", path.display()));
+    }
+    let captured = v.get("captured_at").and_then(parse_time).or_else(|| {
+        let m = std::fs::metadata(path).ok()?.modified().ok()?;
+        Some(m.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_secs_f64())
+    });
+    let stale = captured.is_none_or(|c| now - c > USAGE_STALE_S);
+    Usage { state: if stale { "stale" } else { "ok" }, captured_at: captured, five_hour: five, seven_day: seven, note: path.display().to_string() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const JSONL: &str = r#"{"type":"user","message":{"role":"user","content":"hi"}}
+{"type":"assistant","message":{"model":"claude-opus-5-5","usage":{"input_tokens":10,"cache_creation_input_tokens":1000,"cache_read_input_tokens":20000,"output_tokens":300}}}
+{"type":"assistant","isSidechain":true,"message":{"model":"claude-haiku-4-5","usage":{"input_tokens":9,"cache_creation_input_tokens":0,"cache_read_input_tokens":900000,"output_tokens":5}}}
+{"type":"assistant","message":{"model":"<synthetic>","usage":{"input_tokens":0,"output_tokens":0}}}
+{"type":"assistant","message":{"model":"claude-opus-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":2000,"cache_read_input_tokens":48000,"output_tokens":200}}}
+{"type":"user","message":{"role":"user","content":"thanks"}}
+"#;
+
+    #[test]
+    fn the_last_main_assistant_message_gives_model_and_context() {
+        let c = parse_tail(JSONL, true).unwrap();
+        assert_eq!(c.model, "claude-opus-5-5");
+        assert_eq!(c.used, 50_002);
+        assert_eq!(c.window, WINDOW);
+        assert_eq!(c.pct, 25.0);
+        assert_eq!(c.tokens_out, 500, "the sub-agent's and the synthetic message's are not counted");
+    }
+
+    #[test]
+    fn a_1m_window_by_its_id_or_by_what_is_used() {
+        let big = r#"{"type":"assistant","message":{"model":"claude-opus-5-5","usage":{"input_tokens":1,"cache_read_input_tokens":560000,"output_tokens":1}}}"#;
+        let c = parse_tail(big, true).unwrap();
+        assert_eq!((c.window, c.pct), (WINDOW_1M, 56.0));
+        let tagged = r#"{"type":"assistant","message":{"model":"claude-sonnet-5[1m]","usage":{"input_tokens":100000,"output_tokens":1}}}"#;
+        assert_eq!(parse_tail(tagged, true).unwrap().window, WINDOW_1M);
+    }
+
+    #[test]
+    fn a_cut_first_line_and_no_assistant_message() {
+        // past the file's start the first line is a part of one: dropped
+        let cut = format!("{}\n{}", &JSONL.lines().nth(4).unwrap()[40..], JSONL.lines().nth(1).unwrap());
+        assert_eq!(parse_tail(&cut, false).unwrap().used, 21_010);
+        assert!(parse_tail(r#"{"type":"user","message":{"content":"x"}}"#, true).is_none());
+        assert!(parse_tail("not json\n", true).is_none());
+    }
+
+    #[test]
+    fn a_transcript_is_read_again_only_when_it_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("s.jsonl");
+        std::fs::write(&p, JSONL).unwrap();
+        let mut c = CtxCache::default();
+        assert_eq!(c.of_file(&p).unwrap().used, 50_002);
+        assert_eq!(c.of_file(&p).unwrap().used, 50_002);
+        assert_eq!(c.reads, 1);
+        let more = r#"{"type":"assistant","message":{"model":"claude-opus-5-5","usage":{"input_tokens":70000,"output_tokens":1}}}"#;
+        std::fs::write(&p, format!("{JSONL}{more}\n")).unwrap();
+        assert_eq!(c.of_file(&p).unwrap().used, 70_000);
+        assert_eq!(c.reads, 2);
+        // a big file: only its tail
+        let filler = format!("{{\"type\":\"user\",\"pad\":\"{}\"}}\n", "x".repeat(1000));
+        std::fs::write(&p, format!("{}{JSONL}", filler.repeat(400))).unwrap();
+        let (t, whole) = read_tail(&p, TAIL_BYTES).unwrap();
+        assert!(!whole && t.len() as u64 == TAIL_BYTES);
+        assert_eq!(c.of_file(&p).unwrap().used, 50_002);
+    }
+
+    #[test]
+    fn iso_and_unix_reset_times() {
+        assert_eq!(parse_time(&Value::from(1_790_000_000)), Some(1_790_000_000.0));
+        assert_eq!(parse_time(&Value::from(1_790_000_000_000u64)), Some(1_790_000_000.0));
+        assert_eq!(parse_time(&Value::from("1970-01-02T00:00:00Z")), Some(86400.0));
+        assert_eq!(parse_time(&Value::from("2026-11-29T22:05:00Z")), Some(1_795_989_900.0));
+        assert_eq!(parse_time(&Value::from("2026-11-29T23:05:00+01:00")), Some(1_795_989_900.0));
+        assert_eq!(parse_time(&Value::from("2026-11-29T22:05:00.500Z")), Some(1_795_989_900.5));
+        assert_eq!(parse_time(&Value::from("soon")), None);
+    }
+
+    #[test]
+    fn usage_json_present_stale_absent_and_bad() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("usage.json");
+        let now = 1_796_000_000.0;
+        assert_eq!(read_usage(&p, now).state, "absent");
+        std::fs::write(&p, format!(r#"{{"captured_at":{},"five_hour":{{"used_percentage":64,"resets_at":{}}},"seven_day":{{"used_percentage":38.5,"resets_at":"2026-12-03T09:00:00Z"}}}}"#, now - 60.0, now + 3600.0)).unwrap();
+        let u = read_usage(&p, now);
+        assert_eq!(u.state, "ok");
+        assert_eq!(u.five_hour, Some(Limit { used_percentage: 64.0, resets_at: Some(now + 3600.0) }));
+        assert_eq!(u.seven_day.as_ref().unwrap().used_percentage, 38.5);
+        assert!(u.seven_day.unwrap().resets_at.is_some());
+        // captured 16 minutes ago
+        assert_eq!(read_usage(&p, now + 16.0 * 60.0).state, "stale");
+        // Claude Code's rate_limits saved whole works too
+        std::fs::write(&p, format!(r#"{{"captured_at":{now},"rate_limits":{{"five_hour":{{"used_percentage":12}}}}}}"#)).unwrap();
+        assert_eq!(read_usage(&p, now).five_hour.unwrap().used_percentage, 12.0);
+        // the status line's shape: {captured_at, rate_limits verbatim}, resets_at ISO or null, a window missing
+        std::fs::write(&p, format!(r#"{{"captured_at":{now},"rate_limits":{{"five_hour":{{"used_percentage":64,"resets_at":"2026-11-29T23:45:00Z"}},"seven_day":{{"used_percentage":38,"resets_at":null}}}}}}"#)).unwrap();
+        let u = read_usage(&p, now);
+        assert_eq!(u.state, "ok");
+        assert_eq!(u.five_hour, Some(Limit { used_percentage: 64.0, resets_at: Some(1_795_995_900.0) }));
+        assert_eq!(u.seven_day, Some(Limit { used_percentage: 38.0, resets_at: None }));
+        std::fs::write(&p, format!(r#"{{"captured_at":{now},"rate_limits":{{"seven_day":{{"used_percentage":5,"resets_at":null}}}}}}"#)).unwrap();
+        assert_eq!(read_usage(&p, now).five_hour, None, "a missing window is absent");
+        // a window that is null
+        std::fs::write(&p, format!(r#"{{"captured_at":{now},"five_hour":{{"used_percentage":23.5,"resets_at":1796006720}},"seven_day":null}}"#)).unwrap();
+        let u = read_usage(&p, now);
+        assert_eq!((u.state, u.seven_day, u.five_hour.map(|l| l.used_percentage)), ("ok", None, Some(23.5)));
+        std::fs::write(&p, "{").unwrap();
+        assert_eq!(read_usage(&p, now).state, "bad");
+        std::fs::write(&p, "{}").unwrap();
+        assert_eq!(read_usage(&p, now).state, "bad");
+    }
+}

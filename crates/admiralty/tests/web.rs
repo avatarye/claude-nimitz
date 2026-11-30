@@ -39,6 +39,8 @@ fn demo_server(home: &std::path::Path) -> web::Server {
         fixed_now: Some(fixtures::NOW),
         mux_vars: Default::default(),
         nimitz_version: Some("0.0.0".into()),
+        usage_file: None,
+        transcripts: false,
     };
     web::start(cfg, Box::new(|| Box::new(FixtureSource { bundle: fixtures::demo() }) as Box<dyn DataSource>)).expect("the server starts")
 }

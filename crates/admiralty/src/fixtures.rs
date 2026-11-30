@@ -485,6 +485,33 @@ pub fn demo_monitor_only() -> Bundle {
     Bundle { snap: demo_snapshot(), panes: vec![], mux_name: "none".into(), mux_caps: Caps::default(), partial: false, kb: demo_kb() }
 }
 
+/// The demo's made-up model and context figures, one per live member
+/// session (fixtures have no transcripts), so `serve --demo` shows the
+/// capsules the design draws.
+pub fn demo_ctx(snap: &Snapshot) -> std::collections::HashMap<String, crate::usage::Ctx> {
+    let models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+    let mut out = std::collections::HashMap::new();
+    for (i, m) in snap.fleets.iter().flat_map(|f| f.members()).enumerate() {
+        let Some(s) = m.session.as_ref().filter(|s| s.pid.is_some()) else { continue };
+        let pct = [61.0, 44.0, 88.0, 35.0, 23.0, 52.0, 37.0, 18.0, 22.0, 41.0, 9.0, 27.0][i % 12];
+        let window = crate::usage::WINDOW;
+        out.insert(s.session_id.clone(), crate::usage::Ctx { model: models[i % 3].into(), used: (window as f64 * pct / 100.0) as u64, window, pct, tokens_out: 4_000 + 1_700 * i as u64 });
+    }
+    out
+}
+
+/// The demo's usage limits: the weekly one in use, the 5-hour one at 64%.
+pub fn demo_usage(now: f64) -> crate::usage::Usage {
+    use crate::usage::{Limit, Usage};
+    Usage {
+        state: "ok",
+        captured_at: Some(now - 40.0),
+        five_hour: Some(Limit { used_percentage: 64.0, resets_at: Some(now + 112.0 * 60.0) }),
+        seven_day: Some(Limit { used_percentage: 38.0, resets_at: Some(now + 2.0 * 86400.0 + 14.0 * 3600.0) }),
+        note: "demo data".into(),
+    }
+}
+
 /// An Env for demo data that points nowhere real: plans read empty folders,
 /// and nothing runs (the demo `Ctx` is not live).
 pub fn demo_env() -> nimitz_core::env::Env {

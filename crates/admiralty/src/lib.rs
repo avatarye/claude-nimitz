@@ -18,6 +18,7 @@ pub mod mouse;
 pub mod render;
 pub mod run;
 pub mod theme;
+pub mod usage;
 pub mod view;
 pub mod web;
 pub mod web_model;
