@@ -205,7 +205,8 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .node.open>.node-in>.card>.bdg{box-shadow:0 0 0 2px var(--ink),0 1px 3px #0008}
 .bx{display:block;width:100%;height:100%;border-radius:50%}
 /* fold button: the same small round button on a commodore's badge (folds the squadron to a ribbon) and on a ship's (folds its crew) */
-.ib.tog{position:absolute;left:calc(var(--c) - 8.5px);top:calc(var(--g) + var(--b) - 11px);width:17px;height:17px;z-index:2;border-color:var(--ink-2);box-shadow:0 1px 3px #000b}
+/* it stays inside the card's own box: a node clips its overflow in y, so anything hanging below the card is cut when the crew is folded */
+.ib.tog{position:absolute;left:calc(var(--c) - 8.5px);top:calc(var(--g) + var(--b) - 14px);width:17px;height:17px;z-index:2;border-color:var(--ink-2);box-shadow:0 1px 3px #000b}
 .ib.tog::after{content:"";position:absolute;inset:-6px}
 .ib.tog svg{width:10px;height:10px;stroke-width:2.2;transform:rotate(180deg);transition:transform var(--dur) var(--ease)}
 .node.ribbed>.node-in>.card .tog svg,.node.cfold>.node-in>.card .tog svg{transform:none}
@@ -283,6 +284,8 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .bead.sel{box-shadow:0 0 0 1.5px #1A1B17,0 0 0 3px var(--ink);animation:none}
 .bmore{position:relative;height:20px;padding:0 6px;border-radius:10px;background:#45463B;font-size:10.5px;font-weight:700;color:var(--ink);flex:none}
 .rl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--ink-2)}
+/* a folded squadron's second line is always open, so it need not clip: the bead halos and the selection ring show whole */
+.node.ribbed>.node-in>.card .f-l2>div{overflow:visible}
 .node.ribbed>.node-in>.card .rib{display:flex}
 .node.ribbed>.node-in>.card .tp{display:none}
 .node.ribbed>.node-in>.card .tail{opacity:1}
