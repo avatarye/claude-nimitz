@@ -52,85 +52,62 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
 /* ---------- app shell ---------- */
 .app{container:app/size;width:100%;height:100%;position:relative;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;isolation:isolate}
-.hd{flex:none;background:var(--bg-hd);padding:5px 10px 5px;display:flex;flex-direction:column;gap:3px;position:relative;z-index:6}
-.hd1{display:flex;align-items:center;gap:9px;height:30px}
-.hd1 .logo{width:26px;height:26px;flex:none}
+.hd{flex:none;background:var(--bg-hd);border-bottom:1px solid var(--line);padding:5px 10px 6px;display:flex;flex-direction:column;gap:5px;position:relative;z-index:6}
+/* row 1: logo on the left; usage rings and the menu on the right. Nothing else. */
+.hd1{display:flex;align-items:center;gap:8px;height:30px}
+.hd1 .logo{width:28px;height:28px;flex:none}
 .hd1 .sp{flex:1}
-/* fleet tabs: a small anchor badge, the name, and counts only where something is happening */
-.tabs{display:flex;align-items:stretch;gap:15px;min-width:0;height:30px}
-.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:5px;height:30px;padding:0 1px;white-space:nowrap;flex:none}
-.ftab .bx,.fdrop .bx,.pop .bx{width:16px;height:16px;flex:none}
-.ftab b,.fdrop b,.pop b{font-weight:700;font-size:12.5px;font-stretch:108%;letter-spacing:.04em;color:var(--ink-3)}
-.ftab[aria-selected=true] b,.fdrop b,.pop b{color:var(--ink)}
-.ftab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:1px;height:2px;border-radius:1px;background:var(--mt-admiral)}
-.ftab:not([aria-selected=true]) .bx{opacity:.5}
-.ftab:hover b{color:var(--ink)}
-.fs{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;font-stretch:90%;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fs span{display:inline-flex;align-items:center;gap:2px;color:var(--st,var(--ink-3))}
-.fs .dot{width:6px;height:6px;animation:none}
-.fs .st-needs .dot,.fs .st-error .dot{width:7px;height:7px}
-.fdrop{display:none}
-.fdrop .cv{width:9px;height:9px;color:var(--ink-3);margin-left:1px}
-.pop{position:absolute;left:8px;top:calc(var(--hd-h,57px) - 21px);width:min(280px,calc(100% - 16px));background:var(--card-hi);border:1px solid var(--line-2);border-radius:9px;padding:4px;z-index:8;box-shadow:0 18px 40px #000a;transform:translateY(-6px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
-.pop.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
-.pop button{display:flex;width:100%;align-items:center;gap:7px;padding:7px 8px;border-radius:6px;text-align:left}
-.pop button:hover,.pop button[aria-selected=true]{background:#ffffff12}
-.pop b{width:50px}
-.pop .w{margin-left:auto;color:var(--ink-3);font-size:10.5px}
+.rings{display:flex;align-items:center;gap:10px;margin-right:2px}
+.ring{display:inline-flex;align-items:center;gap:4px;border-radius:15px;cursor:default}
+.ring .rk{font-size:10px;font-stretch:90%;color:var(--ink-3)}
+.ring .gg{width:24px;height:24px;font-size:8px;--rt:2.6px}
+.ring.rw .gg{width:29px;height:29px;font-size:9px;--rt:3.4px}
+.ring.rw .rk{color:var(--ink-2);font-weight:600}
+.ring.hot .gg{--gc:var(--error);color:var(--error)}
+.ring.crit .gg{--gc:var(--needs);color:var(--needs)}
 .menubtn{width:28px;height:28px;border-radius:7px;border:1px solid var(--line);display:grid;place-items:center;flex:none}
 .menubtn svg{width:16px;height:16px}
 .menubtn[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.hd2{display:flex;gap:14px;height:14px;align-items:center}
-.lim{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:10.5px;font-stretch:90%;color:var(--ink-2);white-space:nowrap}
-.lim .lk{color:var(--ink-3)}
-.lim .bar{flex:1;max-width:90px;min-width:22px;height:3px;border-radius:2px;background:#ffffff17;overflow:hidden}
-.lim .bar b{display:block;height:100%;background:var(--ink-2);border-radius:2px;transition:width var(--dur) var(--ease)}
-.lim .lv{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
-.lim .lr{color:var(--ink-3);display:inline-flex;align-items:center;gap:3px}
-.lim .lr svg{width:9px;height:9px}
-.lim.hot .bar b{background:var(--error)} .lim.hot .lv{color:var(--error)}
-.lim.crit .bar b{background:var(--needs)} .lim.crit .lv{color:var(--needs)}
-
-/* ---------- controls ---------- */
-.ctl{flex:none;background:var(--bg-hd);border-bottom:1px solid var(--line);padding:3px 10px 0;position:relative;z-index:5}
-.ctlA{display:flex;gap:6px;align-items:center}
-.seg{flex:1;position:relative;display:grid;grid-template-columns:1fr 1fr;height:34px;border-radius:9px;background:#1A1B17;border:1px solid var(--line);padding:2px}
-.seg button{position:relative;z-index:1;border-radius:7px;font-weight:700;font-size:13px;font-stretch:96%;color:var(--ink-2);display:flex;align-items:center;justify-content:center;gap:6px;transition:color var(--dur) var(--ease)}
-.seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:7px;background:var(--ink);transition:transform var(--dur) var(--ease),background-color var(--dur) var(--ease)}
-.seg[data-view=fleet] [data-view=fleet]{color:#272822}
-.seg[data-view=needs] [data-view=needs]{color:var(--on-needs)}
-.seg[data-view=needs] .thumb{transform:translateX(100%);background:var(--needs)}
-.cnt{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--needs);color:var(--on-needs);font-size:11px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums;transition:background-color var(--dur),color var(--dur)}
+/* row 2: the filter toggles. Every pill is on or off; several can be on. */
+.hd2{display:flex;align-items:center;gap:6px;height:26px}
+.trow{flex:1;min-width:0;display:flex;align-items:center;gap:5px;height:26px;overflow-x:auto;scrollbar-width:none;margin-left:-10px;padding:0 22px 0 10px;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+.trow::-webkit-scrollbar{display:none}
+.trow .sep{flex:none;width:1px;height:14px;background:var(--line-2);margin:0 2px}
+.tg{flex:none;height:24px;padding:0 9px;border-radius:12px;border:1px solid var(--line-2);font-size:11px;font-weight:600;font-stretch:92%;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.tg:hover{border-color:var(--ink-2);color:var(--ink)}
+.tg[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#272822;font-weight:700}
+.tg .dot{animation:none}
+.tg[class*=st-][aria-pressed=true]{background:var(--st);border-color:var(--st);color:#1A1B17}
+.tg.st-stopped[aria-pressed=true]{color:var(--ink)}
+.tg[aria-pressed=true] .dot{background:#1A1B17;border-color:#1A1B17}
+.tg.st-stopped[aria-pressed=true] .dot{background:var(--ink)}
+.tg .bx{width:15px;height:15px;margin-left:-4px;flex:none}
+.tg-fleet b{font-weight:700;font-stretch:104%;letter-spacing:.03em}
+.tg-fleet[aria-pressed=true]{background:var(--mt-admiral);border-color:var(--mt-admiral)}
+.tg-needs{font-weight:700;color:var(--ink);border-color:color-mix(in srgb,var(--needs) 70%,var(--line-2));padding-right:5px}
+.tg-needs[aria-pressed=true]{background:var(--needs);border-color:var(--needs);color:var(--on-needs)}
+.tg .n{min-width:15px;height:15px;padding:0 4px;border-radius:8px;font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums;display:grid;place-items:center;background:#ffffff22;color:var(--ink);margin-right:-4px}
+.tg .n:empty{display:none}
+.tg[aria-pressed=true] .n{background:#00000026;color:inherit}
+.tg .n.nb-needs{background:var(--needs);color:var(--on-needs)}
+.tg .n.nb-error{background:var(--error);color:#2a1500}
+.cnt{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--needs);color:var(--on-needs);font-size:10px;font-weight:800;display:grid;place-items:center;font-variant-numeric:tabular-nums;transition:background-color var(--dur),color var(--dur)}
 .cnt.zero{background:#ffffff1c;color:var(--ink-2)}
-.seg[data-view=needs] .cnt{background:var(--on-needs);color:var(--needs)}
+.tg-needs[aria-pressed=true] .cnt{background:var(--on-needs);color:var(--needs)}
 .cnt.bump{animation:bump .6s var(--ease)}
 @keyframes bump{30%{transform:scale(1.45)}}
-.hid{height:26px;padding:0 6px 0 8px;border-radius:13px;background:#ffffff12;color:var(--ink);font-size:10.5px;font-weight:600;font-stretch:90%;display:none;align-items:center;gap:4px;white-space:nowrap;flex:none}
+.tg-ic{width:26px;padding:0;justify-content:center}
+.tg-ic svg{width:12px;height:12px}
+.tsearch{display:inline-flex;align-items:center;gap:4px;flex:none}
+.tsearch input{width:0;min-width:0;height:24px;padding:0;border:0;border-radius:12px;background:#1A1B17;font-size:11.5px;outline:0;opacity:0;transition:width var(--dur) var(--ease),padding var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.tsearch.on input{width:128px;padding:0 9px;border:1px solid var(--line-2);opacity:1}
+.tsearch.on input:focus{border-color:var(--ink-2)}
+::placeholder{color:var(--ink-3);opacity:1}
+.hid{height:22px;padding:0 5px 0 8px;border-radius:11px;background:#ffffff14;color:var(--ink);font-size:10.5px;font-weight:600;font-stretch:90%;display:none;align-items:center;gap:3px;white-space:nowrap;flex:none}
 .hid.on{display:flex}
 .hid svg{width:10px;height:10px}
-.fbtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);display:grid;place-items:center;flex:none;position:relative}
-.fbtn svg{width:15px;height:15px}
-.fbtn[aria-expanded=true]{background:var(--card-hi);border-color:var(--line-2)}
-.chips{display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px 10px 6px 0;margin-right:-10px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent)}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;height:22px;padding:0 8px;border-radius:11px;border:1px solid var(--line);font-size:10.5px;font-weight:600;font-stretch:90%;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.chip.st-needs{background:none;color:var(--ink-2);font-weight:600}
-.chip.st-needs .dot{background:var(--needs)}
-.chip[aria-pressed=true] .dot{filter:brightness(.55) saturate(1.6)}
-.chip .n{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
-.chip .n:empty{display:none}
-.chip[aria-pressed=true] .n{color:#272822}
-.chip svg{width:15px;height:15px;margin-left:-3px}
-.chip[aria-pressed=true],.chip.st-needs[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#272822}
-.chips .sep{flex:none;width:1px;height:14px;background:var(--line)}
-.more{padding:0 0 7px;display:flex;flex-direction:column;gap:6px}
-.search{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:7px;background:#1A1B17;border:1px solid var(--line)}
-.search svg{width:13px;height:13px;color:var(--ink-3);flex:none}
-.search input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:12px}
-.search:focus-within{border-color:var(--ink-2)}
-::placeholder{color:var(--ink-3);opacity:1}
-.mrow{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-.mrow .lbl{font-size:10.5px;color:var(--ink-3);margin-right:2px}
 
 /* ---------- fold: animated height via grid rows ---------- */
 .fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
@@ -138,7 +115,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .fold.on{grid-template-rows:1fr;opacity:1}
 
 /* ---------- body and tree ---------- */
-.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:3px 8px 28px;scrollbar-width:thin;scrollbar-color:#5C5D50 transparent}
+.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:5px 8px 28px;scrollbar-width:thin;scrollbar-color:#5C5D50 transparent}
 .body{--b:44px;--g:3px;--B:calc(var(--b) + 2*var(--g));--c:calc(var(--g) + var(--b)/2)}   /* badge, gap, body end, badge centre */
 .tree,.kids{list-style:none;margin:0;padding:0}
 .kids{padding-left:calc(var(--c) + 12px)}
@@ -154,6 +131,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .node.last::after{opacity:0}
 .tree>.node::before,.tree>.node::after{display:none}
 .rk-commodore{--gap:15px}
+.tree>.node.nextfleet{--gap:20px}   /* a second fleet stacked under the first */
 .rk-crew,.rk-job{--elb:17px;--ew:14px}
 .node[data-mode=stub]{--gap:1px;--elb:11px;--ew:calc(12px + var(--g) + var(--b)*.31)}
 .rk-commodore[data-mode=stub]{--gap:8px;--elb:18px}
@@ -205,7 +183,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .sp{flex:1}
 .gg{--p:0;--gc:var(--ink-2);position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center;font-size:8.5px;font-weight:700;font-stretch:78%;font-variant-numeric:tabular-nums;color:var(--ink);transition:opacity var(--dur) var(--ease)}
 .gg::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),#ffffff2e 0);
-  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.7px),#000 calc(100% - 2.2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.7px),#000 calc(100% - 2.2px))}
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.7px)),#000 calc(100% - var(--rt,2.7px) + .5px))}
 .gg.hot{--gc:var(--error);color:var(--error)}
 .gg.age::before{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(#ffffff40 0 6deg,transparent 6deg 30deg)}   /* a dial: twelve ticks */
 .pill{--st:var(--idle);flex:none;height:17px;padding:0 7px 0 5px;border-radius:9px;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;font-stretch:90%;white-space:nowrap;color:var(--st);background:color-mix(in srgb,var(--st) 15%,transparent)}
@@ -335,6 +313,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
   transform:translateY(-10px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur);box-shadow:0 24px 40px #0009}
 .sheet.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
 .sheet h2{margin:10px 0 5px;font-size:11px;font-weight:600;color:var(--ink-3);font-stretch:94%}
+.sheet h2 b{color:var(--ink);font-weight:700}
 .sheet h2:first-child{margin-top:2px}
 .ops{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .op{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 9px;border-radius:7px;background:var(--card);border:1px solid var(--line);text-align:left;min-width:0}
@@ -377,18 +356,9 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
   .body{--b:40px}
   .card{padding-top:3px;padding-bottom:3px} .l1{gap:4px} .l2{height:18px}
   .node.ribbed>.node-in>.card .l2{height:20px}
-}
-@container app (max-width:380px){
-  .tabs{display:none} .fdrop{display:flex}
-}
-@container app (max-width:350px){
-  .hd2{gap:8px} .ftab b{font-size:12px} .pp{font-size:10px}
+  .ring .rk{display:none} .ring.rw .rk{display:inline}
 }
 @container app (min-width:640px){
-  .hd{flex-direction:row;align-items:center;gap:18px}
-  .hd1{flex:0 1 430px} .hd2{flex:1}
-  .ctl{display:grid;grid-template-columns:330px 1fr;column-gap:10px;align-items:center}
-  .ctl .f-more{grid-column:1/-1}
   .tree,.f-empty{max-width:620px;margin-inline:auto}
 }
 </style>
@@ -479,33 +449,18 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
    <header class="hd" id="hd">
     <div class="hd1">
      <svg class="logo" viewBox="0 0 464 464" role="img" aria-label="Admiralty"><use href="#logo"/></svg>
-     <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
-     <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button>
      <span class="sp"></span>
+     <div class="rings" role="group" aria-label="Claude Code usage limits">
+      <span class="ring r5" id="lim5" tabindex="0"><span class="rk">5h</span><span class="gg"><span id="u5"></span></span></span>
+      <span class="ring rw" id="limW" tabindex="0"><span class="rk">Week</span><span class="gg"><span id="uW"></span></span></span>
+     </div>
      <button class="menubtn" data-act="menu" aria-expanded="false" aria-label="Commands"><svg aria-hidden="true"><use href="#g-menu"/></svg></button>
     </div>
-    <div class="hd2" aria-label="Claude Code usage limits">
-     <div class="lim" id="lim5" title="5-hour usage window"><span class="lk">5h</span><i class="bar"><b id="u5b"></b></i><span class="lv" id="u5"></span><span class="lr"><svg aria-label="resets in"><use href="#g-reset"/></svg>1h 52m</span></div>
-     <div class="lim" id="limW" title="Weekly usage"><span class="lk">Week</span><i class="bar"><b id="uWb"></b></i><span class="lv" id="uW"></span><span class="lr"><svg aria-label="resets"><use href="#g-reset"/></svg>Thu 09:00</span></div>
+    <div class="hd2">
+     <div class="trow" id="trow" role="toolbar" aria-label="Filter toggles"></div>
+     <button class="hid" id="hid" data-act="clear" aria-label="Clear filters"><span id="hidn">0 hidden</span><svg aria-hidden="true"><use href="#g-x"/></svg></button>
     </div>
    </header>
-
-   <div class="ctl">
-    <div class="ctlA">
-     <div class="seg" id="seg" data-view="fleet" role="tablist" aria-label="View">
-      <i class="thumb"></i>
-      <button role="tab" data-view="fleet" aria-selected="true">Fleet</button>
-      <button role="tab" data-view="needs" aria-selected="false">Needs you <span class="cnt" id="cnt">2</span></button>
-     </div>
-     <button class="hid" id="hid" data-act="clear" aria-label="Clear filters"><span id="hidn">0 hidden</span><svg aria-hidden="true"><use href="#g-x"/></svg></button>
-     <button class="fbtn" data-act="more" aria-expanded="false" aria-label="More filters: search and model"><svg aria-hidden="true"><use href="#g-filter"/></svg></button>
-    </div>
-    <div class="chips" id="chips" role="group" aria-label="Filters"></div>
-    <div class="fold f-more" id="more"><div><div class="more">
-      <label class="search"><svg aria-hidden="true"><use href="#g-search"/></svg><input id="q" type="search" placeholder="Search name or topic" aria-label="Search name or topic"></label>
-      <div class="mrow" id="models"><span class="lbl">Model</span></div>
-    </div></div></div>
-   </div>
 
    <main class="body" id="body">
     <div class="fold f-empty" id="empty"><div><div class="empty">
@@ -517,10 +472,10 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
    <div class="ghosts" id="ghosts" aria-hidden="true"></div>
    <div class="scrim" id="scrim"></div>
-   <div class="pop" id="pop" role="listbox" aria-label="Fleets"></div>
+
 
    <section class="sheet" id="sheet" aria-label="Commands">
-    <h2>Fleet <span class="fl-name">MAIN</span><span id="flLive"></span></h2>
+    <h2 id="flHead"></h2>
     <div class="ops">
      <button class="op" data-cmd="up"><b>Up</b><span>Start every member</span></button>
      <button class="op" data-cmd="back"><b>Bring back</b><span>After an update or reboot</span></button>
@@ -590,8 +545,10 @@ const FLEETS={
        {id:'bolt-cr',rank:'crew',name:'code-reviewer',state:'failed',age:'4m',topic:'review the importer diff'},
        {id:'bolt-gp',rank:'crew',name:'general-purpose',state:'busy',age:'1m',topic:'fix layout bug'},
        {id:'bolt-j7',rank:'job',name:'#7',state:'pending',age:'',topic:'importer: parser edge cases'}]},
-     {id:'boom',rank:'ship',name:'BOOM',squad:'ARGOS',state:'idle',age:'1h',topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass',model:'sonnet',ctx:35,tin:702,tout:96,cost:2.31,folder:'~/TechDepot/Github/argos/boom',sid:'77b1e0d4',pane:'ARGOS 1.3'},
-     {id:'ingest',rank:'ship',name:'INGEST',squad:'ARGOS',state:'busy',age:'3m',topic:'Indexing the October log batch',model:'haiku',ctx:23,tin:388,tout:41,cost:.37,folder:'~/TechDepot/Github/argos/ingest',sid:'1ab94f20',pane:'ARGOS 1.4'}]},
+     {id:'boom',rank:'ship',name:'BOOM',squad:'ARGOS',state:'idle',age:'1h',topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass',model:'sonnet',ctx:35,tin:702,tout:96,cost:2.31,folder:'~/TechDepot/Github/argos/boom',sid:'77b1e0d4',pane:'ARGOS 1.3',kids:[
+       {id:'boom-tr',rank:'crew',name:'test-runner',state:'done',age:'42m',topic:'ran the probe log suite, 48 passed'}]},
+     {id:'ingest',rank:'ship',name:'INGEST',squad:'ARGOS',state:'busy',age:'3m',topic:'Indexing the October log batch',model:'haiku',ctx:23,tin:388,tout:41,cost:.37,folder:'~/TechDepot/Github/argos/ingest',sid:'1ab94f20',pane:'ARGOS 1.4',kids:[
+       {id:'ingest-sp',rank:'crew',name:'general-purpose',state:'done',age:'1h',topic:'split the October batch into shards'}]}]},
    {id:'kits',rank:'commodore',name:'KITS',squad:'KITS',state:'needs',age:'16m',topic:'permission prompt: run <code>nimitz rm ef22ef22</code>?',ask:ASK_KITS,model:'opus',ctx:52,tin:590,tout:64,cost:8.9,folder:'~/TechDepot/Github/kits',sid:'9e31b7c2',pane:'KITS 1.1',kids:[
      {id:'docs',rank:'ship',name:'DOCS',squad:'KITS',state:'stopped',age:'1h',topic:'Stopped after the docs build finished',model:'sonnet',ctx:12,tin:96,tout:14,cost:.42,folder:'~/TechDepot/Github/kits/docs',sid:'5d02aa61',pane:'none'},
      {id:'pipeline',rank:'ship',name:'PIPELINE',squad:'KITS',state:'needs',age:'13m',topic:'question: ship the flaky test fix now or after the release?',ask:ASK_PIPE,model:'fable',ctx:37,tin:455,tout:58,cost:1.96,folder:'~/TechDepot/Github/kits/pipeline',sid:'e8f4410b',pane:'KITS 1.3'}]}]},
@@ -630,9 +587,10 @@ const mins=a=>{const m=/^(\d+)([smhd])$/.exec(a||'');return m?+m[1]*({s:1/60,m:1
 const RANKNAME={admiral:'Admiral',commodore:'Commodore',ship:'Ship',stow:'Stowaway'};
 
 /* ---------------- state ---------------- */
-const S={fleet:(P.get('fleet')||'MAIN').toUpperCase(),view:P.get('view')==='needs'?'needs':'fleet',open:new Set(),folded:new Set(),peek:new Set(),
-  f:{state:new Set(),squad:new Set(),model:new Set(),q:''},live:!STATIC,more:false};
-if(!FLEETS[S.fleet])S.fleet='MAIN';
+const FL=Object.keys(FLEETS);
+const S={fleets:new Set(['MAIN']),view:P.get('view')==='needs'?'needs':'fleet',open:new Set(),folded:new Set(),peek:new Set(),
+  f:{state:new Set(),flagged:false,stow:true,done:false,ships:false,pane:false,q:''},search:false,live:!STATIC};
+const shownFleets=()=>S.f.q?FL:FL.filter(f=>S.fleets.has(f));   /* search looks in every fleet */
 let N={},roots=[];
 const ico=(id,cls)=>`<svg class="${cls||''}" aria-hidden="true"><use href="#${id}"/></svg>`;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -641,7 +599,7 @@ const isMember=d=>d.rank==='admiral'||d.rank==='commodore'||d.rank==='ship'||d.r
 const allMembers=fl=>{const out=[];const w=d=>{if(isMember(d))out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);FLEETS[fl].stow.forEach(w);return out};
 
 /* ---------------- build (once per fleet; afterwards the DOM is only patched, so CSS can animate it) ---------------- */
-function pathOf(d){const F=S.fleet;
+function pathOf(d){const F=d.fleet;
   if(d.rank==='admiral')return[F+'/','ADMIRAL'];
   if(d.rank==='commodore')return[F+'/'+d.squad+'/','COMMODORE'];
   if(d.rank==='ship')return[F+'/'+d.squad+'/',d.name];
@@ -658,8 +616,8 @@ function cardHTML(d){
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
 }
-function buildNode(d,parent){
-  const li=document.createElement('li');
+function buildNode(d,parent,fleet){
+  d.fleet=fleet;const li=document.createElement('li');
   li.className='node rk-'+d.rank; li.dataset.id=d.id; li.dataset.mode='card';
   const n={d,el:li,parent,kids:[],member:isMember(d),group:d.rank==='grp',mode:'card'};
   let inner;
@@ -670,18 +628,16 @@ function buildNode(d,parent){
   if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.ctx',li),tp:$('.tp',li),age:$('.age',li),chev:$('.chev',li),tog:$('.tog',li),
     l2:$('.f-l2',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
   N[d.id]=n;
-  if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n);n.kids.push(c);ul.appendChild(c.el)});}
+  if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n,fleet);n.kids.push(c);ul.appendChild(c.el)});}
   return n;
 }
-function buildFleet(){
+function buildFleet(){   /* every fleet is built once; a fleet that is switched off is folded to nothing */
   N={};roots=[];const tree=$('#tree');tree.innerHTML='';
-  const fl=FLEETS[S.fleet];
-  roots.push(buildNode(fl.root,null));
-  if(fl.stow.length)roots.push(buildNode({id:'stowgrp',rank:'grp',name:'Stowaways',kids:fl.stow},null));
+  FL.forEach(f=>{const fl=FLEETS[f];
+    const r=buildNode(fl.root,null,f);r.fleet=f;roots.push(r);
+    if(fl.stow.length){const g=buildNode({id:'stowgrp-'+f,rank:'grp',name:'Stowaways',kids:fl.stow},null,f);g.fleet=f;roots.push(g);}});
   roots.forEach(r=>tree.appendChild(r.el));
   Object.values(N).forEach(sync);
-  $$('.fl-name').forEach(e=>e.textContent=S.fleet);
-  buildChips();
 }
 
 /* ---------------- sync: patch one node's text from its data ---------------- */
@@ -734,33 +690,43 @@ function sync(n){
 
 /* ---------------- filters ---------------- */
 function fleetSum(f){const m=allMembers(f);return{live:m.filter(x=>x.state!=='stopped'&&x.state!=='dead').length,need:m.filter(x=>x.state==='needs').length,busy:m.filter(x=>x.state==='busy').length,err:m.filter(x=>x.err||x.state==='dead').length};}
-function paintTabs(){
-  const bit=(k,n)=>n?`<span class="st-${k}"><i class="dot"></i>${n}</span>`:'';
-  const inner=(f,c)=>`${bx('admiral')}<b>${f}</b><span class="fs">${bit('needs',c.need)}${bit('busy',c.busy)}${bit('error',c.err)}</span>`;
-  const words=c=>[c.need&&c.need+' need you',c.busy&&c.busy+' busy',c.err&&c.err+' with errors'].filter(Boolean).join(', ')||'all quiet';
-  const F=Object.keys(FLEETS),sum={};F.forEach(f=>sum[f]=fleetSum(f));
-  $('#tabs').innerHTML=F.map(f=>`<button class="ftab" role="tab" data-fleet="${f}" aria-selected="${f===S.fleet}" aria-label="Fleet ${f}: ${words(sum[f])}">${inner(f,sum[f])}</button>`).join('');
-  $('#fdrop').innerHTML=inner(S.fleet,sum[S.fleet])+ico('g-chev','cv');$('#fdrop').setAttribute('aria-label','Fleet '+S.fleet+': '+words(sum[S.fleet])+'. Switch fleet');
-  $('#pop').innerHTML=F.map(f=>`<button role="option" data-fleet="${f}" aria-selected="${f===S.fleet}">${inner(f,sum[f])}<span class="w">${sum[f].live} live</span></button>`).join('');
-  $('#flLive').textContent=', '+sum[S.fleet].live+' of '+allMembers(S.fleet).length+' live';
+const isErr=m=>!!m.err||m.state==='dead';
+const isFlagged=m=>m.state==='needs'||isErr(m)||m.state==='legacy';
+const oldDone=d=>d.state==='done'&&mins(d.age)>30;
+function setLim(k,v){v=Math.max(0,Math.min(100,Math.round(v)));const el=$('#lim'+k);$('#u'+k).textContent=v+'%';$('.gg',el).style.setProperty('--p',v);
+  el.classList.toggle('hot',v>=80&&v<95);el.classList.toggle('crit',v>=95);el.dataset.v=v;
+  el.title=k==='5'?'5-hour limit: '+v+'% used, resets in 1h 52m':'Weekly limit: '+v+'% used, resets Thu 09:00';el.setAttribute('aria-label',el.title);}
+/* the toggle row: built once, then only pressed states and counts are patched */
+const TOG=[['flagged','Flagged','Only rows with an issue or waiting on you'],['stow','Stowaways','Show sessions with no nimitz labels'],['done','Done crew','Show crew that finished over 30 minutes ago'],['ships','Ships only','Hide admirals, commodores and stowaways'],['pane','Has pane','Only members attached to a pane']];
+function buildToggles(){
+  $('#trow').innerHTML=`<button class="tg tg-needs" data-t="needs" aria-pressed="false" title="Fold the fleet down to what is waiting on you">Needs you <span class="cnt" id="cnt">0</span></button><i class="sep"></i>`
+   +FL.map((f,i)=>`<button class="tg tg-fleet" data-tf="${f}" aria-pressed="false" title="Show fleet ${f} (key ${i+1})">${bx('admiral')}<b>${f}</b><span class="n"></span></button>`).join('')+'<i class="sep"></i>'
+   +[['busy','busy'],['idle','idle'],['stopped','stopped'],['error','error']].map(([k,l])=>`<button class="tg st-${k}" data-ts="${k}" aria-pressed="false"><i class="dot"></i>${l}<span class="n"></span></button>`).join('')+'<i class="sep"></i>'
+   +TOG.map(t=>`<button class="tg" data-t="${t[0]}" aria-pressed="false" title="${t[2]}">${t[1]}<span class="n"></span></button>`).join('')
+   +`<span class="tsearch" id="tsearch"><button class="tg tg-ic" data-t="search" aria-pressed="false" aria-label="Search every fleet by name" title="Search every fleet (key /)">${ico('g-search')}</button><input id="q" type="search" placeholder="Name, any fleet" aria-label="Search every fleet by name"></span>`;
+  $('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();paint();});
 }
-function setLim(k,v){v=Math.max(0,Math.min(100,Math.round(v)));const el=$('#lim'+k);$('#u'+k).textContent=v+'%';$('#u'+k+'b').style.width=v+'%';el.classList.toggle('hot',v>=80&&v<95);el.classList.toggle('crit',v>=95);el.dataset.v=v;}
-function buildChips(){
-  const states=[['needs','needs you'],['busy','busy'],['idle','idle'],['stopped','stopped'],['error','error']];
-  const squads=[...new Set(allMembers(S.fleet).map(m=>m.squad).filter(Boolean))];
-  $('#chips').innerHTML=states.map(([k,l])=>`<button class="chip st-${k}" data-f="state" data-v="${k}" aria-pressed="false"><i class="dot" style="animation:none;background-color:${k==='idle'?'transparent':''}"></i>${l}<span class="n"></span></button>`).join('')
-    +'<i class="sep"></i>'+squads.map(s=>`<button class="chip" data-f="squad" data-v="${s}" aria-pressed="false">${bx('commodore')}${s}</button>`).join('');
-  $('#models').innerHTML='<span class="lbl">Model</span>'+Object.keys(MODEL).map(k=>`<button class="chip" data-f="model" data-v="${k}" aria-pressed="false">${MODEL[k][1]}</button>`).join('');
-  paintChips();
+function paintToggles(){
+  const shown=shownFleets(),mem=shown.flatMap(allMembers),f=S.f,press=(sel,on)=>$(sel).setAttribute('aria-pressed',!!on);
+  press('[data-t=needs]',S.view==='needs');
+  FL.forEach(fl=>{const b=$('[data-tf='+fl+']'),c=fleetSum(fl),n=$('.n',b);b.setAttribute('aria-pressed',S.fleets.has(fl));
+    n.textContent=c.need||c.err||'';n.className='n'+(c.need?' nb-needs':c.err?' nb-error':'');
+    b.setAttribute('aria-label','Fleet '+fl+', '+c.live+' live'+(c.need?', '+c.need+' need you':'')+(c.err?', '+c.err+' with errors':''));});
+  $$('[data-ts]').forEach(b=>{const v=b.dataset.ts;b.setAttribute('aria-pressed',f.state.has(v));$('.n',b).textContent=mem.filter(m=>v==='error'?isErr(m):m.state===v).length||'';});
+  const crew=[];shown.forEach(fl=>{const w=d=>{if(d.rank==='crew'&&oldDone(d))crew.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root)});
+  const cnt={flagged:mem.filter(isFlagged).length,stow:mem.filter(m=>m.rank==='stow').length,done:crew.length?'+'+crew.length:''};
+  TOG.forEach(t=>{const b=$('[data-t='+t[0]+']');b.setAttribute('aria-pressed',!!f[t[0]]);$('.n',b).textContent=cnt[t[0]]||'';});
+  const son=S.search||!!f.q;press('[data-t=search]',son);$('#tsearch').classList.toggle('on',son);$('#q').inert=!son;
+  $('#flHead').innerHTML='Fleets: '+FL.map(fl=>{const c=fleetSum(fl),t=fl+' '+c.live+' of '+allMembers(fl).length+' live';return S.fleets.has(fl)?'<b>'+t+'</b>':t}).join(', ');
 }
-function paintChips(){$$('[data-f]').forEach(b=>b.setAttribute('aria-pressed',S.f[b.dataset.f].has(b.dataset.v)));}
-const filterOn=()=>S.f.state.size||S.f.squad.size||S.f.model.size||S.f.q;
+const filterOn=()=>S.f.state.size||S.f.flagged||S.f.ships||S.f.pane||S.f.q;
 function matches(d){
   const f=S.f;
-  if(f.state.size){let ok=f.state.has(d.state);if(f.state.has('error')&&(d.err||d.state==='dead'))ok=true;if(!ok)return false;}
-  if(f.squad.size&&!f.squad.has(d.squad))return false;
-  if(f.model.size&&!f.model.has(d.model))return false;
-  if(f.q){const t=(d.name+' '+(d.topic||'')+' '+(d.fix||'')).toLowerCase();if(!t.includes(f.q.toLowerCase()))return false;}
+  if(f.state.size){let ok=f.state.has(d.state);if(f.state.has('error')&&isErr(d))ok=true;if(!ok)return false;}
+  if(f.flagged&&!isFlagged(d))return false;
+  if(f.ships&&d.rank!=='ship')return false;
+  if(f.pane&&!(d.pane&&d.pane!=='none'))return false;
+  if(f.q){const t=(d.fleet+'/'+(d.squad||'')+'/'+d.name+' '+(d.fix||'')).toLowerCase();if(!t.includes(f.q.toLowerCase()))return false;}
   return true;
 }
 
@@ -768,15 +734,15 @@ function matches(d){
    card: full collapsed card      way:  head only, a waypoint on the path to a wanted node
    ask:  card + question panel    stub: slim mark on the edge    gone: folded to zero height */
 function compute(){
-  const fo=filterOn();let hidden=0,want=0;
-  const walk=(n,fa)=>{
+  const fo=filterOn(),shown=new Set(shownFleets());let hidden=0,want=0;
+  const walk=(n,fa,off)=>{   /* off: the whole fleet is switched off, so nothing in it counts */
     const d=n.d;
-    if(n.member){n.match=!fo||matches(d);if(!n.match)hidden++;n.want=n.match&&(S.view==='fleet'||d.state==='needs');if(n.want)want++;}
+    if(n.member){n.match=(!fo||matches(d))&&!(d.rank==='stow'&&!S.f.stow);if(!off&&!n.match)hidden++;n.want=!off&&n.match&&(S.view==='fleet'||d.state==='needs');if(n.want)want++;}
     const f=fa||(S.view==='fleet'&&S.folded.has(d.id));
-    let desc=false;n.kids.forEach(k=>{if(walk(k,f))desc=true});n.desc=desc;
+    let desc=false;n.kids.forEach(k=>{if(walk(k,f,off))desc=true});n.desc=desc;
     return (n.member&&n.want&&!fa)||desc;
   };
-  roots.forEach(r=>walk(r,false));
+  roots.forEach(r=>{const off=!shown.has(r.fleet);walk(r,off,off)});
   const setMode=(n,pm,fa)=>{
     let m;n.rib=false;
     if(n.member){
@@ -789,14 +755,16 @@ function compute(){
       }
       if(m==='stub'&&S.peek.has(n.d.id))m='card';
     }else if(n.group)m='way';
-    else m=(pm==='card'&&!fa)?'card':'gone';
+    else m=(pm==='card'&&!fa&&!(oldDone(n.d)&&!S.f.done))?'card':'gone';
     n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib));
     if(n.group)n.mode=n.kids.some(k=>k.mode!=='gone')?'way':'gone';
     const vis=n.kids.filter(k=>k.mode!=='gone');
     n.kids.forEach(k=>{k.last=true;k.nx=''});
     vis.forEach((k,i)=>{k.last=i===vis.length-1;k.nx=vis[i+1]?vis[i+1].d.rank:''});
   };
-  roots.forEach(r=>{setMode(r,'card',false);r.last=true;r.nx=''});
+  let seen=false;
+  roots.forEach(r=>{setMode(r,'card',!shown.has(r.fleet));r.last=true;r.nx='';
+    if(!r.group){r.el.classList.toggle('nextfleet',seen&&r.mode!=='gone');if(r.mode!=='gone')seen=true;}});
   return{hidden,want};
 }
 /* ribbon: beads are always built; CSS shows them only on a folded squadron */
@@ -858,17 +826,14 @@ function paint(){
   });
   layoutRibs();
   // header and controls
-  paintTabs();
-  const mem=allMembers(S.fleet);
-  $$('.chip[data-f=state]').forEach(c=>{const v=c.dataset.v,k=mem.filter(m=>v==='error'?(m.err||m.state==='dead'):m.state===v).length;$('.n',c).textContent=k||'';});
-  const here=allMembers(S.fleet).filter(m=>m.state==='needs').length;
+  paintToggles();
+  const shownF=shownFleets(),here=shownF.flatMap(allMembers).filter(m=>m.state==='needs').length;
   const cnt=$('#cnt');cnt.textContent=here;cnt.classList.toggle('zero',here===0);
-  const seg=$('#seg');seg.dataset.view=S.view;$$('[role=tab]',seg).forEach(b=>b.setAttribute('aria-selected',b.dataset.view===S.view));
   $('#hid').classList.toggle('on',hidden>0);$('#hidn').textContent=hidden+' hidden';
   // empty states
   const em=$('#empty');let show=false;
   if(S.view==='needs'&&want===0){show=true;
-    $('#emptyMsg').innerHTML=filterOn()&&here?'<b>Nothing here needs you.</b>'+here+' waiting item'+(here>1?'s are':' is')+' hidden by your filters.':'<b>Nothing needs you.</b>Every session in '+S.fleet+' is getting on with it.';
+    $('#emptyMsg').innerHTML=filterOn()&&here?'<b>Nothing here needs you.</b>'+here+' waiting item'+(here>1?'s are':' is')+' hidden by your filters.':'<b>Nothing needs you.</b>Every session in '+shownF.join(', ')+' is getting on with it.';
     const b=$('#emptyBtn');b.textContent=filterOn()&&here?'Clear filters':'Back to fleet';b.dataset.do=filterOn()&&here?'clear':'fleet';}
   else if(S.view==='fleet'&&want===0){show=true;$('#emptyMsg').innerHTML='<b>No member matches.</b>'+hidden+' are hidden by your filters.';const b=$('#emptyBtn');b.textContent='Clear filters';b.dataset.do='clear';}
   setFold(em,show);
@@ -876,7 +841,8 @@ function paint(){
 
 /* ---------------- actions ---------------- */
 function setView(v){if(S.view===v)return;$('#body').scrollTop=0;change(()=>{S.view=v;S.peek.clear();});}
-function clearFilters(){S.f.state.clear();S.f.squad.clear();S.f.model.clear();S.f.q='';$('#q').value='';paintChips();paint();}
+function clearFilters(){const f=S.f;f.state.clear();f.flagged=f.ships=f.pane=false;f.stow=true;f.q='';S.search=false;$('#q').value='';paint();}
+function toggleFleet(f){if(S.fleets.has(f)){if(S.fleets.size===1)return toast('At least one fleet stays on');S.fleets.delete(f);}else S.fleets.add(f);paint();}
 let barT;
 function toast(msg){const b=$('#barb');b.className='bar-b on';b.innerHTML=`<div class="toast">${ico('g-tick')}<span>${esc(msg)}</span></div>`;clearTimeout(barT);barT=setTimeout(()=>b.classList.remove('on'),2400);}
 function confirmAct(title,body,label,run){const b=$('#barb');clearTimeout(barT);b.className='bar-b confirm on';b.setAttribute('role','alertdialog');
@@ -892,7 +858,7 @@ function memberCmd(d,cmd){
     case'start':toast('Started '+d.name);d.state='busy';d.age='now';d.topic='Started, reading the brief';sync(n);paint();break;
     case'stop':confirmAct('Stop '+d.name+'?','Its session ends now. Running crew are dropped; the work stays in '+d.folder+'.','Stop '+d.name,()=>{d.state='stopped';d.age='now';d.topic='Stopped by you';sync(n);paint();toast('Stopped '+d.name)});break;
     case'adopt':toast('Adopting '+d.name+' with '+d.fix);break;
-    case'remove':confirmAct('Remove '+d.name+'?','Runs '+d.fix.replace('adopt','rm')+'. The session and its pane are deleted.','Remove',()=>{toast('Removed '+d.name);const fl=FLEETS[S.fleet];fl.stow=fl.stow.filter(x=>x!==d);n.el.dataset.mode='gone';setTimeout(()=>{buildFleet();paint()},DUR+30)});break;
+    case'remove':confirmAct('Remove '+d.name+'?','Runs '+d.fix.replace('adopt','rm')+'. The session and its pane are deleted.','Remove',()=>{toast('Removed '+d.name);const fl=FLEETS[d.fleet];fl.stow=fl.stow.filter(x=>x!==d);n.el.dataset.mode='gone';setTimeout(()=>{buildFleet();paint()},DUR+30)});break;
   }
 }
 function answer(d,text){
@@ -901,7 +867,7 @@ function answer(d,text){
   setTimeout(()=>{d.state='busy';d.age='now';d.topic='Carrying on: '+esc(text);d.ask=null;n.q.askFor=null;sync(n);paint();},DUR?750:0);
 }
 function fleetCmd(c){
-  const F=S.fleet;closeMenu();
+  const F=[...S.fleets].join(', ');closeMenu();
   const P1={newfleet:['Name the new fleet',v=>toast('Fleet '+v.toUpperCase()+' requested')],newsquad:['Name the new squadron in '+F,v=>toast('Squadron '+F+'/'+v.toUpperCase()+' requested')],
     newship:['Name the new ship',v=>toast('Ship '+v.toUpperCase()+' requested')],kbask:['Ask the knowledge base',v=>toast('Asked the knowledge base: '+v)],kbnote:['Write a note for the knowledge base',v=>toast('Note handed to the scribe')]};
   if(P1[c])return openPal(P1[c][0],P1[c][1]);
@@ -911,17 +877,16 @@ function fleetCmd(c){
 }
 
 /* overlays */
-function closeMenu(){$('#sheet').classList.remove('on');$('#pop').classList.remove('on');$('#scrim').classList.remove('on');$('.menubtn').setAttribute('aria-expanded',false);$('#fdrop').setAttribute('aria-expanded',false);$('#sheet').inert=true;$('#pop').inert=true;}
-function openFleets(){closeMenu();$('#pop').inert=false;$('#pop').classList.add('on');$('#scrim').classList.add('on');$('#fdrop').setAttribute('aria-expanded',true);}
+function closeMenu(){$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');$('.menubtn').setAttribute('aria-expanded',false);$('#sheet').inert=true;}
 function openMenu(){closeMenu();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.menubtn').setAttribute('aria-expanded',true);}
 let palItems=[],palSel=0,palPrompt=null;
 function palActions(){
   const a=[['Show the fleet','view',()=>setView('fleet')],['Show what needs you','view',()=>setView('needs')]];
   [['Up: start every member','up'],['Bring back','back'],['Sweep stale copies','sweep'],['Layout workspaces and tabs','layout'],['New fleet','newfleet'],['New squadron','newsquad'],['New ship','newship'],['Ask the knowledge base','kbask'],['Add a knowledge base note','kbnote']]
-    .forEach(([l,c])=>a.push([l,'fleet '+S.fleet,()=>fleetCmd(c)]));
+    .forEach(([l,c])=>a.push([l,'fleet '+[...S.fleets].join(', '),()=>fleetCmd(c)]));
   a.push(['Remove a machine','danger',()=>fleetCmd('rmmachine'),1]);
-  Object.keys(FLEETS).forEach(f=>a.push(['Switch to fleet '+f,'fleet',()=>switchFleet(f)]));
-  allMembers(S.fleet).forEach(d=>{a.push(['Open '+d.name,RANKNAME[d.rank],()=>memberCmd(d,'open')]);
+  FL.forEach(f=>a.push([(S.fleets.has(f)?'Hide':'Show')+' fleet '+f,'toggle',()=>toggleFleet(f)]));
+  shownFleets().flatMap(allMembers).forEach(d=>{a.push(['Open '+d.name,RANKNAME[d.rank],()=>memberCmd(d,'open')]);
     if(d.rank!=='stow'){a.push(['Relaunch '+d.name,RANKNAME[d.rank],()=>memberCmd(d,'relaunch')]);a.push(['Stop '+d.name,'danger',()=>memberCmd(d,'stop'),1]);}
     else{a.push(['Adopt '+d.name,'Stowaway',()=>memberCmd(d,'adopt')]);a.push(['Remove '+d.name,'danger',()=>memberCmd(d,'remove'),1]);}});
   a.push(['Clear filters','filter',clearFilters]);
@@ -937,16 +902,19 @@ function renderPal(){
   const s=$('[aria-selected=true]',l);if(s)s.scrollIntoView({block:'nearest'});
 }
 function runPal(i){if(palPrompt){const v=$('#palq').value.trim();if(!v)return;closePal();palPrompt(v);return;}const x=palItems[i];if(!x)return;closePal();x[2]();}
-function switchFleet(f){closeMenu();if(f===S.fleet)return;S.fleet=f;S.open.clear();S.folded.clear();S.peek.clear();S.f.squad.clear();buildFleet();paint();$('#body').scrollTop=0;}
-
 /* ---------------- events ---------------- */
 const app=$('#app');
 app.addEventListener('click',e=>{
   const t=e.target;
-  const tab=t.closest('#seg [role=tab]');if(tab)return setView(tab.dataset.view);
-  const chip=t.closest('[data-f]');if(chip){const s=S.f[chip.dataset.f],v=chip.dataset.v;s.has(v)?s.delete(v):s.add(v);paintChips();return paint();}
+  const tf=t.closest('[data-tf]');if(tf)return toggleFleet(tf.dataset.tf);
+  const ts=t.closest('[data-ts]');if(ts){const s=S.f.state,v=ts.dataset.ts;s.has(v)?s.delete(v):s.add(v);return paint();}
+  const tg=t.closest('[data-t]');
+  if(tg){const k=tg.dataset.t;
+    if(k==='needs')return setView(S.view==='needs'?'fleet':'needs');
+    if(k==='search'){const on=!(S.search||S.f.q);S.search=on;if(!on){S.f.q='';$('#q').value='';}paint();
+      if(on){const r=$('#trow');r.scrollTo({left:r.scrollWidth,behavior:DUR?'smooth':'auto'});if(!STATIC)setTimeout(()=>$('#q').focus(),DUR?200:0);}return;}
+    S.f[k]=!S.f[k];return paint();}
   if(t.closest('#scrim'))return closeMenu();
-  const fl=t.closest('[data-fleet]');if(fl)return switchFleet(fl.dataset.fleet);
   const op=t.closest('.sheet [data-cmd]');if(op)return fleetCmd(op.dataset.cmd);
   const pi=t.closest('#pallist li[data-i]');if(pi)return runPal(+pi.dataset.i);
   if(t.id==='pal')return closePal();
@@ -958,9 +926,7 @@ app.addEventListener('click',e=>{
   const nodeEl=t.closest('.node'),n=nodeEl&&N[nodeEl.dataset.id];
   if(act){switch(act.dataset.act){
     case'menu':return $('#sheet').classList.contains('on')?closeMenu():openMenu();
-    case'fleets':return $('#pop').classList.contains('on')?closeMenu():openFleets();
     case'clear':return clearFilters();
-    case'more':S.more=!S.more;setFold($('#more'),S.more);act.setAttribute('aria-expanded',S.more);if(S.more&&!STATIC)setTimeout(()=>$('#q').focus(),DUR?150:0);return;
     case'open':if(n)toggleOpen(n);return;
     case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
   }}
@@ -972,11 +938,15 @@ app.addEventListener('click',e=>{
 function toggleOpen(n){const id=n.d.id;if(S.open.has(id))S.open.delete(id);else{S.open.add(id);if(DUR)setTimeout(()=>n.q.card.scrollIntoView({block:'nearest',behavior:'smooth'}),DUR+20);}paint();}
 app.addEventListener('submit',e=>{e.preventDefault();const f=e.target,inp=$('input',f),v=inp.value.trim();if(!v)return;const n=N[f.closest('.node').dataset.id];
   if(f.classList.contains('answer'))answer(n.d,v);else{toast('Message sent to '+n.d.name);inp.value='';setFold($('.f-msg',n.el),false);}});
-$('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();paint();});
 $('#palq').addEventListener('input',()=>{palSel=0;renderPal();});
 document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return $('#pal').classList.contains('on')?closePal():openPal();}
   if(e.key==='Escape'){if($('#pal').classList.contains('on'))return closePal();if($('#barb').classList.contains('confirm')&&$('#barb').classList.contains('on'))return $('#barb').classList.remove('on');closeMenu();}
+  const typing=/^(INPUT|TEXTAREA)$/.test((e.target&&e.target.tagName)||'');
+  if(!typing&&!e.metaKey&&!e.ctrlKey&&!$('#pal').classList.contains('on')){
+    if(FL[+e.key-1])return toggleFleet(FL[+e.key-1]);      /* 1, 2, 3: the fleet toggles */
+    if(e.key==='/'){e.preventDefault();return $('[data-t=search]').click();}
+  }
   if($('#pal').classList.contains('on')){
     if(e.key==='ArrowDown'){e.preventDefault();palSel=Math.min(palSel+1,palItems.length-1);renderPal();}
     if(e.key==='ArrowUp'){e.preventDefault();palSel=Math.max(palSel-1,0);renderPal();}
@@ -1008,18 +978,23 @@ $('#liveBtn').onclick=e=>{S.live=!S.live;e.currentTarget.setAttribute('aria-pres
 if(P.get('w')||P.get('h'))setSize(+P.get('w')||420,+P.get('h')||900);
 if(P.get('open'))P.get('open').split(',').forEach(id=>S.open.add(id.toLowerCase()));
 if(P.get('fold'))P.get('fold').split(',').forEach(id=>S.folded.add(id.toLowerCase()));
-['state','squad','model'].forEach(k=>{if(P.get(k))P.get(k).split(',').forEach(v=>S.f[k].add(k==='squad'?v.toUpperCase():v))});
-if(P.get('q')){S.f.q=P.get('q');$('#q').value=S.f.q;}
+/* static mode: on=needs,busy,idle,stopped,error,flagged,done,ships,pane,search  off=stow  fleets=main,forge  q=bolt */
+const csv=k=>(P.get(k)||'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean);
+csv('state').concat(csv('on')).forEach(v=>{if(v==='needs')S.view='needs';else if(['busy','idle','stopped','error'].includes(v))S.f.state.add(v);else if(v==='search')S.search=true;else if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=true;});
+csv('off').forEach(v=>{if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=false;});
+const pf=csv('fleets').concat(csv('fleet')).map(v=>v.toUpperCase()).filter(v=>FLEETS[v]);if(pf.length)S.fleets=new Set(pf);
+if(P.get('q')){S.f.q=P.get('q');S.search=true;}
+buildToggles();if(S.f.q)$('#q').value=S.f.q;
 closeMenu();
 buildFleet();
 if(P.get('answered'))P.get('answered').split(',').forEach(id=>{const n=N[id];if(n){n.d.state='busy';n.d.ask=null;n.d.topic='Carrying on';sync(n);}});
 paint();
 new ResizeObserver(()=>app.style.setProperty('--hd-h',$('#hd').offsetHeight+'px')).observe($('#hd'));
 new ResizeObserver(()=>layoutRibs()).observe($('#body'));
-if(P.get('more')){S.more=true;setFold($('#more'),true);$('.fbtn').setAttribute('aria-expanded',true);}else setFold($('#more'),false);
 setLim('5',P.get('u5')||64);setLim('W',P.get('wk')||38);
 if(P.get('menu'))openMenu();
-if(P.get('fleets'))openFleets();
+if(S.search){const r=$('#trow');r.scrollLeft=r.scrollWidth;}
+if(P.get('tx'))$('#trow').scrollLeft=+P.get('tx');   /* static mode: scroll the toggle row */
 if(P.get('palette'))openPal();
 if(P.get('confirm'))memberCmd(N[P.get('confirm')].d,'stop');
 if(!STATIC)setInterval(live,3000);
