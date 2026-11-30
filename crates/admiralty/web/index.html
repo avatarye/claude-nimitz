@@ -501,6 +501,10 @@ body.full .frame{width:100%;height:100%;border-radius:0;box-shadow:none;transiti
 .upop .note.stale{color:var(--warn)}
 
 /* ---------- round 3: the keyboard cursor, the key lists, motion off ---------- */
+/* lift the cursor row and every ancestor above its siblings, so no later card,
+   band or fold button paints over the ring */
+.node:has(.node.cur)>.node-in,.node.cur>.node-in{position:relative;z-index:4}
+.node.cur>.node-in>.card,.node.cur>.node-in>.crew{z-index:4}
 .node.cur>.node-in>.card{outline:2px solid #66D9EF;outline-offset:1px;border-radius:calc(var(--B)/2) var(--R) var(--R) calc(var(--B)/2)}
 .node.one.cur>.node-in>.card{border-radius:17px var(--R) var(--R) 17px}
 .node[data-mode=stub].cur>.node-in>.card{border-radius:10px}
