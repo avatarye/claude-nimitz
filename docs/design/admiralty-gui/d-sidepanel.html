@@ -51,20 +51,25 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
 /* ---------- app shell ---------- */
 .app{container:app/size;width:100%;height:100%;position:relative;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;isolation:isolate}
-.hd{flex:none;background:var(--bg-hd);padding:6px 10px 5px;display:flex;flex-direction:column;gap:4px;position:relative;z-index:6}
-.hd1{display:flex;align-items:center;gap:8px;height:30px}
-.fleetbtn{display:flex;align-items:center;gap:6px;height:30px;padding-right:4px;border-radius:15px}
-.fleetbtn .logo{width:30px;height:30px;flex:none}
-.fname{font-weight:800;font-size:16px;font-stretch:112%;letter-spacing:.03em}
-.fleetbtn .cv{width:10px;height:10px;color:var(--ink-3)}
-.stats{margin:0 0 0 auto;display:flex;gap:10px}
-.stats div{display:flex;flex-direction:column-reverse;align-items:flex-end;line-height:1}
-.stats dt{font-size:10px;font-stretch:88%;color:var(--ink-3);margin-top:2px;white-space:nowrap}
-.stats dd{margin:0;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--c,var(--ink))}
-.menubtn{width:30px;height:30px;border-radius:7px;border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.hd{flex:none;background:var(--bg-hd);padding:5px 10px 4px;display:flex;flex-direction:column;gap:3px;position:relative;z-index:6}
+.hd1{display:flex;align-items:center;gap:7px;height:34px}
+.hd1 .logo{width:32px;height:32px;flex:none}
+/* fleet tabs: one tap, each with its own tiny state summary */
+.tabs{flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;height:34px;padding:2px;border-radius:9px;background:#151211;border:1px solid var(--line)}
+.ftab{border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1;min-width:0;position:relative}
+.ftab b{font-weight:800;font-size:12.5px;font-stretch:110%;letter-spacing:.04em;color:var(--ink-2)}
+.ftab[aria-selected=true]{background:var(--card-hi);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.ftab[aria-selected=true] b{color:var(--ink)}
+.ftab:hover b{color:var(--ink)}
+.fs{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;font-stretch:90%;font-variant-numeric:tabular-nums;color:var(--ink-3);white-space:nowrap}
+.fs span{display:inline-flex;align-items:center;gap:2px;color:var(--st,var(--ink-3))}
+.fs em{font-style:normal;font-weight:500;margin-left:2px}
+.fs .dot{width:6px;height:6px;animation:none}
+.fs .st-needs .dot,.fs .st-error .dot{width:7px;height:7px}
+.menubtn{width:34px;height:34px;border-radius:7px;border:1px solid var(--line);display:grid;place-items:center;flex:none}
 .menubtn svg{width:16px;height:16px}
 .menubtn[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.hd2{display:flex;gap:12px;height:17px;align-items:center}
+.hd2{display:flex;gap:12px;height:16px;align-items:center}
 .lim{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:10.5px;font-stretch:90%;color:var(--ink-2);white-space:nowrap}
 .lim .lk{color:var(--ink-3)}
 .lim .bar{flex:1;max-width:64px;min-width:22px;height:4px;border-radius:2px;background:#ffffff17;overflow:hidden}
@@ -99,6 +104,9 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .chip.st-needs{background:none;color:var(--ink-2);font-weight:600}
 .chip.st-needs .dot{background:var(--needs)}
 .chip[aria-pressed=true] .dot{filter:brightness(.55) saturate(1.6)}
+.chip .n{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.chip .n:empty{display:none}
+.chip[aria-pressed=true] .n{color:#1B1716}
 .chip svg{width:12px;height:12px;color:var(--rk-commodore)}
 .chip[aria-pressed=true],.chip.st-needs[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#1B1716}
 .chip[aria-pressed=true] svg{color:#5C2C1E}
@@ -119,101 +127,161 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
 /* ---------- body and tree ---------- */
 .body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:3px 8px 28px;scrollbar-width:thin;scrollbar-color:#4a3e39 transparent}
+.body{--b:48px}
 .tree,.kids{list-style:none;margin:0;padding:0}
-.kids{padding-left:18px}
-.node{--rk:var(--rk-ship);--elb:22px;position:relative;display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.kids{padding-left:calc(var(--b)/2 + 12px)}
+.node{--rk:var(--rk-ship);--gap:5px;--elb:calc(var(--gap) + var(--b)/2);--ew:12px;position:relative;display:grid;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr);transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
 .node>.node-in{min-height:0;min-width:0;overflow-x:visible;overflow-y:clip}
 .node[data-mode=gone]{grid-template-rows:0fr;opacity:0}
 .rk-admiral{--rk:var(--rk-admiral)} .rk-commodore{--rk:var(--rk-commodore)} .rk-ship{--rk:var(--rk-ship)}
 .rk-crew{--rk:var(--rk-crew)} .rk-job{--rk:var(--rk-job)} .rk-stow,.rk-grp{--rk:var(--rk-stow)}
-/* edges: elbow in the child's rank colour, pass-through in the next sibling's */
-.node::before{content:"";position:absolute;left:-10px;top:0;width:10px;height:var(--elb);border:0 solid var(--rk);border-left-width:1.5px;border-bottom-width:1.5px;border-bottom-left-radius:8px;transition:height var(--dur) var(--ease);pointer-events:none}
-.node::after{content:"";position:absolute;left:-10px;top:calc(var(--elb) - 8px);bottom:0;border-left:1.5px solid var(--nx,transparent);transition:top var(--dur) var(--ease),opacity var(--dur) var(--ease);pointer-events:none}
+/* edges join badges: the trunk drops from the centre of the parent badge, each elbow ends on the
+   left of the child badge at its centre. Elbow in the child's rank colour, pass-through in the next sibling's. */
+.node::before{content:"";position:absolute;left:-12px;top:0;width:var(--ew);height:var(--elb);border:0 solid var(--rk);border-left-width:1.5px;border-bottom-width:1.5px;border-bottom-left-radius:9px;transition:height var(--dur) var(--ease),width var(--dur) var(--ease);pointer-events:none}
+.node::after{content:"";position:absolute;left:-12px;top:calc(var(--elb) - 9px);bottom:0;border-left:1.5px solid var(--nx,transparent);transition:top var(--dur) var(--ease),opacity var(--dur) var(--ease);pointer-events:none}
 .node.last::after{opacity:0}
 .tree>.node::before,.tree>.node::after{display:none}
 .rk-commodore::before{border-left-width:2px;border-bottom-width:2px}
 .node[data-nx=commodore]::after{border-left-width:2px}
 .rk-crew::before,.rk-job::before{border-left-width:1px;border-bottom-width:1px}
 .node[data-nx=crew]::after,.node[data-nx=job]::after{border-left-width:1px}
-.rk-crew,.rk-job{--elb:14px}
-.node[data-mode=stub]{--elb:11px}
+.rk-commodore{--gap:15px}
+.rk-crew,.rk-job{--elb:15px}
+.node[data-mode=stub]{--gap:1px;--elb:11px;--ew:calc(3px + var(--b)/2)}
+.rk-commodore[data-mode=stub]{--gap:8px;--elb:18px}
+/* squadron band: one quiet slab behind a commodore and its ships */
+.rk-commodore>.node-in{position:relative;z-index:0}
+.rk-commodore>.node-in::before{content:"";position:absolute;z-index:-1;left:-5px;right:-5px;top:calc(var(--gap) - 5px);bottom:0;border-radius:calc(var(--b)/2 + 5px) 14px 14px 20px;background:#ffffff0a;border:1px solid #ffffff10;transition:top var(--dur) var(--ease)}
+.rk-commodore>.node-in>.kids{padding-bottom:6px}
 
-/* ---------- member card ---------- */
-.card{position:relative;margin-top:5px;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 5px 5px 11px;
-  transition:margin var(--dur) var(--ease),padding var(--dur) var(--ease),background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
-.card::before{content:"";position:absolute;left:-1px;top:-1px;bottom:-1px;width:4px;border-radius:7px 0 0 7px;background:var(--rk);transition:opacity var(--dur) var(--ease)}
-.rk-admiral>.node-in>.card::before,.rk-commodore>.node-in>.card::before{width:5px}
-.rk-stow>.node-in>.card{border-style:dashed}
-.l1{display:flex;align-items:center;gap:6px;height:22px;cursor:pointer;transition:height var(--dur) var(--ease)}
-.rki{width:18px;height:18px;flex:none;color:var(--rk);transition:transform var(--dur) var(--ease)}
+/* ---------- member card: a round rank badge with the body growing out of it ---------- */
+.card{--sx:calc(5px - var(--b));position:relative;z-index:0;margin-top:var(--gap);min-height:var(--b);padding:4px 5px 4px calc(var(--b) + 7px);
+  transition:margin var(--dur) var(--ease),padding var(--dur) var(--ease),min-height var(--dur) var(--ease)}
+.node.kv>.node-in>.card{--sx:calc(var(--b)/-2 + 5px)}
+/* the body: status lives here, as its colour */
+.card::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:calc(var(--b)/2) 10px 10px calc(var(--b)/2);background:var(--card);border:1px solid var(--line);
+  clip-path:inset(0 0 0 0 round calc(var(--b)/2) 10px 10px calc(var(--b)/2));
+  transition:clip-path var(--dur) var(--ease),opacity var(--dur) var(--ease),background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.rk-stow>.node-in>.card::before{border-style:dashed}
+.node[data-st=needs]>.node-in>.card::before{background-color:color-mix(in srgb,var(--needs) 30%,var(--card));border-color:color-mix(in srgb,var(--needs) 80%,var(--line))}
+.node[data-st=busy]>.node-in>.card::before{background-color:color-mix(in srgb,var(--busy) 16%,var(--card));border-color:color-mix(in srgb,var(--busy) 32%,var(--line));animation:busybg 2.6s ease-in-out infinite}
+.node[data-st=error]>.node-in>.card::before{background-color:color-mix(in srgb,var(--error) 19%,var(--card));border-color:color-mix(in srgb,var(--error) 45%,var(--line))}
+.node[data-st=warn]>.node-in>.card::before{background-color:color-mix(in srgb,var(--warn) 12%,var(--card));border-color:color-mix(in srgb,var(--warn) 32%,var(--line))}
+.node[data-st=stopped]>.node-in>.card::before{background-color:#201B19;border-color:#352C29}
+.node[data-st=stopped]>.node-in>.card :is(.nm,.tp){color:var(--ink-3)}
+@keyframes busybg{0%,100%{background-color:color-mix(in srgb,var(--busy) 7%,var(--card))}50%{background-color:color-mix(in srgb,var(--busy) 27%,var(--card))}}
+@media (prefers-reduced-motion:reduce){.node[data-st=busy]>.node-in>.card::before,.node[data-st=busy]>.node-in>.crew{animation:none}}
+.card.ping::before{animation:ping 1.1s var(--ease)}
+@keyframes ping{0%{background-color:var(--needs)}}
+/* when a card is open, the trunk to its children runs on through the body from the badge */
+.card::after{content:"";position:absolute;left:calc(var(--b)/2 - .75px);top:calc(var(--b) - 1px);bottom:0;border-left:1.5px solid var(--kx,transparent);pointer-events:none}
+/* rank badge: rope rim, disc in the rank colour, icon inside */
+.bdg{position:absolute;left:0;top:0;width:var(--b);height:var(--b);border-radius:50%;background:#151110;display:grid;place-items:center;cursor:pointer;transition:transform var(--dur) var(--ease),top var(--dur) var(--ease)}
+.bdg .rope{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--rk);stroke-width:2.7;stroke-dasharray:1.45 .75}
+.bdg .disc{width:calc(var(--b) - 15px);height:calc(var(--b) - 15px);border-radius:50%;background:var(--rk);color:#1B1716;display:grid;place-items:center}
+.bdg .disc svg{width:calc(var(--b) - 25px);height:calc(var(--b) - 25px)}
+.rk-stow>.node-in>.card .disc{background:none;color:var(--rk)}
+.rk-stow>.node-in>.card .rope{stroke-dasharray:.7 1.5;stroke-width:2}
+.l1{display:flex;align-items:center;gap:6px;height:21px;cursor:pointer}
 .nm{font-weight:700;font-size:13.5px;font-stretch:90%;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:24px;flex:0 1 auto;transition:font-size var(--dur) var(--ease),color var(--dur) var(--ease)}
 .rk-stow .nm{font-weight:600;letter-spacing:0}
 .sp{flex:1}
-.pill{--st:var(--idle);flex:none;height:17px;padding:0 7px 0 5px;border-radius:9px;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;font-stretch:90%;white-space:nowrap;color:var(--st);background:color-mix(in srgb,var(--st) 15%,transparent);transition:padding var(--dur) var(--ease),background-color var(--dur) var(--ease)}
-.pl{display:inline-block;max-width:90px;overflow:hidden;transition:max-width var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.pill{--st:var(--idle);flex:none;height:17px;padding:0 7px 0 5px;border-radius:9px;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;font-stretch:90%;white-space:nowrap;color:var(--st);background:color-mix(in srgb,var(--st) 15%,transparent)}
 .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--st)}
 .st-busy{--st:var(--busy)} .st-idle{--st:var(--idle)} .st-stopped{--st:var(--stopped)} .st-error{--st:var(--error)} .st-warn{--st:var(--warn)} .st-needs{--st:var(--needs)}
 .st-idle .dot{background:none;border:1.5px solid var(--st)}
 .st-stopped .dot{border-radius:1.5px}
-.st-stopped{color:var(--ink-2)}
 .st-error .dot{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:8px}
 .st-warn .dot{border-radius:0;transform:rotate(45deg) scale(.82)}
-.st-needs{background:var(--needs);color:var(--on-needs);font-weight:800}
-.st-needs .dot{background:var(--on-needs);border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);width:8px;height:8px}
+.st-needs .dot{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);width:8px;height:8px}
 .st-busy .dot{animation:pulse 1.8s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.st-busy .dot{animation:none}}
-.mdl{flex:none;height:16px;padding:0 4px;border-radius:4px;border:1px solid var(--line-2);font-size:10.5px;font-weight:500;font-stretch:88%;color:var(--ink-2);line-height:14px}
+/* the state dot only shows on a stub; a full card says its state in words (.stl) and in its colour */
+.sst{display:inline-flex;align-items:center;flex:none;max-width:0;opacity:0;overflow:hidden;transition:max-width var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+.mdl{flex:none;height:16px;padding:0 4px;border-radius:4px;border:1px solid #ffffff2e;font-size:10.5px;font-weight:500;font-stretch:88%;color:var(--ink-2);line-height:14px}
 .ctx{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-stretch:90%;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.ctx i{width:20px;height:4px;border-radius:2px;background:#ffffff1a;overflow:hidden}
+.ctx i{width:20px;height:4px;border-radius:2px;background:#ffffff24;overflow:hidden}
 .ctx b{display:block;height:100%;background:var(--ink-2);transition:width var(--dur) var(--ease)}
 .ctx.hot b{background:var(--error)} .ctx.hot .cv{color:var(--error)}
 .cv{min-width:24px;text-align:right}
-.chev{width:22px;height:22px;flex:none;border-radius:5px;display:grid;place-items:center;color:var(--ink-3)}
+.chev{width:22px;height:21px;flex:none;border-radius:5px;display:grid;place-items:center;color:var(--ink-2)}
 .chev svg{width:11px;height:11px;transition:transform var(--dur) var(--ease)}
 .node.open>.node-in>.card .chev svg{transform:rotate(180deg)}
-.chev:hover{color:var(--ink);background:#ffffff10}
+.chev:hover{color:var(--ink);background:#ffffff14}
 .mdl,.ctx,.chev{transition:opacity var(--dur) var(--ease)}
-.l2{display:flex;align-items:baseline;gap:8px;padding:1px 4px 1px 24px;cursor:pointer}
+.l2{display:flex;align-items:center;gap:7px;padding:0 4px 0 0;height:19px;cursor:pointer}
 .tp{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
 .tp code,.q code{font-family:var(--mono);font-size:.9em;color:var(--ink)}
-.age{flex:none;font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-.foldb{flex:none;font-size:10.5px;font-weight:600;font-stretch:90%;color:var(--ink-2);display:inline-flex;align-items:center;gap:3px;padding:0 5px;height:16px;border-radius:4px;background:#ffffff0d}
+.stl{flex:none;font-size:10.5px;font-weight:700;font-stretch:90%;color:var(--st);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stl .age{font-weight:500;margin-left:3px;color:var(--ink-2)}
+.stl.st-idle,.stl.st-stopped{color:var(--ink-2);font-weight:600}
+.stl.st-needs{color:var(--ink);font-weight:800}
+.foldb{flex:none;font-size:10.5px;font-weight:600;font-stretch:90%;color:var(--ink-2);display:inline-flex;align-items:center;gap:3px;padding:0 5px;height:16px;border-radius:4px;background:#ffffff12}
 .foldb svg{width:8px;height:8px;transition:transform var(--dur) var(--ease)}
 .foldb[aria-expanded=false] svg{transform:rotate(-90deg)}
-.foldb:hover{color:var(--ink);background:#ffffff1a}
+.foldb:hover{color:var(--ink);background:#ffffff22}
 
-/* needs-you emphasis: a cool wash on a warm panel */
-.node.is-needs>.node-in>.card{border-color:color-mix(in srgb,var(--needs) 50%,var(--line));background:color-mix(in srgb,var(--needs) 7%,var(--card))}
-.card.ping{animation:ping 1.1s var(--ease)}
-@keyframes ping{0%{background:color-mix(in srgb,var(--needs) 45%,var(--card))}100%{}}
+/* squadron ribbon: folded, the ships ride as beads on a rope that leaves the commodore's badge.
+   Bead rim = the ship's status; the icon keeps the ship's rank colour. */
+.rib{display:none;flex:1;min-width:0;align-items:center;gap:6px;height:20px}
+.beads{display:flex;align-items:center;gap:5px;position:relative;flex:none}
+.beads::before{content:"";position:absolute;left:0;right:8px;top:50%;height:2.6px;margin-top:-1.3px;background:repeating-linear-gradient(90deg,var(--rk-commodore) 0 3px,transparent 3px 4.5px)}
+.tail{position:absolute;left:calc(var(--b) - 5px);width:13px;top:calc(var(--b)/2 + 8.7px);height:2.6px;background:repeating-linear-gradient(90deg,var(--rk-commodore) 0 3px,transparent 3px 4.5px);opacity:0;transition:opacity var(--dur) var(--ease)}
+.bead{position:relative;width:20px;height:20px;flex:none;border-radius:50%;background:#151110;border:2px solid var(--st);color:var(--rk-ship);display:grid;place-items:center;padding:0}
+.bead svg{width:11px;height:11px}
+.bead[hidden],.bmore[hidden]{display:none}
+.bead.st-idle{--st:#958b85} .bead.st-stopped{--st:#6f6561;border-style:dotted;color:#8a6f63}
+.bead.st-needs{background:var(--needs);color:var(--on-needs)}
+.bead.st-busy{animation:rim 2.6s ease-in-out infinite}
+@keyframes rim{0%,100%{border-color:color-mix(in srgb,var(--busy) 30%,#151110)}50%{border-color:var(--busy)}}
+@media (prefers-reduced-motion:reduce){.bead.st-busy{animation:none}}
+.bead.sel{box-shadow:0 0 0 1.5px #151110,0 0 0 3px var(--ink)}
+.bmore{position:relative;height:20px;padding:0 6px;border-radius:10px;background:#3a302d;font-size:10.5px;font-weight:700;color:var(--ink);flex:none}
+.rl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--ink-2)}
+.node.ribbed>.node-in>.card{padding-top:3px;padding-bottom:3px}
+.node.ribbed>.node-in>.card .l1{height:20px}
+.node.ribbed>.node-in>.card .l2{height:22px}
+.node.ribbed>.node-in>.card .rib{display:flex}
+.node.ribbed>.node-in>.card .tp{display:none}
+.node.ribbed>.node-in>.card .tail{opacity:1}
+.ghosts{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.ghost{position:absolute;margin:0;transform-origin:0 0;animation:none!important}
+.notrans,.notrans *,.notrans *::before,.notrans *::after{transition:none!important}
+.node[data-mode=gone]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--b)) 0 0 round calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2))}
 
-/* stub: a slim mark on the edge */
-.node[data-mode=stub]>.node-in>.card{margin-top:1px;padding-top:0;padding-bottom:0;background-color:transparent;border-color:transparent}
-.node[data-mode=stub]>.node-in>.card::before{opacity:0}
-.node[data-mode=stub]>.node-in>.card .l1{height:18px}
-.node[data-mode=stub]>.node-in>.card .rki{transform:scale(.72)}
+/* stub: the body draws back into the badge, the badge shrinks to a bead on the edge */
+.node[data-mode=stub]>.node-in>.card{min-height:20px;padding:0 5px 0 calc(var(--b)/2 + 15px)}
+.node[data-mode=stub]>.node-in>.card::before{clip-path:inset(0 calc(100% - var(--b)) 0 0 round calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2) calc(var(--b)/2));opacity:0;animation:none}
+.node[data-mode=stub]>.node-in>.card .bdg{transform:scale(.38);top:calc(10px - var(--b)/2)}
+.node[data-mode=stub]>.node-in>.card .l1{height:20px}
 .node[data-mode=stub]>.node-in>.card .nm{font-size:11px;color:var(--ink-2)}
-.node[data-mode=stub]>.node-in>.card .pill{background-color:transparent;padding:0}
-.node[data-mode=stub]>.node-in>.card .pl{max-width:0;opacity:0}
+.node[data-mode=stub]>.node-in>.card .sst{max-width:12px;opacity:1}
 .node[data-mode=stub]>.node-in>.card :is(.mdl,.ctx,.chev){opacity:0;pointer-events:none}
 .node[data-mode=stub]>.node-in>.card:hover .nm{color:var(--ink)}
 
-/* crew and jobs: slim rows, not cards */
-.crew{margin-top:2px;height:22px;display:flex;align-items:center;gap:6px;padding:0 6px 0 3px;font-size:11.5px}
-.crew .rki{width:14px;height:14px}
+/* crew and jobs: the same shape, small */
+.crew{position:relative;margin-top:3px;height:24px;display:flex;align-items:center;gap:6px;padding:0 9px 0 30px;font-size:11.5px;border-radius:12px}
+.cb{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--rk);border:2.5px solid #151110;color:#1B1716;display:grid;place-items:center}
+.cb svg{width:13px;height:13px}
+.node[data-st=busy]>.node-in>.crew{background-color:color-mix(in srgb,var(--busy) 13%,transparent);animation:crewbg 2.6s ease-in-out infinite}
+.node[data-st=error]>.node-in>.crew{background-color:color-mix(in srgb,var(--error) 16%,transparent)}
+.node[data-st=warn]>.node-in>.crew{background-color:color-mix(in srgb,var(--warn) 9%,transparent)}
+@keyframes crewbg{0%,100%{background-color:color-mix(in srgb,var(--busy) 5%,transparent)}50%{background-color:color-mix(in srgb,var(--busy) 22%,transparent)}}
 .crew .cn{font-weight:600;flex:none;font-stretch:94%}
-.crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-3)}
-.crew .cs{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-stretch:90%;color:var(--st);font-variant-numeric:tabular-nums;font-weight:600}
-.grp{margin-top:12px;height:22px;display:flex;align-items:center;gap:6px;padding-left:1px;color:var(--ink-2)}
-.grp .rki{width:16px;height:16px}
+.crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+.crew .cs{flex:none;font-size:10.5px;font-stretch:90%;color:var(--st);font-variant-numeric:tabular-nums;font-weight:700}
+.grp{margin-top:14px;height:24px;display:flex;align-items:center;gap:7px;padding-left:calc(var(--b)/2 - 12px);color:var(--ink-2)}
+.grp .gb{width:24px;height:24px;flex:none;border-radius:50%;border:1.5px dashed var(--rk);color:var(--rk);display:grid;place-items:center}
+.grp .gb svg{width:14px;height:14px}
 .grp b{font-weight:700;font-stretch:90%;font-size:12px}
 .grp span{color:var(--ink-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fix{font-family:var(--mono);font-size:10.5px;color:var(--ink)}
 
 /* ---------- ask panel (needs you) ---------- */
-.ask{margin:5px 0 1px;padding:7px 3px 2px 0;border-top:1px solid color-mix(in srgb,var(--needs) 30%,transparent);display:flex;flex-direction:column;gap:6px}
-.askh{display:flex;align-items:center;gap:6px;font-size:10.5px;font-stretch:92%;color:var(--needs);font-weight:600}
+.f-ask,.f-det{margin-left:var(--sx)}
+.ask{margin:5px 0 3px;padding:7px 3px 2px 0;border-top:1px solid color-mix(in srgb,var(--needs) 45%,transparent);display:flex;flex-direction:column;gap:6px}
+.askh{display:flex;align-items:center;gap:6px;font-size:11px;font-stretch:92%;color:var(--ink);font-weight:700}
 .askh .w{color:var(--ink-3);font-weight:400}
 .askh .btn{margin-left:auto}
 .q{margin:0;font-size:13.5px;line-height:1.3;font-weight:600;color:var(--ink);text-wrap:pretty}
@@ -239,9 +307,9 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .btn.ic{width:28px;height:28px;padding:0;justify-content:center}
 
 /* ---------- details ---------- */
-.det{margin:5px 0 1px;padding:7px 3px 2px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
+.det{margin:5px 0 3px;padding:7px 3px 2px 0;border-top:1px solid #ffffff22;display:flex;flex-direction:column;gap:7px}
 .info{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr);gap:3px 8px;font-size:11.5px}
-.info dt{color:var(--ink-3);font-size:10.5px;align-self:baseline}
+.info dt{color:var(--ink-2);font-size:10.5px;align-self:baseline}
 .info dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
 .info dd.w{grid-column:span 3}
 .cmds{display:flex;flex-wrap:wrap;gap:5px}
@@ -278,13 +346,6 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 .issue .fix{margin-left:auto;flex:none}
 .foot{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:10.5px;color:var(--ink-3);display:flex;gap:6px;align-items:center}
 .foot svg{width:22px;height:22px}
-.pop{position:absolute;left:8px;top:calc(var(--hd-h,62px) - 22px);width:min(250px,calc(100% - 16px));background:var(--card-hi);border:1px solid var(--line-2);border-radius:9px;padding:4px;z-index:8;box-shadow:0 18px 40px #000a;transform:translateY(-6px);opacity:0;visibility:hidden;transition:transform var(--dur) var(--ease),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
-.pop.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
-.pop button{display:flex;width:100%;align-items:baseline;gap:8px;padding:7px 8px;border-radius:6px;text-align:left}
-.pop button:hover,.pop button[aria-selected=true]{background:#ffffff12}
-.pop b{font-weight:800;font-stretch:108%;font-size:13px;letter-spacing:.03em;width:52px}
-.pop span{color:var(--ink-2);font-size:11px}
-.pop .nd{margin-left:auto;color:var(--needs);font-weight:700}
 .pal{position:absolute;inset:0;z-index:9;display:none;align-items:flex-start;justify-content:center;padding:56px 10px 10px;background:#0d0b0ad9}
 .pal.on{display:flex}
 .palbox{width:min(100%,460px);max-height:100%;display:flex;flex-direction:column;background:var(--card-hi);border:1px solid var(--line-2);border-radius:11px;overflow:hidden;box-shadow:0 30px 60px #000c;animation:rise var(--dur) var(--ease)}
@@ -307,14 +368,18 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
 /* ---------- size adaptations (container, not viewport) ---------- */
 @container app (max-width:390px){
-  .mdl{border-color:transparent;padding:0} .ctx i{width:14px} .l1{gap:5px}
+  .body{--b:44px}
+  .card{padding-top:3px;padding-bottom:3px} .l1{height:20px;gap:5px} .l2{height:18px}
+  .node.ribbed>.node-in>.card{padding-top:2px;padding-bottom:2px} .node.ribbed>.node-in>.card .l2{height:20px}
+  .mdl{border-color:transparent;padding:0} .ctx i{width:14px}
+  .fs em{display:none}
 }
 @container app (max-width:350px){
-  .stats{gap:8px} .fname{font-size:15px} .hd2{gap:8px} .ctx i{display:none} .cv{min-width:0}
+  .hd2{gap:8px} .ctx i{display:none} .cv{min-width:0} .ftab b{font-size:12px}
 }
 @container app (min-width:640px){
   .hd{flex-direction:row;align-items:center;gap:18px}
-  .hd1{flex:1} .hd2{flex:0 0 330px}
+  .hd1{flex:1;max-width:520px} .hd2{flex:1}
   .ctl{display:grid;grid-template-columns:330px 1fr;column-gap:10px;align-items:center}
   .ctl .f-more{grid-column:1/-1}
   .tree,.f-empty{max-width:620px;margin-inline:auto}
@@ -413,7 +478,7 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
     <symbol id="g-x" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></symbol>
     <symbol id="g-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></symbol>
     <symbol id="g-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></symbol>
-    <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4.5h12M4.5 8h7M6.5 11.5h3"/></symbol>
+    <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3h11.6L9.4 8.4v4.1l-2.8 1.3V8.4z"/></symbol>
     <symbol id="g-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 13.5 13.5"/></symbol>
     <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
     <symbol id="g-reset" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 5a3.3 3.3 0 1 1-1-2.4M8.5 1.2v2h-2"/></symbol>
@@ -436,17 +501,8 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
 
    <header class="hd" id="hd">
     <div class="hd1">
-     <button class="fleetbtn" data-act="fleets" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch fleet">
-      <svg class="logo" viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg>
-      <span class="fname" id="fname">MAIN</span>
-      <svg class="cv" aria-hidden="true"><use href="#g-chev"/></svg>
-     </button>
-     <dl class="stats" title="Across all 3 fleets">
-      <div><dt>live</dt><dd id="sLive">12</dd></div>
-      <div style="--c:var(--busy)"><dt>busy</dt><dd id="sBusy">4</dd></div>
-      <div style="--c:var(--needs)"><dt>need you</dt><dd id="sNeed">2</dd></div>
-      <div style="--c:var(--error)"><dt>errors</dt><dd id="sErr">9</dd></div>
-     </dl>
+     <svg class="logo" viewBox="0 0 464 464" role="img" aria-label="Admiralty"><use href="#logo"/></svg>
+     <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
      <button class="menubtn" data-act="menu" aria-expanded="false" aria-label="Commands"><svg aria-hidden="true"><use href="#g-menu"/></svg></button>
     </div>
     <div class="hd2" aria-label="Claude Code usage limits">
@@ -480,9 +536,8 @@ body.static *,body.static *::before,body.static *::after{transition:none!importa
     <ul class="tree" id="tree"></ul>
    </main>
 
+   <div class="ghosts" id="ghosts" aria-hidden="true"></div>
    <div class="scrim" id="scrim"></div>
-
-   <div class="pop" id="pop" role="listbox" aria-label="Fleets"></div>
 
    <section class="sheet" id="sheet" aria-label="Commands">
     <h2>Fleet <span class="fl-name">MAIN</span></h2>
@@ -588,14 +643,14 @@ const isMember=d=>d.rank==='admiral'||d.rank==='commodore'||d.rank==='ship'||d.r
 const allMembers=fl=>{const out=[];const w=d=>{if(isMember(d))out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);FLEETS[fl].stow.forEach(w);return out};
 
 /* ---------------- build (once per fleet; afterwards the DOM is only patched, so CSS can animate it) ---------------- */
+const badge=d=>`<span class="bdg"><svg class="rope" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21.4" pathLength="66"/></svg><span class="disc">${ico('i-'+ICON[d.rank])}</span></span>`;
 function cardHTML(d){
   const stow=d.rank==='stow';
-  return `<article class="card">
-   <div class="l1">${ico('i-'+ICON[d.rank],'rki')}<span class="nm">${esc(d.name)}</span>
-    <span class="pill"><i class="dot"></i><span class="pl"></span></span><span class="sp"></span>
+  return `<article class="card">${d.rank==='commodore'?'<i class="tail"></i>':''}${badge(d)}
+   <div class="l1"><span class="nm">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="sp"></span>
     ${stow?'':'<span class="mdl"></span><span class="ctx"><i><b></b></i><span class="cv"></span></span>'}
     <button class="chev" data-act="open" aria-expanded="false" aria-label="Details for ${esc(d.name)}">${ico('g-chev')}</button></div>
-   <div class="fold f-l2"><div><div class="l2"><span class="tp"></span>${d.rank==='commodore'?'<button class="foldb" data-act="fold" aria-expanded="true"></button>':''}<span class="age"></span></div></div></div>
+   <div class="fold f-l2"><div><div class="l2">${d.rank==='commodore'?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="tp"></span>${d.rank==='commodore'?'<button class="foldb" data-act="fold" aria-expanded="true"></button>':''}<span class="stl"><span class="sl"></span><span class="age"></span></span></div></div></div>
    <div class="fold f-ask"><div class="askw"></div></div>
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
@@ -606,10 +661,10 @@ function buildNode(d,parent){
   const n={d,el:li,parent,kids:[],member:isMember(d),group:d.rank==='grp',mode:'card'};
   let inner;
   if(n.member)inner=cardHTML(d);
-  else if(n.group)inner=`<div class="grp">${ico('i-stow','rki')}<b>Stowaways</b><span>sessions with no nimitz labels</span></div>`;
-  else inner=`<div class="crew">${ico('i-'+ICON[d.rank],'rki')}<span class="cn">${esc(d.name)}</span><span class="ct"></span><span class="cs"><i class="dot"></i><span class="cl"></span></span></div>`;
+  else if(n.group)inner=`<div class="grp"><span class="gb">${ico('i-stow')}</span><b>Stowaways</b><span>sessions with no nimitz labels</span></div>`;
+  else inner=`<div class="crew"><span class="cb">${ico('i-'+ICON[d.rank])}</span><span class="cn">${esc(d.name)}</span><span class="ct"></span><span class="cs"><span class="cl"></span></span></div>`;
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
-  if(n.member){n.q={pill:$('.pill',li),pl:$('.pl',li),mdl:$('.mdl',li),ctx:$('.ctx',li),tp:$('.tp',li),age:$('.age',li),chev:$('.chev',li),foldb:$('.foldb',li),
+  if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),stl:$('.stl',li),sl:$('.sl',li),mdl:$('.mdl',li),ctx:$('.ctx',li),tp:$('.tp',li),age:$('.age',li),chev:$('.chev',li),foldb:$('.foldb',li),
     l2:$('.f-l2',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
   N[d.id]=n;
   if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n);n.kids.push(c);ul.appendChild(c.el)});}
@@ -622,7 +677,7 @@ function buildFleet(){
   if(fl.stow.length)roots.push(buildNode({id:'stowgrp',rank:'grp',name:'Stowaways',kids:fl.stow},null));
   roots.forEach(r=>tree.appendChild(r.el));
   Object.values(N).forEach(sync);
-  $('#fname').textContent=S.fleet; $$('.fl-name').forEach(e=>e.textContent=S.fleet);
+  $$('.fl-name').forEach(e=>e.textContent=S.fleet);
   buildChips();
 }
 
@@ -635,22 +690,14 @@ function sync(n){
   const d=n.d,st=ST[d.state]||ST.idle;
   if(!n.member){
     if(n.group)return;
-    $('.ct',n.el).textContent=d.topic; const cs=$('.cs',n.el); cs.className='cs st-'+st[0]; $('.cl',n.el).textContent=st[1]+(d.age?' '+d.age:'');
+    n.el.dataset.st=st[0];$('.ct',n.el).textContent=d.topic; const cs=$('.cs',n.el); cs.className='cs st-'+st[0]; $('.cl',n.el).textContent=st[1]+(d.age?' '+d.age:'');
     return;
   }
   const q=n.q;
-  q.pill.className='pill st-'+st[0]; q.pl.textContent=st[1];
-  n.el.classList.toggle('is-needs',d.state==='needs');
+  n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.stl.className='stl st-'+st[0]; q.sl.textContent=st[1];
   if(q.mdl){q.mdl.textContent=MODEL[d.model][0];q.mdl.title=MODEL[d.model][1];
     q.ctx.classList.toggle('hot',d.ctx>=80);$('b',q.ctx).style.width=d.ctx+'%';$('.cv',q.ctx).textContent=d.ctx+'%';q.ctx.title='Context window '+d.ctx+'% used';}
-  const folded=S.folded.has(d.id);
-  if(d.rank==='commodore'){
-    const ships=(d.kids||[]).filter(k=>k.rank==='ship');
-    const by={};ships.forEach(s=>by[s.state]=(by[s.state]||0)+1);
-    const sum=ships.length+' ship'+(ships.length===1?'':'s')+Object.keys(by).map(k=>', '+by[k]+' '+ST[k][1]).join('');
-    q.tp.innerHTML=folded?esc(sum):d.topic;
-    q.foldb.innerHTML=(folded?'Show':ships.length+' ship'+(ships.length===1?'':'s'))+ico('g-chev');
-    q.foldb.setAttribute('aria-expanded',!folded);q.foldb.setAttribute('aria-label',(folded?'Show':'Fold')+' squadron '+d.name);
+  if(d.rank==='commodore'){q.tp.innerHTML=d.topic;
   }else if(d.rank==='stow'){q.tp.innerHTML='Fix: <span class="fix">'+esc(d.fix)+'</span>';}
   else q.tp.innerHTML=d.topic;
   q.tp.title=q.tp.textContent;
@@ -658,7 +705,7 @@ function sync(n){
   // ask panel
   if(d.ask&&q.askFor!==d.ask){q.askFor=d.ask;const a=d.ask;
     q.askw.innerHTML=`<div class="ask">
-      <div class="askh"><span>${esc(a.kind)}</span><span class="w">waiting ${esc(d.age)}</span><button class="btn sm" data-cmd="open">Open pane</button></div>
+      <div class="askh"><span>${esc(a.kind)}</span><button class="btn sm" data-cmd="open">Open pane</button></div>
       <p class="q">${esc(a.q)}</p>${a.cmd?`<pre class="cmd">${esc(a.cmd)}</pre>`:''}<p class="why">${esc(a.why)}</p>
       <div class="replies">${a.replies.map(r=>`<button class="btn ${r[1]||''}" data-reply="${esc(r[0])}">${esc(r[0])}</button>`).join('')}</div>
       <form class="answer"><input placeholder="${esc(a.ph)}" aria-label="Answer ${esc(d.name)}"><button class="btn ic" aria-label="Send answer">${ico('g-send')}</button></form>
@@ -683,10 +730,16 @@ function sync(n){
 }
 
 /* ---------------- filters ---------------- */
+function fleetSum(f){const m=allMembers(f);return{live:m.filter(x=>x.state!=='stopped'&&x.state!=='dead').length,need:m.filter(x=>x.state==='needs').length,busy:m.filter(x=>x.state==='busy').length,err:m.filter(x=>x.err||x.state==='dead').length};}
+function paintTabs(){
+  $('#tabs').innerHTML=Object.keys(FLEETS).map(f=>{const c=fleetSum(f);
+    const bit=(k,n)=>n?`<span class="st-${k}"><i class="dot"></i>${n}</span>`:'';
+    return `<button class="ftab" role="tab" data-fleet="${f}" aria-selected="${f===S.fleet}" aria-label="Fleet ${f}: ${c.live} live, ${c.need} need you, ${c.busy} busy, ${c.err} with errors"><b>${f}</b><span class="fs"><span>${c.live}<em>live</em></span>${bit('needs',c.need)}${bit('busy',c.busy)}${bit('error',c.err)}</span></button>`}).join('');
+}
 function buildChips(){
   const states=[['needs','needs you'],['busy','busy'],['idle','idle'],['stopped','stopped'],['error','error']];
   const squads=[...new Set(allMembers(S.fleet).map(m=>m.squad).filter(Boolean))];
-  $('#chips').innerHTML=states.map(([k,l])=>`<button class="chip st-${k}" data-f="state" data-v="${k}" aria-pressed="false"><i class="dot" style="animation:none;background-color:${k==='idle'?'transparent':''}"></i>${l}</button>`).join('')
+  $('#chips').innerHTML=states.map(([k,l])=>`<button class="chip st-${k}" data-f="state" data-v="${k}" aria-pressed="false"><i class="dot" style="animation:none;background-color:${k==='idle'?'transparent':''}"></i>${l}<span class="n"></span></button>`).join('')
     +'<i class="sep"></i>'+squads.map(s=>`<button class="chip" data-f="squad" data-v="${s}" aria-pressed="false">${ico('i-commodore')}${s}</button>`).join('');
   $('#models').innerHTML='<span class="lbl">Model</span>'+Object.keys(MODEL).map(k=>`<button class="chip" data-f="model" data-v="${k}" aria-pressed="false">${MODEL[k][1]}</button>`).join('');
   paintChips();
@@ -710,28 +763,74 @@ function compute(){
   const walk=(n,fa)=>{
     const d=n.d;
     if(n.member){n.match=!fo||matches(d);if(!n.match)hidden++;n.want=n.match&&(S.view==='fleet'||d.state==='needs');if(n.want)want++;}
-    n.fa=fa;const f=fa||(S.view==='fleet'&&S.folded.has(d.id));
+    const f=fa||(S.view==='fleet'&&S.folded.has(d.id));
     let desc=false;n.kids.forEach(k=>{if(walk(k,f))desc=true});n.desc=desc;
     return (n.member&&n.want&&!fa)||desc;
   };
   roots.forEach(r=>walk(r,false));
-  const setMode=(n,pm)=>{
-    let m;
+  const setMode=(n,pm,fa)=>{
+    let m;n.rib=false;
     if(n.member){
-      if(n.fa)m='gone';
+      if(fa)m='gone';
       else if(S.view==='fleet')m=n.want?'card':n.desc?'way':'gone';
       else m=n.want?'ask':n.desc?'way':n.match?'stub':'gone';
+      if(n.d.rank==='commodore'&&m!=='gone'&&n.kids.some(k=>k.d.rank==='ship')){
+        if(S.view==='fleet')n.rib=S.folded.has(n.d.id);
+        else if(m==='stub'&&!S.peek.has(n.d.id)){n.rib=true;m='card';}   /* a squadron nobody is waiting on rides as a ribbon */
+      }
       if(m==='stub'&&S.peek.has(n.d.id))m='card';
     }else if(n.group)m='way';
-    else m=(pm==='card'&&!n.fa)?'card':'gone';
-    n.mode=m;n.kids.forEach(k=>setMode(k,m));
+    else m=(pm==='card'&&!fa)?'card':'gone';
+    n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib));
     if(n.group)n.mode=n.kids.some(k=>k.mode!=='gone')?'way':'gone';
     const vis=n.kids.filter(k=>k.mode!=='gone');
     n.kids.forEach(k=>{k.last=true;k.nx=''});
     vis.forEach((k,i)=>{k.last=i===vis.length-1;k.nx=vis[i+1]?vis[i+1].d.rank:''});
   };
-  roots.forEach(r=>{setMode(r,'card');r.last=true;r.nx=''});
+  roots.forEach(r=>{setMode(r,'card',false);r.last=true;r.nx=''});
   return{hidden,want};
+}
+/* ribbon: beads are always built; CSS shows them only on a folded squadron */
+function ribSync(n){
+  const d=n.d,q=n.q,ships=n.kids.filter(k=>k.d.rank==='ship');
+  n.el.classList.toggle('ribbed',!!n.rib);
+  const lab=n.rib?'Show':ships.length+' ship'+(ships.length===1?'':'s');
+  if(q.foldLab!==lab){q.foldLab=lab;q.foldb.innerHTML=lab+ico('g-chev');}
+  q.foldb.hidden=!ships.length;q.foldb.setAttribute('aria-expanded',!n.rib);q.foldb.setAttribute('aria-label',(n.rib?'Show the ships of ':'Fold the ships of ')+d.name);
+  const sig=ships.map(k=>k.d.id+k.d.state+k.d.age).join('|');
+  if(q.beadSig!==sig){q.beadSig=sig;q.rl.textContent='';
+    q.beads.innerHTML=ships.map(k=>{const st=ST[k.d.state]||ST.idle,t=esc(k.d.name)+', '+st[1]+' '+k.d.age;
+      return `<button class="bead st-${st[0]}" data-bead="${k.d.id}" title="${t}" aria-label="${t}">${ico('i-ship')}</button>`}).join('')+'<button class="bmore" data-act="fold" hidden></button>';}
+  if(!n.rib){q.rl.textContent='';$$('.sel',q.beads).forEach(b=>b.classList.remove('sel'));}
+}
+function layoutRibs(){
+  Object.values(N).forEach(n=>{if(!n.rib)return;const q=n.q,beads=$$('.bead',q.beads),more=$('.bmore',q.beads);
+    beads.forEach(b=>b.hidden=false);more.hidden=true;
+    const w=q.rib.clientWidth;
+    if(beads.length*25-5>w){const k=Math.max(1,Math.floor((w-34)/25));beads.forEach((b,i)=>b.hidden=i>=k);more.hidden=false;more.textContent='+'+(beads.length-k);more.setAttribute('aria-label','Show all '+beads.length+' ships');}});
+}
+/* FLIP for the ribbon: measure ship badges and beads before and after, then fly a ghost bead between them
+   while the grid rows animate the rest of the layout. */
+function ribRects(){const o={};Object.values(N).forEach(n=>{if(n.d.rank!=='ship')return;const bead=$('[data-bead="'+n.d.id+'"]',n.parent.el);
+  o[n.d.id]={mode:n.mode,ribbed:!!n.parent.rib,badge:$('.bdg',n.el).getBoundingClientRect(),bead:bead.getBoundingClientRect()};});return o;}
+function fly(id,from,to,toBead){
+  const bead=$('[data-bead="'+id+'"]'),g=bead.cloneNode(true),ar=app.getBoundingClientRect(),base=toBead?to:from,other=toBead?from:to;
+  g.classList.add('ghost');g.hidden=false;g.style.left=(base.left-ar.left)+'px';g.style.top=(base.top-ar.top)+'px';$('#ghosts').appendChild(g);
+  const tf='translate('+(other.left-base.left)+'px,'+(other.top-base.top)+'px) scale('+(other.width/base.width)+')';
+  if(toBead)bead.style.visibility='hidden';
+  g.animate(toBead?[{transform:tf},{transform:'none'}]:[{transform:'none',opacity:1},{transform:tf,opacity:1,offset:.75},{transform:tf,opacity:0}],{duration:DUR,easing:'cubic-bezier(.3,.7,.1,1)'})
+   .onfinish=()=>{g.remove();bead.style.visibility='';};
+}
+function change(mut){
+  if(!DUR){mut();paint();return;}
+  const grab=()=>({view:S.view,folded:new Set(S.folded),peek:new Set(S.peek)});
+  const body=$('#body'),before=grab(),top=body.scrollTop,A=ribRects();
+  body.classList.add('notrans');mut();paint();const B=ribRects(),after=grab();
+  Object.assign(S,before);paint();body.scrollTop=top;void body.offsetHeight;body.classList.remove('notrans');void body.offsetHeight;
+  Object.assign(S,after);paint();
+  Object.keys(A).forEach(id=>{const a=A[id],b=B[id];if(!b)return;
+    if(!a.ribbed&&b.ribbed&&b.bead.width&&a.mode!=='gone')fly(id,a.badge,b.bead,true);
+    else if(a.ribbed&&!b.ribbed&&a.bead.width&&b.mode!=='gone')fly(id,a.bead,b.badge,false);});
 }
 function setFold(el,on){el.classList.toggle('on',on);const inner=el.firstElementChild;if(inner)inner.inert=!on;}
 function paint(){
@@ -741,18 +840,22 @@ function paint(){
     el.dataset.mode=n.mode;el.classList.toggle('last',!!n.last);
     if(n.nx){el.dataset.nx=n.nx;el.style.setProperty('--nx','var(--rk-'+n.nx+')');}else{delete el.dataset.nx;el.style.removeProperty('--nx');}
     $('.node-in',el).inert=n.mode==='gone';
+    const kid=n.kids.find(k=>k.mode!=='gone');el.classList.toggle('kv',!!kid);
+    if(n.member){if(kid)n.q.card.style.setProperty('--kx','var(--rk-'+kid.d.rank+')');else n.q.card.style.removeProperty('--kx');}
     if(!n.member)return;
+    if(d.rank==='commodore')ribSync(n);
     const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);
     el.classList.toggle('open',open);n.q.chev.setAttribute('aria-expanded',open);
-    setFold(n.q.l2,n.mode==='card');
+    setFold(n.q.l2,shown);
     setFold(n.q.det,open);
     setFold(n.q.ask,!!d.ask&&(n.mode==='ask'||open));
     n.q.card.title=n.mode==='stub'?'Show '+d.name:'';
   });
+  layoutRibs();
   // header and controls
-  const need=Object.keys(FLEETS).reduce((a,f)=>a+allMembers(f).filter(m=>m.state==='needs').length,0);
-  const busy=Object.keys(FLEETS).reduce((a,f)=>a+allMembers(f).filter(m=>m.state==='busy').length,0);
-  $('#sNeed').textContent=need;$('#sBusy').textContent=busy;
+  paintTabs();
+  const mem=allMembers(S.fleet);
+  $$('.chip[data-f=state]').forEach(c=>{const v=c.dataset.v,k=mem.filter(m=>v==='error'?(m.err||m.state==='dead'):m.state===v).length;$('.n',c).textContent=k||'';});
   const here=allMembers(S.fleet).filter(m=>m.state==='needs').length;
   const cnt=$('#cnt');cnt.textContent=here;cnt.classList.toggle('zero',here===0);
   const seg=$('#seg');seg.dataset.view=S.view;$$('[role=tab]',seg).forEach(b=>b.setAttribute('aria-selected',b.dataset.view===S.view));
@@ -767,7 +870,7 @@ function paint(){
 }
 
 /* ---------------- actions ---------------- */
-function setView(v){if(S.view===v)return;S.view=v;S.peek.clear();paint();$('#body').scrollTo({top:0,behavior:DUR?'smooth':'auto'});}
+function setView(v){if(S.view===v)return;$('#body').scrollTop=0;change(()=>{S.view=v;S.peek.clear();});}
 function clearFilters(){S.f.state.clear();S.f.squad.clear();S.f.model.clear();S.f.q='';$('#q').value='';paintChips();paint();}
 let barT;
 function toast(msg){const b=$('#barb');b.className='bar-b on';b.innerHTML=`<div class="toast">${ico('g-tick')}<span>${esc(msg)}</span></div>`;clearTimeout(barT);barT=setTimeout(()=>b.classList.remove('on'),2400);}
@@ -803,12 +906,8 @@ function fleetCmd(c){
 }
 
 /* overlays */
-function closeMenu(){$('#sheet').classList.remove('on');$('#pop').classList.remove('on');$('#scrim').classList.remove('on');$('.menubtn').setAttribute('aria-expanded',false);$('.fleetbtn').setAttribute('aria-expanded',false);$('#sheet').inert=true;$('#pop').inert=true;}
+function closeMenu(){$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');$('.menubtn').setAttribute('aria-expanded',false);$('#sheet').inert=true;}
 function openMenu(){closeMenu();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.menubtn').setAttribute('aria-expanded',true);}
-function openFleets(){closeMenu();const p=$('#pop');p.inert=false;
-  p.innerHTML=Object.keys(FLEETS).map(f=>{const m=allMembers(f),nd=m.filter(x=>x.state==='needs').length,b=m.filter(x=>x.state==='busy').length;
-    return `<button role="option" data-fleet="${f}" aria-selected="${f===S.fleet}"><b>${f}</b><span>${m.length} members, ${b} busy</span>${nd?`<span class="nd">${nd} need you</span>`:''}</button>`}).join('');
-  p.classList.add('on');$('#scrim').classList.add('on');$('.fleetbtn').setAttribute('aria-expanded',true);}
 let palItems=[],palSel=0,palPrompt=null;
 function palActions(){
   const a=[['Show the fleet','view',()=>setView('fleet')],['Show what needs you','view',()=>setView('needs')]];
@@ -832,13 +931,13 @@ function renderPal(){
   const s=$('[aria-selected=true]',l);if(s)s.scrollIntoView({block:'nearest'});
 }
 function runPal(i){if(palPrompt){const v=$('#palq').value.trim();if(!v)return;closePal();palPrompt(v);return;}const x=palItems[i];if(!x)return;closePal();x[2]();}
-function switchFleet(f){closeMenu();if(f===S.fleet)return;S.fleet=f;S.open.clear();S.folded.clear();S.peek.clear();S.f.squad.clear();buildFleet();paint();toast('Showing fleet '+f);}
+function switchFleet(f){closeMenu();if(f===S.fleet)return;S.fleet=f;S.open.clear();S.folded.clear();S.peek.clear();S.f.squad.clear();buildFleet();paint();$('#body').scrollTop=0;}
 
 /* ---------------- events ---------------- */
 const app=$('#app');
 app.addEventListener('click',e=>{
   const t=e.target;
-  const tab=t.closest('[role=tab]');if(tab)return setView(tab.dataset.view);
+  const tab=t.closest('#seg [role=tab]');if(tab)return setView(tab.dataset.view);
   const chip=t.closest('[data-f]');if(chip){const s=S.f[chip.dataset.f],v=chip.dataset.v;s.has(v)?s.delete(v):s.add(v);paintChips();return paint();}
   if(t.closest('#scrim'))return closeMenu();
   const fl=t.closest('[data-fleet]');if(fl)return switchFleet(fl.dataset.fleet);
@@ -846,20 +945,22 @@ app.addEventListener('click',e=>{
   const pi=t.closest('#pallist li[data-i]');if(pi)return runPal(+pi.dataset.i);
   if(t.id==='pal')return closePal();
   if(t.closest('#emptyBtn'))return $('#emptyBtn').dataset.do==='clear'?clearFilters():setView('fleet');
+  const bead=t.closest('[data-bead]');
+  if(bead){const cn=N[bead.closest('.node').dataset.id],was=bead.classList.contains('sel');$$('.sel',cn.q.beads).forEach(b=>b.classList.remove('sel'));
+    if(!was){bead.classList.add('sel');cn.q.rl.textContent=bead.title;}else cn.q.rl.textContent='';return;}
   const act=t.closest('[data-act]');
   const nodeEl=t.closest('.node'),n=nodeEl&&N[nodeEl.dataset.id];
   if(act){switch(act.dataset.act){
     case'menu':return $('#sheet').classList.contains('on')?closeMenu():openMenu();
-    case'fleets':return $('#pop').classList.contains('on')?closeMenu():openFleets();
     case'clear':return clearFilters();
     case'more':S.more=!S.more;setFold($('#more'),S.more);act.setAttribute('aria-expanded',S.more);if(S.more&&!STATIC)setTimeout(()=>$('#q').focus(),DUR?150:0);return;
     case'open':if(n)toggleOpen(n);return;
-    case'fold':if(n){const id=n.d.id;S.folded.has(id)?S.folded.delete(id):S.folded.add(id);sync(n);paint();}return;
+    case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
   }}
   if(!n||!n.member)return;
   const rep=t.closest('[data-reply]');if(rep)return answer(n.d,rep.dataset.reply);
   const cmd=t.closest('[data-cmd]');if(cmd)return memberCmd(n.d,cmd.dataset.cmd);
-  if(t.closest('.l1,.l2')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}
+  if(t.closest('.l1,.l2,.bdg')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}
 });
 function toggleOpen(n){const id=n.d.id;if(S.open.has(id))S.open.delete(id);else{S.open.add(id);if(DUR)setTimeout(()=>n.q.card.scrollIntoView({block:'nearest',behavior:'smooth'}),DUR+20);}paint();}
 app.addEventListener('submit',e=>{e.preventDefault();const f=e.target,inp=$('input',f),v=inp.value.trim();if(!v)return;const n=N[f.closest('.node').dataset.id];
@@ -907,9 +1008,9 @@ buildFleet();
 if(P.get('answered'))P.get('answered').split(',').forEach(id=>{const n=N[id];if(n){n.d.state='busy';n.d.ask=null;n.d.topic='Carrying on';sync(n);}});
 paint();
 new ResizeObserver(()=>app.style.setProperty('--hd-h',$('#hd').offsetHeight+'px')).observe($('#hd'));
+new ResizeObserver(()=>layoutRibs()).observe($('#body'));
 if(P.get('more')){S.more=true;setFold($('#more'),true);$('.fbtn').setAttribute('aria-expanded',true);}else setFold($('#more'),false);
 if(P.get('menu'))openMenu();
-if(P.get('fleets'))openFleets();
 if(P.get('palette'))openPal();
 if(P.get('confirm'))memberCmd(N[P.get('confirm')].d,'stop');
 if(!STATIC)setInterval(live,3000);
