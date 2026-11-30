@@ -503,13 +503,11 @@ body.full .frame{width:100%;height:100%;border-radius:0;box-shadow:none;transiti
 /* ---------- round 3: the keyboard cursor, the key lists, motion off ---------- */
 /* lift the cursor row and every ancestor above its siblings, so no later card,
    band or fold button paints over the ring */
-.node:has(.node.cur)>.node-in,.node.cur>.node-in{position:relative;z-index:4}
-.node.cur>.node-in>.card,.node.cur>.node-in>.crew{z-index:4}
-.node.cur>.node-in>.card{outline:2px solid #66D9EF;outline-offset:1px;border-radius:calc(var(--B)/2) var(--R) var(--R) calc(var(--B)/2)}
-.node.one.cur>.node-in>.card{border-radius:17px var(--R) var(--R) 17px}
-.node[data-mode=stub].cur>.node-in>.card{border-radius:10px}
-.node.cur>.node-in>.crew{outline:2px solid #66D9EF;outline-offset:1px}
-.bead.kcur{box-shadow:0 0 0 1.5px #1A1B17,0 0 0 3.5px #66D9EF;animation:none}
+/* the cursor ring: one overlay above the list, placed from the cursor row's visible box (see placeRing) */
+.kringbox{position:absolute;z-index:4;pointer-events:none;overflow:hidden}
+.kring{position:absolute;box-sizing:border-box;border:2px solid #66D9EF;box-shadow:0 0 0 1px #1A1B17aa,0 0 8px #66D9EF55;pointer-events:none;display:none}
+.kring.on{display:block}
+.body .card,.body .crew,.body .bead{scroll-margin:8px}
 body.still *,body.still *::before,body.still *::after{animation:none!important;transition:none!important}
 .kov .palbox{width:min(100%,580px)}
 .kovh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line);font-size:12.5px}
@@ -538,6 +536,31 @@ body.still *,body.still *::before,body.still *::after{animation:none!important;t
 .kov .khelp .kh-t{color:var(--ink-2);font-size:11.5px;line-height:1.35}
 .sbar .khint{color:var(--ink-3);font-size:10px;padding:0 5px;border:1px solid var(--line-2);border-radius:3px;height:15px;flex:none}
 .sbar .khint:hover{color:var(--ink);text-decoration:none}
+
+/* ---------- round 4: the filter row wraps; a compact card below 440 px ---------- */
+/* row 2 wraps onto as many lines as it needs; "N hidden" stays at the end of the last line */
+.hd2{height:auto;align-items:flex-end}
+.trow{flex-wrap:wrap;overflow:visible;height:auto;margin-left:0;padding:0;row-gap:5px;-webkit-mask-image:none;mask-image:none}
+.hid{align-self:flex-end;margin-bottom:1px}
+/* compact: below COMPACT_W (440 px of list, measured: the widest real "SQUADRON/COMMODORE" top line with its
+   two capsules and the pane button stops fitting at 436 px) a card is two lines: badge, name and status, then
+   the capsules and the pane button; the brief line goes (a needs-you card keeps its ask panel, a folded
+   squadron its ribbon). A single-line card and a stub stay as they are; crew rows keep one line, their text
+   cut first. */
+@container app (max-width:439.98px){
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1{flex-wrap:wrap;height:auto;row-gap:3px;padding-top:1px}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1>.path{order:1}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1>.sst{order:2}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1>.sr{order:2}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1>.sp{order:3;flex:0 0 100%;height:0}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1>.mctx{order:4}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1>.mage{order:5}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1>.pane{order:6;margin-left:auto}
+  .node:not(.one):not([data-mode=stub]):not(.rk-stow)>.node-in>.card .l1 .path{flex:0 1 auto;max-width:calc(100% - 20px)}
+  .node:not(.one):not([data-mode=stub]):not(.ribbed):not(.rk-stow)>.node-in>.card>.f-l2{display:none}
+  .node.ribbed>.node-in>.card .l2 .tp{display:none}
+  .node.ribbed>.node-in>.card .tail{display:none}   /* the rope would float below the badge: the beads ride on their own line */
+}
 @container app (max-width:390px){
   .body,.hd{--b:40px}
   .body{--pb:20px}
@@ -671,6 +694,7 @@ body.still *,body.still *::before,body.still *::after{animation:none!important;t
    </footer>
 
    <div class="ghosts" id="ghosts" aria-hidden="true"></div>
+   <div class="kringbox" id="kringbox" aria-hidden="true"><div class="kring" id="kring"></div></div>
    <div class="scrim" id="scrim"></div>
    <div class="pop" id="pop" role="listbox" aria-label="Fleets"></div>
    <div class="upop" id="upop" role="status"></div>
@@ -1409,14 +1433,49 @@ const curRow=()=>{const r=rows();return r.find(x=>x.id===CUR)||null;};
 const rowEl=r=>r.bead?beadOf(r.n.d.id,r.host.el):($('.card',r.n.el)&&r.n.member?$('.card',r.n.el):$('.crew',r.n.el)||r.n.el);
 function markCur(scroll){
   $$('.node.cur').forEach(e=>e.classList.remove('cur'));$$('.bead.kcur').forEach(e=>e.classList.remove('kcur'));
-  const r=rows();if(!r.length){CUR=null;return;}
+  const r=rows();if(!r.length){CUR=null;placeRing();return;}
   let i=r.findIndex(x=>x.id===CUR);
   if(i<0){i=Math.min(curIdx,r.length-1);CUR=r[i].id;}
   curIdx=i;const row=r[i];
   if(row.bead){const b=rowEl(row);if(b){b.classList.add('kcur');row.host.q.rl.textContent=b.title;}}
   else row.n.el.classList.add('cur');
   if(scroll){const el=rowEl(row);if(el)el.scrollIntoView({block:'nearest',behavior:DUR?'smooth':'auto'});}
+  ringBusy();
 }
+/* the ring hugs the row's visible box: a card's body (its ::before: inset, radii and all), a crew or job row, a bead;
+   a stub card has no body, so its line, fully round. It sits in a box clipped to the list, above every card. */
+const RING_GAP=3;
+const RADII=['borderTopLeftRadius','borderTopRightRadius','borderBottomRightRadius','borderBottomLeftRadius'];
+function ringTarget(){
+  const r=curRow();if(!r)return null;
+  if(r.bead){const b=rowEl(r);if(!b||b.hidden)return null;const q=b.getBoundingClientRect(),h=q.height/2;return{q,rad:[h,h,h,h]};}
+  const n=r.n;if(n.mode==='gone')return null;
+  if(!n.member){const c=$('.crew',n.el);if(!c)return null;const q=c.getBoundingClientRect(),cs=getComputedStyle(c);return{q,rad:RADII.map(k=>parseFloat(cs[k])||0)};}
+  const card=n.q.card,cq=card.getBoundingClientRect();
+  if(n.mode==='stub'){const h=cq.height/2;return{q:cq,rad:[h,h,h,h]};}
+  const ps=getComputedStyle(card,'::before'),px=v=>parseFloat(v)||0;
+  const l=px(ps.left),t=px(ps.top),rr=px(ps.right),b=px(ps.bottom);
+  const q={left:cq.left+l,top:cq.top+t,width:cq.width-l-rr,height:cq.height-t-b};q.right=q.left+q.width;q.bottom=q.top+q.height;
+  const cap=Math.min(q.height,q.width)/2;
+  return{q,rad:RADII.map(k=>Math.min(cap,px(ps[k])))};
+}
+function placeRing(){
+  const ring=$('#kring'),box=$('#kringbox'),body=$('#body');if(!ring)return;
+  const ar=app.getBoundingClientRect(),br=body.getBoundingClientRect();
+  box.style.left=(br.left-ar.left)+'px';box.style.top=(br.top-ar.top)+'px';box.style.width=br.width+'px';box.style.height=br.height+'px';
+  const t=ringTarget();
+  const show=!!t&&t.q.height>=4&&t.q.width>=4&&t.q.bottom>=br.top&&t.q.top<=br.bottom;
+  ring.classList.toggle('on',show);if(!show)return;
+  const g=RING_GAP;
+  ring.style.left=(t.q.left-br.left-g)+'px';ring.style.top=(t.q.top-br.top-g)+'px';
+  ring.style.width=(t.q.width+2*g)+'px';ring.style.height=(t.q.height+2*g)+'px';
+  ring.style.borderRadius=t.rad.map(x=>(x+g)+'px').join(' ');
+}
+/* while boxes move (folds, needs-you, ghosts, smooth scroll) the ring follows, frame by frame */
+let ringUntil=0,ringRaf=0;
+function ringBusy(ms=DUR+250){ringUntil=Math.max(ringUntil,performance.now()+ms);if(!ringRaf)ringRaf=requestAnimationFrame(ringTick);}
+function ringTick(){placeRing();ringRaf=performance.now()<ringUntil?requestAnimationFrame(ringTick):0;}
+
 function setCur(id,scroll=true){CUR=id;markCur(scroll);}
 function moveCur(by){const r=rows();if(!r.length)return;let i=r.findIndex(x=>x.id===CUR);i=i<0?0:Math.max(0,Math.min(r.length-1,i+by));setCur(r[i].id);}
 function halfPage(dir){
@@ -1681,6 +1740,10 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-bead]');if(b){C
   /* a mouse click leaves no button focused, so the next key is the TUI's, not the button's */
   if(e.detail>0&&e.target.closest('button')&&!e.target.closest('.bar-b'))setTimeout(()=>{const a=document.activeElement;if(a&&a.tagName==='BUTTON')a.blur();});},true);
 {const p0=paint;paint=function(){p0();markCur(false);};}
+$('#body').addEventListener('scroll',()=>ringBusy(120),{passive:true});
+addEventListener('resize',()=>ringBusy(120));
+['transitionrun','transitionend','animationstart'].forEach(t=>$('#body').addEventListener(t,()=>ringBusy()));
+new ResizeObserver(()=>ringBusy(60)).observe($('#tree'));
 setMotion(store.get('motion',!REDUCED)&&!STATIC);
 
 /* ---------------- live mock updates, about every 3 s (?demo=1 only) ---------------- */
