@@ -51,6 +51,8 @@ pub struct Hits {
     pub ticks: Option<(u16, u16)>,
     /// the detail panel that scrolls beside (or under) the actions menu
     pub detail: Option<Rect>,
+    /// each quick switch slot's row, and its slot
+    quick: Vec<(Rect, usize)>,
 }
 
 impl Default for Hits {
@@ -69,6 +71,7 @@ impl Default for Hits {
             entries: vec![],
             ticks: None,
             detail: None,
+            quick: vec![],
         }
     }
 }
@@ -85,6 +88,14 @@ impl Hits {
 
     pub fn list(&mut self, area: Rect, lines: Vec<Option<usize>>, scroll: usize, view: usize, spacing: Spacing) {
         (self.list, self.lines, self.scroll, self.view, self.spacing) = (area, lines, scroll, view, spacing);
+    }
+
+    pub fn quick(&mut self, row: Rect, slot: usize) {
+        self.quick.push((row, slot));
+    }
+
+    fn quick_at(&self, at: Position) -> Option<usize> {
+        self.quick.iter().find(|(r, _)| r.contains(at)).map(|(_, s)| *s)
     }
 
     pub fn panel(&mut self, r: Rect) {
@@ -228,8 +239,13 @@ impl App {
             self.on_key(key(KeyCode::Enter));
         }
         let hits = self.hits.borrow();
-        let (tab, row) = (hits.tab_at(at), hits.row_at(at, &self.rows));
+        let (tab, row, quick) = (hits.tab_at(at), hits.row_at(at, &self.rows), hits.quick_at(at));
         drop(hits);
+        // a quick switch slot: as its key
+        if let Some(slot) = quick {
+            self.last_click = None;
+            return self.quick_jump(slot);
+        }
         if let Some(tab) = tab {
             self.last_click = None;
             self.show_fleet(&tab);

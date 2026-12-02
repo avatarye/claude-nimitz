@@ -920,7 +920,7 @@ fn question_mark_toggles_the_keys_panel() {
 fn help_lists_every_key() {
     let mut t = demo();
     keys(&mut t.app, "?");
-    let s = screen(&mut t.app, 200, 50);
+    let s = screen(&mut t.app, 200, 60);
     for k in ["gg / G", "ctrl-d / ctrl-u", "J / K", "c / e / D", "f / F"] {
         assert!(s.contains(k), "help shows {k}");
     }
@@ -1558,10 +1558,13 @@ fn a_tab_per_fleet_and_tab_keys_switch_them() {
     assert_eq!(t.app.tab.as_deref(), Some("MAIN"), "wraps");
     press(&mut t.app, KeyCode::BackTab);
     assert_eq!(t.app.tab.as_deref(), Some("LAB"));
-    keys(&mut t.app, "2");
+    // alt (or ctrl) and a digit: that tab; a plain digit is a quick switch slot
+    t.app.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('2'), ratatui::crossterm::event::KeyModifiers::ALT));
     assert_eq!(t.app.tab.as_deref(), Some("FORGE"));
-    keys(&mut t.app, "9");
+    t.app.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('9'), ratatui::crossterm::event::KeyModifiers::ALT));
     assert_eq!(t.app.tab.as_deref(), Some("FORGE"), "no tab 9: nothing happens");
+    keys(&mut t.app, "1");
+    assert_eq!(t.app.tab.as_deref(), Some("FORGE"), "a plain digit no longer switches tabs");
     // a jump to a row on another tab (needs-you list, issue list) shows that tab
     assert!(t.app.goto_id("M:MAIN/KITS/PIPELINE"));
     assert_eq!(t.app.tab.as_deref(), Some("MAIN"));
@@ -1754,7 +1757,7 @@ fn an_open_crew_fold_is_saved_and_loads_again() {
 #[test]
 fn a_newer_or_unreadable_ui_state_is_never_written_over() {
     let (b, id) = crew_world();
-    let newer = r#"{"format": 3, "expanded": {}, "filter": "x", "fleet_states": [], "flagged_only": false, "show_stowaways": true, "future": 1}"#;
+    let newer = r#"{"format": 4, "expanded": {}, "filter": "x", "fleet_states": [], "flagged_only": false, "show_stowaways": true, "future": 1}"#;
     for raw in [newer, "{not json"] {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("ui.json");
@@ -2772,4 +2775,51 @@ fn a_long_forms_end_is_reachable() {
     let end = screen(&mut t.app, 80, 16);
     assert_ne!(top, end, "it moved");
     assert!(end.contains("command") || end.contains("CORE SAYS NO"), "{end}");
+}
+
+fn alt(a: &mut admiralty::app::App, c: char) {
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char(c), ratatui::crossterm::event::KeyModifiers::ALT));
+}
+
+#[test]
+fn hash_then_a_digit_marks_moves_and_clears_a_quick_slot() {
+    let mut t = demo();
+    let slot = |a: &admiralty::app::App, i: usize| a.quick[i].as_ref().map(|id| id.0.clone());
+    assert!(t.app.goto_id("M:MAIN/ARGOS/BOLT"));
+    keys(&mut t.app, "#3");
+    assert_eq!(slot(&t.app, 2).as_deref(), Some("MAIN/ARGOS/BOLT"));
+    // the same member again: it moves; a taken slot is replaced
+    keys(&mut t.app, "#0");
+    assert!(t.app.quick[2].is_none());
+    assert_eq!(slot(&t.app, 9).as_deref(), Some("MAIN/ARGOS/BOLT"));
+    assert!(t.app.goto_id("M:MAIN/ARGOS/BOOM"));
+    keys(&mut t.app, "#0");
+    assert_eq!(slot(&t.app, 9).as_deref(), Some("MAIN/ARGOS/BOOM"));
+    // backspace takes it out; any other key cancels and does nothing else
+    keys(&mut t.app, "#");
+    press(&mut t.app, KeyCode::Backspace);
+    assert!(t.app.quick.iter().all(Option::is_none));
+    keys(&mut t.app, "#");
+    press(&mut t.app, KeyCode::Esc);
+    assert!(t.app.marking.is_none() && t.app.modal.is_none());
+    // while marking, alt-2 is a tab switch, not slot 2
+    keys(&mut t.app, "#");
+    alt(&mut t.app, '2');
+    assert!(t.app.quick.iter().all(Option::is_none));
+}
+
+#[test]
+fn the_quick_list_shows_once_a_slot_is_filled_and_the_screen_is_wide() {
+    let mut t = demo();
+    assert!(!screen(&mut t.app, 200, 40).contains(" quick "), "no slot filled: no list");
+    assert!(t.app.goto_id("M:MAIN/ARGOS/BOLT"));
+    keys(&mut t.app, "#4");
+    let wide = screen(&mut t.app, 200, 40);
+    assert!(wide.contains(" quick ") && wide.contains("MAIN/ARGOS/BOLT"), "{wide}");
+    assert!(!screen(&mut t.app, 90, 40).contains(" quick "), "too narrow: the list keeps its 80 columns");
+    // a digit on a member with no pane (this demo runs in no multiplexer), or an empty slot: ignored
+    let tab = t.app.tab.clone();
+    keys(&mut t.app, "45");
+    assert_eq!(t.app.tab, tab);
+    assert!(t.app.modal.is_none());
 }

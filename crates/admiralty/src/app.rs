@@ -1,7 +1,7 @@
 //! App state and keys. No terminal here: the run loop feeds keys and data in
 //! and carries out the `Effect`s that come back, so tests drive `App` directly.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -120,6 +120,81 @@ pub struct Saved {
     /// the finder's toggles (format 2, #14)
     #[serde(default)]
     pub finder: crate::finder::Toggles,
+    /// the quick switch slots, by key (`1` .. `9`, `0`): a member's path
+    #[serde(default)]
+    pub quick: BTreeMap<String, String>,
+}
+
+/// The ten quick switch keys, in the order the list shows them.
+pub const QUICK_KEYS: [char; 10] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
+/// A saved state file this Admiralty reads (`None`: none there, it does not
+/// read, or a newer Admiralty wrote it).
+fn read_saved(path: &std::path::Path) -> Option<Saved> {
+    let bytes = std::fs::read(path).ok()?;
+    nimitz_core::formats::artifact("admiralty-ui").is_some_and(|a| a.guard_file(path, &bytes).is_ok()).then_some(())?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// The quick switch slots in a saved state file (`None`: none there, it
+/// does not read, or a newer Admiralty wrote it).
+pub fn read_quick(path: &std::path::Path) -> Option<BTreeMap<String, String>> {
+    read_saved(path).map(|s| s.quick)
+}
+
+/// Put a member in one quick switch slot of a saved state file, or empty
+/// the slot (`None`), keeping the rest of the file; the member leaves any
+/// other slot. The web GUI shares the TUI's slots this way. A file a newer
+/// Admiralty wrote, or one that does not read, is left alone. Returns the
+/// slots now.
+pub fn write_quick(path: &std::path::Path, slot: char, member: Option<&str>) -> Result<BTreeMap<String, String>, String> {
+    if !QUICK_KEYS.contains(&slot) {
+        return Err(format!("no quick switch slot {slot:?} (1 to 9, 0)"));
+    }
+    let mut v: serde_json::Value = match std::fs::read(path) {
+        Ok(bytes) => {
+            if !nimitz_core::formats::artifact("admiralty-ui").is_some_and(|a| a.guard_file(path, &bytes).is_ok()) {
+                return Err(format!("{} is not this Admiralty's to write", path.display()));
+            }
+            serde_json::from_slice::<Saved>(&bytes).map_err(|e| format!("{} does not read: {e}", path.display()))?;
+            serde_json::from_slice(&bytes).map_err(|e| e.to_string())?
+        }
+        // none yet: the TUI's own defaults, so the TUI reads it as its own
+        Err(_) => serde_json::to_value(Saved::fresh()).map_err(|e| e.to_string())?,
+    };
+    let mut quick: BTreeMap<String, String> = serde_json::from_value(v["quick"].take()).unwrap_or_default();
+    if let Some(m) = member {
+        quick.retain(|_, p| p != m);
+        quick.insert(slot.to_string(), m.to_string());
+    } else {
+        quick.remove(&slot.to_string());
+    }
+    v["quick"] = serde_json::to_value(&quick).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec_pretty(&v).map_err(|e| e.to_string())?;
+    actions::write_atomic(path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(quick)
+}
+
+/// The slot a digit key names (`1` the first, `0` the tenth).
+pub fn quick_slot(c: char) -> usize {
+    QUICK_KEYS.iter().position(|k| *k == c).unwrap_or(0)
+}
+
+fn state_mtime(path: &std::path::Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).ok()?.modified().ok()
+}
+
+impl Saved {
+    /// A new App's sticky state (what `App::new` starts from).
+    pub fn fresh() -> Saved {
+        Saved {
+            format: nimitz_core::formats::current("admiralty-ui"),
+            fleet_states: vec![true; 7],
+            show_stowaways: true,
+            anim: true,
+            ..Default::default()
+        }
+    }
 }
 
 fn on() -> bool {
@@ -265,6 +340,13 @@ pub struct App {
     /// the state file is not this Admiralty's to write: a newer one wrote it
     /// (its `format`), or it does not read; it is left as it is
     state_kept: bool,
+    /// when the state file last changed as this app saw it: a later change
+    /// is another writer's (the web GUI's quick switch), read in by `sync_quick`
+    state_seen: Option<std::time::SystemTime>,
+    /// the quick switch slots (`QUICK_KEYS` order): a member each, or none (kept)
+    pub quick: [Option<Id>; 10],
+    /// `#` was pressed on this member: the next key picks its slot
+    pub marking: Option<Id>,
 }
 
 /// A row's name where its context is missing (a toast): a
@@ -291,7 +373,9 @@ const DETAIL_PAGE: usize = 5;
 
 pub const HELP: &[(&str, &str)] = &[
     ("tab / shift-tab", "next / previous fleet tab (each fleet, then unassigned stowaways)"),
-    ("1 - 9", "fleet tab N"),
+    ("alt-1 - 0", "fleet tab N (ctrl too, outside Herdr)"),
+    ("1 - 0", "quick switch: jump to the pane of the member in that slot (a click on the slot too)"),
+    ("# then 1 - 0", "put the selected member in that quick switch slot (# then backspace: take it out)"),
     ("j / k", "down / up"),
     ("h / l", "fold or go to parent / unfold or go to first child"),
     ("gg / G", "top / bottom"),
@@ -390,6 +474,9 @@ impl App {
             last_g: None,
             last_saved: None,
             state_kept: false,
+            state_seen: None,
+            quick: Default::default(),
+            marking: None,
         };
         app.restore();
         app
@@ -421,6 +508,7 @@ impl App {
             tab: self.tab.clone(),
             anim: self.anim,
             finder: self.finder,
+            quick: QUICK_KEYS.iter().zip(&self.quick).filter_map(|(k, id)| Some((k.to_string(), id.as_ref()?.0.clone()))).collect(),
         }
     }
 
@@ -480,17 +568,49 @@ impl App {
         self.tab = s.tab.clone();
         self.anim = s.anim;
         self.finder = s.finder;
+        for (i, k) in QUICK_KEYS.iter().enumerate() {
+            self.quick[i] = s.quick.get(&k.to_string()).map(|p| Id(p.clone()));
+        }
         self.last_saved = Some(s);
+        self.state_seen = state_mtime(path);
+    }
+
+    /// Take in quick switch slots another writer (the web GUI) saved since
+    /// this app last read or wrote the file, unless this app changed its own
+    /// slots since its last save (then its own are saved next).
+    pub fn sync_quick(&mut self) {
+        let Some(path) = self.state_path.as_ref().filter(|_| !self.state_kept) else { return };
+        let seen = state_mtime(path);
+        if seen.is_none() || seen == self.state_seen {
+            return;
+        }
+        self.state_seen = seen;
+        let Some(file) = read_saved(path) else { return };
+        // compared with what this app last saved (nothing saved yet: none)
+        let mine = self.saved().quick;
+        let base = self.last_saved.as_ref().map(|s| s.quick.clone()).unwrap_or_default();
+        if mine != base || base == file.quick {
+            return;
+        }
+        for (i, k) in QUICK_KEYS.iter().enumerate() {
+            self.quick[i] = file.quick.get(&k.to_string()).map(|p| Id(p.clone()));
+        }
+        match self.last_saved.as_mut() {
+            Some(last) => last.quick = file.quick,
+            None => self.last_saved = Some(file),
+        }
     }
 
     /// Save the sticky state when it changed.
     pub fn persist(&mut self) {
+        self.sync_quick();
         let now = self.saved();
         if self.last_saved.as_ref() == Some(&now) {
             return;
         }
         let Some(path) = self.state_path.as_ref().filter(|_| !self.state_kept) else { return };
         if actions::write_atomic(path, &serde_json::to_vec_pretty(&now).unwrap_or_default()).is_ok() {
+            self.state_seen = state_mtime(path);
             self.last_saved = Some(now);
         }
     }
@@ -524,6 +644,7 @@ impl App {
             fd.set_snapshot(&b.snap, &b.panes);
         }
         self.bundle = Some(b);
+        self.sync_quick();
         self.rebuild();
     }
 
@@ -1175,6 +1296,71 @@ impl App {
         None
     }
 
+    /// `#`: the next key gives the selected member a quick switch slot.
+    fn begin_mark(&mut self) {
+        match self.target() {
+            Target::Member(id) => {
+                self.notify(format!("Quick switch: 1-0 puts {id} in that slot, backspace takes it out, esc cancels"), st(mono::ACCENT));
+                self.marking = Some(id);
+            }
+            _ => self.notify("Quick switch: select a member row, then #", st(mono::WARN)),
+        }
+    }
+
+    /// The key after `#`: a digit sets the slot (the member leaves any other
+    /// slot; one already there is replaced), backspace or delete clears the
+    /// member's slot, anything else cancels.
+    fn mark_key(&mut self, id: Id, k: KeyEvent) -> Option<Effect> {
+        match k.code {
+            KeyCode::Char(c @ '0'..='9') if !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => {
+                let i = quick_slot(c);
+                for s in self.quick.iter_mut() {
+                    if s.as_ref() == Some(&id) {
+                        *s = None;
+                    }
+                }
+                self.quick[i] = Some(id.clone());
+                self.notify(format!("Quick switch {c}: {id}"), st(mono::BUSY));
+            }
+            KeyCode::Backspace | KeyCode::Delete => {
+                let had = self.quick.iter().any(|s| s.as_ref() == Some(&id));
+                for s in self.quick.iter_mut() {
+                    if s.as_ref() == Some(&id) {
+                        *s = None;
+                    }
+                }
+                let msg = if had { format!("Quick switch: {id} taken out") } else { format!("Quick switch: {id} has no slot") };
+                self.notify(msg, st(mono::COMMENT));
+            }
+            _ => self.notify("Quick switch: cancelled", st(mono::COMMENT)),
+        }
+        None
+    }
+
+    /// A digit: focus the pane of the member in that slot. An empty slot,
+    /// or a member that is not running in a pane, is ignored.
+    pub(crate) fn quick_jump(&mut self, slot: usize) -> Option<Effect> {
+        let b = self.bundle.as_ref()?;
+        let id = self.quick.get(slot)?.as_ref()?;
+        let m = actions::find_member(&b.snap, id)?;
+        let pane = actions::jump_target(b.mux_caps, m.pane.as_deref(), &b.panes).ok()?;
+        if !self.ctx.live {
+            self.notify(format!("demo data: would focus pane {}", pane.pane_id), st(mono::WARN));
+            return None;
+        }
+        match self.ctx.mux.focus_now(&pane) {
+            Ok(()) | Err(nimitz_mux::MuxError::Unfocused(_)) => {
+                actions::log(&self.ctx.env, "focus", &pane.pane_id);
+                if self.ctx.exit_after_jump {
+                    return Some(Effect::Quit);
+                }
+                self.notify(format!("Focused {}", pane.pane_id), st(mono::BUSY));
+            }
+            Err(e) => self.notify(format!("Could not focus {}: {e}", pane.pane_id), st(mono::ERROR)),
+        }
+        None
+    }
+
     /// `enter` on a row with a pane: focus it.
     fn jump(&mut self) -> Option<Effect> {
         let r = self.current()?.clone();
@@ -1271,6 +1457,11 @@ impl App {
         if ctrl && k.code == KeyCode::Char('c') {
             return Some(Effect::Quit);
         }
+        if self.modal.is_none() {
+            if let Some(id) = self.marking.take() {
+                return self.mark_key(id, k);
+            }
+        }
         if let Some(m) = self.modal.take() {
             return self.modal_key(m, k);
         }
@@ -1305,9 +1496,17 @@ impl App {
             (KeyCode::Char('q'), _) => return Some(Effect::Quit),
             (KeyCode::Tab, _) => self.step_tab(1),
             (KeyCode::BackTab, _) => self.step_tab(-1),
-            (KeyCode::Char(c @ '1'..='9'), false) if ((c as usize) - ('1' as usize)) < self.tabs().len() => {
-                self.show_tab(c as i64 - '1' as i64)
+            (KeyCode::Char(c @ '0'..='9'), _) if k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => {
+                // alt- or ctrl-1 .. 9 the first nine fleet tabs, 0 the tenth
+                // (inside Herdr only alt arrives intact: ctrl-1 is a plain 1,
+                // ctrl-3 an esc)
+                let i = if c == '0' { 9 } else { c as usize - '1' as usize };
+                if i < self.tabs().len() {
+                    self.show_tab(i as i64)
+                }
             }
+            (KeyCode::Char(c @ '0'..='9'), false) => return self.quick_jump(quick_slot(c)),
+            (KeyCode::Char('#'), _) => self.begin_mark(),
             (KeyCode::Char('j') | KeyCode::Down, _) => self.cursor = (self.cursor + 1).min(last),
             (KeyCode::Char('k') | KeyCode::Up, _) => self.cursor = self.cursor.saturating_sub(1),
             (KeyCode::Char('h') | KeyCode::Left, _) => self.fold(),

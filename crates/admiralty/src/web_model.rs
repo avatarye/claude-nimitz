@@ -31,6 +31,8 @@ pub struct Meta {
     pub ctx: HashMap<String, Ctx>,
     /// the usage limits (`usage::read_usage`); none: absent
     pub usage: Option<Usage>,
+    /// the quick switch slots, shared with the TUI (`1`..`0` → member path)
+    pub quick: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -57,6 +59,8 @@ pub struct Model {
     pub unassigned: Vec<StowView>,
     /// every issue, each once, worst first (`view::all_issues`)
     pub issues: Vec<IssueView>,
+    /// the quick switch slots, the TUI's own (`1`..`0` → member path)
+    pub quick: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -301,6 +305,7 @@ pub fn build(b: &Bundle, now: f64, meta: &Meta) -> Model {
         fleets,
         unassigned,
         issues: view::all_issues(snap).into_iter().map(issue).collect(),
+        quick: meta.quick.clone(),
     }
 }
 
@@ -516,7 +521,7 @@ mod tests {
         let mut b = fixtures::demo();
         crate::data::mark_panes(&mut b);
         let ctx = fixtures::demo_ctx(&b.snap);
-        build(&b, fixtures::NOW, &Meta { live: false, mode: "demo".into(), nimitz_version: Some("0.0.0".into()), ctx, usage: None })
+        build(&b, fixtures::NOW, &Meta { live: false, mode: "demo".into(), nimitz_version: Some("0.0.0".into()), ctx, usage: None, quick: Default::default() })
     }
 
     fn members(m: &Model) -> Vec<&MemberView> {

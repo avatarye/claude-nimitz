@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "expanded": {
+    "MAIN": true
+  },
+  "filter": "argos",
+  "fleet_states": [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "flagged_only": true,
+  "show_stowaways": true,
+  "tab": "MAIN",
+  "anim": false,
+  "finder": {
+    "pane_only": true,
+    "topic": false,
+    "no_stowaways": false,
+    "this_fleet": false,
+    "ships_only": false
+  }
+}

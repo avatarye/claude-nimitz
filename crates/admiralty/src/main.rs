@@ -239,6 +239,7 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
         nimitz_version: version,
         usage_file: live.then(|| admiralty::usage::usage_path(&user_env)),
         transcripts: live,
+        ui_state: live.then(|| vars.get("ADMIRALTY_STATE").map(PathBuf::from).unwrap_or_else(|| user_env.state.join("admiralty-ui.json"))),
     };
     let server = match web::start(cfg, make) {
         Ok(s) => s,

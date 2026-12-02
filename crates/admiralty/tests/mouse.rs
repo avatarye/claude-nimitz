@@ -64,10 +64,11 @@ fn a_click_selects_the_row_under_it() {
         let (x, y) = cell(&ls, "BOOM");
         assert!(click(&mut t.app, x, y).is_none());
         assert_eq!(id(&t.app), "M:MAIN/ARGOS/BOOM", "at {w}");
-        // anywhere on the row, the far end too
+        // anywhere on the row, the far end too (the list's: the quick switch list may sit on its right)
         goto(&mut t.app, "M:MAIN/ARGOS/BOLT");
         draw(&mut t.app, w, h);
-        click(&mut t.app, w - 1, y);
+        let quick = admiralty::render::quick_width(&t.app, w).unwrap_or(0);
+        click(&mut t.app, w - 1 - quick, y);
         assert_eq!(id(&t.app), "M:MAIN/ARGOS/BOOM", "at {w}");
         // a blank line or a border selects nothing
         let before = id(&t.app);

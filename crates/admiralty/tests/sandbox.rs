@@ -582,7 +582,9 @@ fn bug35_a_broken_config_is_a_red_frame_with_the_error_in_full() {
     let mut app = app_on(&w, TestMux::default());
     tab(&mut app, "MAIN");
     let buf = draw(&mut app, 200, 60);
-    let ls = lines(&buf);
+    // the list's own columns (the quick switch list sits on its right)
+    let list_w = 200 - admiralty::render::quick_width(&app, 200).unwrap_or(0) as usize;
+    let ls: Vec<String> = lines(&buf).iter().map(|l| l.chars().take(list_w).collect()).collect();
     assert!(ls[0].contains("MAIN") && ls.iter().any(|l| l.contains("ADMIRAL ")), "the fleet stays on screen");
     let y = ls.iter().position(|l| l.contains("ARGOS") && is_sq_bar(l)).expect("the squadron stays on screen");
     assert_eq!(buf[(1, y as u16)].bg, admiralty::theme::mono::ERROR, "its bar takes the error hue");

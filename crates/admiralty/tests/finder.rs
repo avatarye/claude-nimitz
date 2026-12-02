@@ -417,7 +417,7 @@ fn the_toggles_are_kept_across_finders_and_runs() {
     again.apply(world());
     assert_eq!(again.finder, want, "the next run");
     let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(t.dir.path().join("ui.json")).unwrap()).unwrap();
-    assert_eq!(saved["format"], 2);
+    assert_eq!(saved["format"], 3);
     assert_eq!(saved["finder"]["ships_only"], true);
     // an older state file (format 1, no toggles): the defaults
     let old = t.dir.path().join("old.json");

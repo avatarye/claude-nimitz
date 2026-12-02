@@ -851,7 +851,7 @@ Read tolerantly: `C/sessions/<pid>.json`, `C/jobs/<id>/state.json`,
 | needs | local | 2 | 1 |
 | own-pins | local | 1 | 1 |
 | held | local | 1 | 1 |
-| admiralty-ui | local | 2 | 1 |
+| admiralty-ui | local | 3 | 1 |
 | provider-records | local | 1 | 1 |
 
 - **Local runs are automatic:** `main::auto_migrate` calls

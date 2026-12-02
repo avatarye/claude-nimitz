@@ -68,6 +68,9 @@ pub struct Config {
     /// read each live session's transcript tail for its model and context
     /// (false: the demo's made-up figures, `fixtures::demo_ctx`, or none)
     pub transcripts: bool,
+    /// the TUI's state file, whose quick switch slots the page shares (none:
+    /// the slots live in this server only)
+    pub ui_state: Option<PathBuf>,
 }
 
 /// The latest model, and the refresh it came from.
@@ -96,6 +99,11 @@ struct Shared {
     plans: Mutex<HashMap<String, Planned>>,
     stop: AtomicBool,
     kick: Mutex<mpsc::Sender<()>>,
+    ui_state: Option<PathBuf>,
+    /// the slots when there is no state file (`ui_state` none)
+    quick_mem: Mutex<std::collections::BTreeMap<String, String>>,
+    /// one quick switch write at a time (each reads, changes and writes the file)
+    quick_write: Mutex<()>,
 }
 
 /// A running server; `shutdown` (or drop) stops it and removes the discovery file.
@@ -332,6 +340,13 @@ pub fn start(cfg: Config, make: SourceMaker) -> Result<Server, String> {
         plans: Mutex::new(HashMap::new()),
         stop: AtomicBool::new(false),
         kick: Mutex::new(kick_tx),
+        ui_state: cfg.ui_state.clone(),
+        quick_mem: Mutex::new(if cfg.mode == "demo" {
+            [("1", "MAIN/ARGOS/BOLT"), ("2", "MAIN/KITS/PIPELINE"), ("3", "MAIN/ARGOS")].into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        } else {
+            Default::default()
+        }),
+        quick_write: Mutex::new(()),
     });
     let version = Arc::new(Mutex::new(cfg.nimitz_version.clone()));
     if cfg.live && cfg.nimitz_version.is_none() {
@@ -362,7 +377,7 @@ pub fn start(cfg: Config, make: SourceMaker) -> Result<Server, String> {
                     let ctx = if transcripts { ctxs.load(&env, &b.snap) } else { HashMap::new() };
                     (ctx, usage_file.as_ref().map(|p| crate::usage::read_usage(p, now)))
                 };
-                let meta = Meta { live, mode: mode.clone(), nimitz_version: version.lock().unwrap_or_else(|p| p.into_inner()).clone(), ctx, usage };
+                let meta = Meta { live, mode: mode.clone(), nimitz_version: version.lock().unwrap_or_else(|p| p.into_inner()).clone(), ctx, usage, quick: quick_now(&sh) };
                 let model = web_model::build(&b, now, &meta);
                 let text = serde_json::to_string(&model).unwrap_or_else(|e| json!({"error": e.to_string()}).to_string());
                 {
@@ -537,7 +552,7 @@ fn handle(sh: &Shared, mut req: Request) {
             send(req, 200, "application/json; charset=utf-8", json.to_string());
         }
         (Method::Get, "/api/events") => events(sh, req),
-        (Method::Post, "/api/act" | "/api/message" | "/api/jump") => {
+        (Method::Post, "/api/act" | "/api/message" | "/api/jump" | "/api/quick") => {
             let mut body = String::new();
             if req.as_reader().take(MAX_BODY + 1).read_to_string(&mut body).is_err() || body.len() as u64 > MAX_BODY {
                 return err(req, 413, "body too large or not UTF-8");
@@ -549,11 +564,12 @@ fn handle(sh: &Shared, mut req: Request) {
             let (code, out) = match path.as_str() {
                 "/api/act" => act(sh, &v),
                 "/api/message" => message(sh, &v),
+                "/api/quick" => quick(sh, &v),
                 _ => jump(sh, &v),
             };
             send_json(req, code, &out);
         }
-        (_, "/api/model" | "/api/events" | "/api/act" | "/api/message" | "/api/jump") => err(req, 405, "method not allowed"),
+        (_, "/api/model" | "/api/events" | "/api/act" | "/api/message" | "/api/jump" | "/api/quick") => err(req, 405, "method not allowed"),
         _ => err(req, 404, "not found"),
     }
 }
@@ -610,6 +626,66 @@ fn ctx(sh: &Shared) -> Ctx {
 
 fn kick(sh: &Shared) {
     let _ = sh.kick.lock().map(|k| k.send(()));
+}
+
+/// The quick switch slots now: the TUI's state file's, else this server's.
+fn quick_now(sh: &Shared) -> std::collections::BTreeMap<String, String> {
+    match &sh.ui_state {
+        Some(p) => crate::app::read_quick(p).unwrap_or_default(),
+        None => sh.quick_mem.lock().unwrap_or_else(|p| p.into_inner()).clone(),
+    }
+}
+
+/// `POST /api/quick {slot, member}`: put a member in a quick switch slot
+/// (`1`..`9`, `0`), or empty it (`member: null`); the member leaves any
+/// other slot. Written to the TUI's state file, so both share the slots.
+fn quick(sh: &Shared, v: &Value) -> (u16, Value) {
+    let fail = |code: u16, e: String| (code, json!({"ok": false, "error": e}));
+    let Some(slot) =
+        v.get("slot").and_then(Value::as_str).and_then(|s| s.chars().next().filter(|_| s.len() == 1)).filter(|c| crate::app::QUICK_KEYS.contains(c))
+    else {
+        return fail(400, "slot: 1 to 9, or 0".into());
+    };
+    let member = match v.get("member") {
+        None | Some(Value::Null) => None,
+        Some(m) => match m.as_str().map(parse_target) {
+            Some(Ok(Target::Member(id))) => Some(id),
+            _ => return fail(400, "member: a member path, or null to empty the slot".into()),
+        },
+    };
+    if let Some(id) = &member {
+        if !bundle(sh).is_some_and(|b| actions::find_member(&b.snap, id).is_some()) {
+            return fail(404, format!("{id} is not in the fleets"));
+        }
+    }
+    let m = member.as_ref().map(|i| i.0.as_str());
+    let slots = match &sh.ui_state {
+        Some(p) => {
+            let written = {
+                let _one = sh.quick_write.lock().unwrap_or_else(|p| p.into_inner());
+                crate::app::write_quick(p, slot, m)
+            };
+            match written {
+                Ok(q) => q,
+                Err(e) => return fail(409, e),
+            }
+        }
+        None => {
+            let mut q = sh.quick_mem.lock().unwrap_or_else(|p| p.into_inner());
+            match m {
+                Some(m) => {
+                    q.retain(|_, p| p != m);
+                    q.insert(slot.to_string(), m.to_string());
+                }
+                None => {
+                    q.remove(&slot.to_string());
+                }
+            }
+            q.clone()
+        }
+    };
+    kick(sh);
+    (200, json!({"ok": true, "quick": slots}))
 }
 
 /// The plan for `act` on `target`, chosen as the TUI's `start_act` does:
@@ -811,6 +887,9 @@ mod tests {
             plans: Mutex::new(HashMap::new()),
             stop: AtomicBool::new(false),
             kick: Mutex::new(tx),
+            ui_state: None,
+            quick_mem: Default::default(),
+            quick_write: Mutex::new(()),
         }
     }
 

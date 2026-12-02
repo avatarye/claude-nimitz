@@ -153,7 +153,7 @@ pub static ARTIFACTS: &[Artifact] = &[
     Artifact { name: "inbox-records", path: "S/inbox/*.json", scope: Scope::Local, current: 1, oldest: 1, kept: Kept::Manifest, steps: &[], find: inbox_dir, wanted: None, lift: None },
     Artifact { name: "needs", path: "S/needs/*.json", scope: Scope::Local, current: 2, oldest: 1, kept: Kept::Manifest, steps: NEEDS_STEPS, find: needs_dir, wanted: None, lift: None },
     Artifact { name: "own-pins", path: "S/pins.json", scope: Scope::Local, current: 1, oldest: 1, kept: Kept::Manifest, steps: &[], find: pins_file, wanted: None, lift: None },
-    Artifact { name: "admiralty-ui", path: "S/admiralty-ui.json", scope: Scope::Local, current: 2, oldest: 1, kept: Kept::Json("format"), steps: ADMIRALTY_UI_STEPS, find: admiralty_ui, wanted: None, lift: None },
+    Artifact { name: "admiralty-ui", path: "S/admiralty-ui.json", scope: Scope::Local, current: 3, oldest: 1, kept: Kept::Json("format"), steps: ADMIRALTY_UI_STEPS, find: admiralty_ui, wanted: None, lift: None },
     Artifact { name: "machines", path: "H/machines.toml", scope: Scope::Shared, current: 1, oldest: 1, kept: Kept::Toml("format"), steps: &[], find: machines_file, wanted: None, lift: None },
     Artifact { name: "provider-records", path: "S/provider/sessions/*.json", scope: Scope::Local, current: 1, oldest: 1, kept: Kept::Manifest, steps: &[], find: provider_dir, wanted: None, lift: None },
     Artifact { name: "held", path: "S/held.json", scope: Scope::Local, current: 1, oldest: 1, kept: Kept::Manifest, steps: &[], find: held_file, wanted: None, lift: None },
@@ -229,14 +229,32 @@ static ADMIRALTY_UI_STEPS: &[Step] = &[Step {
     summary: "format 2 (the finder's toggles, optional: absent, the defaults); every other key as it was",
     min_nimitz: None,
     apply: Apply::Bytes(admiralty_ui_1_2),
+}, Step {
+    artifact: "admiralty-ui",
+    from: 2,
+    to: 3,
+    scope: Scope::Local,
+    summary: "format 3 (the quick switch slots, optional: absent, none); every other key as it was",
+    min_nimitz: None,
+    apply: Apply::Bytes(admiralty_ui_2_3),
 }];
 
 /// `admiralty-ui` 1 -> 2: `"format": 2` (the finder's toggles are optional);
 /// every other key as it was.
 pub fn admiralty_ui_1_2(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    stamp_admiralty_ui(bytes, 2)
+}
+
+/// `admiralty-ui` 2 -> 3: `"format": 3` (the quick switch slots are
+/// optional); every other key as it was.
+pub fn admiralty_ui_2_3(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    stamp_admiralty_ui(bytes, 3)
+}
+
+fn stamp_admiralty_ui(bytes: &[u8], format: u32) -> Result<Vec<u8>, String> {
     let v: Value = serde_json::from_slice(bytes).map_err(|e| format!("does not parse: {e}"))?;
     let Value::Object(mut m) = v else { return Err("not a JSON object".into()) };
-    m.insert("format".into(), Value::from(2));
+    m.insert("format".into(), Value::from(format));
     serde_json::to_vec_pretty(&Value::Object(m)).map_err(|e| e.to_string())
 }
 
@@ -1642,6 +1660,19 @@ mod tests {
         old["format"] = Value::from(2);
         assert_eq!(old, new);
         assert_eq!(admiralty_ui_1_2(&v2).unwrap(), v2, "idempotent");
+    }
+
+    #[test]
+    fn admiralty_ui_2_3_stamps_format_3_and_keeps_every_key() {
+        let v2 = fixture("admiralty-ui/v2.json");
+        let a = artifact("admiralty-ui").unwrap();
+        assert_eq!(a.version_of(&v2), Some(2));
+        let v3 = admiralty_ui_2_3(&v2).unwrap();
+        assert_eq!(a.version_of(&v3), Some(3));
+        let (mut old, new): (Value, Value) = (serde_json::from_slice(&v2).unwrap(), serde_json::from_slice(&v3).unwrap());
+        old["format"] = Value::from(3);
+        assert_eq!(old, new);
+        assert_eq!(admiralty_ui_2_3(&v3).unwrap(), v3, "idempotent");
     }
 
     #[test]

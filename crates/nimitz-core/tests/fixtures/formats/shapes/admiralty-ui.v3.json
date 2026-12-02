@@ -18,5 +18,6 @@
     "no_stowaways": true,
     "this_fleet": true,
     "ships_only": true
-  }
+  },
+  "quick": {}
 }

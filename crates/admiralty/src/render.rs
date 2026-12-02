@@ -123,8 +123,17 @@ pub fn draw(app: &mut App, f: &mut Frame) {
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1), Constraint::Length(1)]).areas(area);
     f.render_widget(Paragraph::new(top_line(app, top.width as usize)).style(Style::new().bg(mono::BG_HI)), top);
     f.render_widget(Paragraph::new(tab_line(app, tabs.width as usize)).style(Style::new().bg(mono::BG)), tabs);
-    // the list takes the whole body (a row's detail is under `x`)
-    draw_list(app, f, body);
+    // the list takes the body (a row's detail is under `x`); the quick switch
+    // list sits on its right while the list keeps room enough
+    let list_area = match quick_width(app, body.width) {
+        Some(w) => {
+            let [list, quick] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(w)]).areas(body);
+            draw_quick(app, f, quick);
+            list
+        }
+        None => body,
+    };
+    draw_list(app, f, list_area);
     f.render_widget(Paragraph::new(bottom_line(app, bottom.width as usize)).style(Style::new().bg(mono::BG_HI)), bottom);
     match &app.modal {
         Some(Modal::Help { scroll }) => draw_help(app, f, area, body, *scroll),
@@ -453,6 +462,67 @@ fn ago(secs: f64) -> String {
         60..3600 => format!("{}m", s / 60),
         _ => format!("{}h", s / 3600),
     }
+}
+
+/// The list keeps at least this many columns beside the quick switch list.
+pub const QUICK_LIST_MIN: u16 = 80;
+
+/// The quick switch list's width (its longest path, between 18 and 44
+/// columns), or `None` when no slot is filled or the body is too narrow
+/// for it and the list.
+pub fn quick_width(app: &App, body: u16) -> Option<u16> {
+    if app.quick.iter().all(Option::is_none) {
+        return None;
+    }
+    let longest = app.quick.iter().flatten().map(|id| id.0.width()).max().unwrap_or(10);
+    // `│ 1 ◆ PATH │`
+    let w = (longest as u16 + 8).clamp(18, 44);
+    (body >= QUICK_LIST_MIN + w).then_some(w)
+}
+
+/// One slot: its key, then the member's icon and full path in the member
+/// rows' name style (needs you, live, else its status's colour).
+fn quick_line(app: &App, key: char, id: Option<&nimitz_core::Id>, width: usize) -> Line<'static> {
+    let Some(id) = id else {
+        return Line::styled(format!(" {key}"), st(mono::FAINT));
+    };
+    let member = app.bundle.as_ref().and_then(|b| crate::actions::find_member(&b.snap, id));
+    let style = match member {
+        Some(m) if m.status == nimitz_core::Status::NeedsYou => bold(mono::NEEDS),
+        Some(m) if m.session.as_ref().is_some_and(|s| s.pid.is_some()) => bold(mono::STRONG),
+        Some(m) => st(crate::theme::status_color(m.status)),
+        None => st(mono::FAINT),
+    };
+    let icon = app.icons.role(id.role());
+    let room = width.saturating_sub(5 + icon.width());
+    Line::from(vec![
+        Span::styled(format!(" {key} "), bold(mono::ACCENT)),
+        Span::styled(format!("{icon} "), style),
+        Span::styled(crate::frames::truncate(&id.0, room), style),
+    ])
+}
+
+fn draw_quick(app: &App, f: &mut Frame, area: Rect) {
+    // its first row blank, as the list's
+    let area = Rect { y: area.y + 1, height: area.height.saturating_sub(1).min(12), ..area };
+    // marking: the next key picks a slot (the toast names the member)
+    let (title, color) = match &app.marking {
+        Some(_) => (" press 1-0 ".to_string(), mono::ACCENT),
+        None => (" quick ".to_string(), mono::LINE),
+    };
+    let block = Block::bordered()
+        .border_type(BorderType::Rounded)
+        .border_style(st(color))
+        .title(Span::styled(title, bold(if app.marking.is_some() { mono::ACCENT } else { mono::SOFT })));
+    let inner = block.inner(area);
+    let lines: Vec<Line> =
+        crate::app::QUICK_KEYS.iter().zip(&app.quick).map(|(k, id)| quick_line(app, *k, id.as_ref(), inner.width as usize)).collect();
+    let mut hits = app.hits.borrow_mut();
+    for i in 0..(inner.height as usize).min(lines.len()) {
+        hits.quick(Rect { y: inner.y + i as u16, height: 1, ..inner }, i);
+    }
+    drop(hits);
+    f.render_widget(Paragraph::new(lines).block(block), area);
 }
 
 fn draw_list(app: &mut App, f: &mut Frame, area: Rect) {

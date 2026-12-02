@@ -41,6 +41,7 @@ fn demo_server(home: &std::path::Path) -> web::Server {
         nimitz_version: Some("0.0.0".into()),
         usage_file: None,
         transcripts: false,
+        ui_state: None,
     };
     web::start(cfg, Box::new(|| Box::new(FixtureSource { bundle: fixtures::demo() }) as Box<dyn DataSource>)).expect("the server starts")
 }
@@ -92,6 +93,19 @@ fn serve_demo_on_a_free_port() {
     assert_eq!(http(port, "GET", "/api/act", &host, &auth, "").0, 405);
     assert_eq!(http(port, "POST", "/api/act", &host, &auth, "not json").0, 400);
     assert_eq!(http(port, "GET", "/nope", &host, &[], "").0, 404);
+    // the quick switch: the demo's slots in the model; a slot set, a member moved, a slot emptied, bad input refused
+    assert_eq!(m["quick"]["1"], "MAIN/ARGOS/BOLT");
+    let (code, q) = http(port, "POST", "/api/quick", &host, &auth, r#"{"slot":"0","member":"MAIN/ARGOS/BOLT"}"#);
+    assert_eq!(code, 200, "{q}");
+    let q: serde_json::Value = serde_json::from_str(&q).unwrap();
+    assert_eq!(q["quick"]["0"], "MAIN/ARGOS/BOLT");
+    assert!(q["quick"].get("1").is_none(), "the member left its other slot: {q}");
+    let (code, q) = http(port, "POST", "/api/quick", &host, &auth, r#"{"slot":"0","member":null}"#);
+    assert_eq!(code, 200, "{q}");
+    assert!(serde_json::from_str::<serde_json::Value>(&q).unwrap()["quick"].get("0").is_none());
+    assert_eq!(http(port, "POST", "/api/quick", &host, &auth, r#"{"slot":"x","member":null}"#).0, 400);
+    assert_eq!(http(port, "POST", "/api/quick", &host, &auth, r#"{"slot":"4","member":"MAIN/NOPE/NONE"}"#).0, 404);
+    assert_eq!(http(port, "GET", "/api/quick", &host, &auth, "").0, 405);
 
     // the event stream: the model first
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -158,4 +172,26 @@ fn the_serve_command_runs_and_cleans_up() {
     let status = child.wait().unwrap();
     assert!(status.success(), "{status}");
     assert!(!disc.exists(), "the discovery file is removed on SIGTERM");
+}
+
+#[test]
+fn quick_slots_written_for_the_page_keep_the_rest_of_the_tui_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("admiralty-ui.json");
+    // none yet: a file the TUI reads as its own, with its defaults
+    let q = admiralty::app::write_quick(&p, '2', Some("MAIN/ARGOS/BOLT")).unwrap();
+    assert_eq!(q.get("2").map(String::as_str), Some("MAIN/ARGOS/BOLT"));
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+    assert_eq!(v["show_stowaways"], true);
+    assert_eq!(v["anim"], true);
+    // a second slot, the rest kept; the member moves
+    let mut v2 = v.clone();
+    v2["filter"] = "bolt".into();
+    std::fs::write(&p, serde_json::to_vec(&v2).unwrap()).unwrap();
+    let q = admiralty::app::write_quick(&p, '0', Some("MAIN/ARGOS/BOLT")).unwrap();
+    assert!(q.get("2").is_none() && q.get("0").is_some(), "{q:?}");
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+    assert_eq!(v["filter"], "bolt");
+    assert_eq!(admiralty::app::read_quick(&p).unwrap().get("0").map(String::as_str), Some("MAIN/ARGOS/BOLT"));
+    assert!(admiralty::app::write_quick(&p, 'x', None).is_err());
 }
