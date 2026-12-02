@@ -166,12 +166,12 @@ svg.ic,.ib svg,.btn svg{fill:none}
   background:var(--sb);border:1px solid var(--sk);box-shadow:inset 0 1px 0 rgba(248,248,242,.05);color:var(--fg1);cursor:pointer;overflow:hidden;
   -webkit-backdrop-filter:blur(2px) saturate(1.15);backdrop-filter:blur(2px) saturate(1.15);
   transition:background-color 300ms var(--ease),border-color 300ms var(--ease),height 300ms var(--ease-in),transform 150ms var(--ease)}
-.node{--sb:var(--s-idle);--sk:var(--s-idle-line)}
-.node[data-st=needs]{--sb:var(--s-needs);--sk:var(--s-needs-line)}
-.node[data-st=busy]{--sb:var(--s-busy);--sk:var(--s-busy-line)}
-.node[data-st=error]{--sb:var(--s-error);--sk:var(--s-error-line)}
-.node[data-st=warn]{--sb:var(--s-warn);--sk:var(--s-warn-line)}
-.node[data-st=stopped]{--sb:var(--s-off);--sk:var(--s-off-line)}
+:is(.node,.qrow,.qd){--sb:var(--s-idle);--sk:var(--s-idle-line)}
+:is(.node,.qrow,.qd)[data-st=needs]{--sb:var(--s-needs);--sk:var(--s-needs-line)}
+:is(.node,.qrow,.qd)[data-st=busy]{--sb:var(--s-busy);--sk:var(--s-busy-line)}
+:is(.node,.qrow,.qd)[data-st=error]{--sb:var(--s-error);--sk:var(--s-error-line)}
+:is(.node,.qrow,.qd)[data-st=warn]{--sb:var(--s-warn);--sk:var(--s-warn-line)}
+:is(.node,.qrow,.qd)[data-st=stopped]{--sb:var(--s-off);--sk:var(--s-off-line)}
 .rk-stow>.node-in>.card>.row{border-style:dashed}
 .card.dead>.row{height:var(--off-h);border-radius:calc(var(--off-h) / 2)}
 .row:hover{transform:translateY(calc(-1 * var(--s1,1px)));background-image:linear-gradient(rgba(248,248,242,.05),rgba(248,248,242,.05));border-color:color-mix(in srgb,var(--sk) 55%,#F8F8F2)}
@@ -395,6 +395,30 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .fbar.shut .ftog svg{transform:rotate(180deg)}
 .fbar:not(.shut) .ftog{top:7px}
 
+/* ---------- the quick switch: above the filters, collapsible; one capsule row per filled slot ---------- */
+.qbar{flex:none;position:relative;z-index:5;background:var(--bar);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--stroke3)}
+.qsum{display:flex;align-items:center;gap:5px;width:100%;height:26px;padding:0 35px 0 10px;font:400 10px/13px var(--sans);color:var(--fg2);white-space:nowrap;overflow:hidden;text-align:left}
+.qsum .fsl{font-weight:600;color:var(--fg1)}
+.qsum:hover{color:var(--fg1)}
+.qdots{display:none;gap:2px;margin-left:5px}
+.qbar.shut .qdots{display:flex}
+.qd{width:13px;height:13px;border-radius:50%;font:600 9.5px/13px var(--sans);font-style:normal;text-align:center;background:var(--sb);color:var(--fg1);box-shadow:inset 0 0 0 1px var(--sk)}
+.qbar .ftog{top:3px}
+.qbar .ftog svg{transform:rotate(180deg)}
+.qbar.shut .ftog svg{transform:none}
+.qlist{list-style:none;margin:0;padding:0 10px 6px;display:flex;flex-direction:column;gap:var(--s3,3px)}
+.qempty{font-size:10px;color:var(--fg3);padding:2px 2px 0}
+.qli{position:relative}
+.qrow{display:flex;align-items:center;gap:var(--s8,8px);width:100%;height:var(--s26,26px);padding:0 30px 0 3px;border-radius:13px;background:var(--sb);color:var(--fg1);border:1px solid var(--sk);text-align:left;font:600 11.5px/16px var(--sans)}
+.qrow:hover{background-image:linear-gradient(rgba(248,248,242,.05),rgba(248,248,242,.05));border-color:color-mix(in srgb,var(--sk) 55%,#F8F8F2)}
+.qrow .bx{width:18px;height:18px;flex:none}
+.qk{flex:none;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;font:600 10px/1 var(--mono);background:rgba(26,27,23,.55);box-shadow:inset 0 0 0 1px rgba(248,248,242,.22)}
+.qp{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qrow .sst{flex:none}
+.qrm{position:absolute;top:var(--s4,4px);right:var(--s4,4px);width:var(--s18,18px);height:var(--s18,18px);display:grid;place-items:center;border-radius:50%;color:var(--fg2);opacity:.7;z-index:1}
+.qrm svg{width:10px;height:10px}
+.qrm:hover,.qrm:focus-visible{opacity:1;color:var(--fg1);background:rgba(248,248,242,.12)}
+
 /* ---------- the status bar ---------- */
 .sbar{flex:none;display:flex;align-items:center;gap:8px;height:19px;padding:0 10px;background:var(--bar);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--stroke3);font:400 10px/13px var(--sans);color:var(--fg3);white-space:nowrap;position:relative;z-index:5}
 .sscroll{flex:1;min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 13px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 13px),transparent)}
@@ -602,6 +626,13 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
     </div></div></div>
     <ul class="tree" id="tree"></ul>
    </main>
+
+   <!-- the quick switch: ten slots, 1 to 0 (the TUI's), above the filters; collapsible, kept in localStorage -->
+   <section class="qbar" id="qbar" aria-label="Quick switch">
+    <button class="qsum" id="qsum" data-act="quick" title="Show or hide the quick switch"><span class="fsl">quick</span><span id="qsumt"></span><span class="qdots" id="qdots"></span></button>
+    <div class="fold f-qs on"><div><ul class="qlist" id="qlist"></ul></div></div>
+    <button class="ftog qtog" id="qtog" data-act="quick" aria-expanded="true" aria-controls="qbar"><svg aria-hidden="true"><use href="#g-chev"/></svg></button>
+   </section>
 
    <!-- the filter row: above the status bar, collapsible to a one-line summary (kept in localStorage) -->
    <section class="fbar" id="fbar" aria-label="Filters">
@@ -1143,7 +1174,7 @@ function paint(){
     setFold(n.q.ask,askOn);el.classList.toggle('ext',open||askOn);
     n.q.card.title=n.mode==='stub'?'Show '+d.name:'';
   });
-  layoutRibs();fitRows();
+  layoutRibs();fitRows();paintQuick();
   // header and controls
   paintToggles();
   const shownF=shownFleets(),here=shownF.flatMap(allMembers).filter(m=>m.state==='needs').length;
@@ -1303,7 +1334,7 @@ function paintStatus(){
 /* a fresh model: patch the nodes in place when the tree has the same shape (so CSS animates the change), else rebuild */
 function take(model){
   if(!model||model.schema!==1){problem='<b>This page and the server disagree.</b>Reload the page after updating admiralty.';paint();return;}
-  M=model;problem='';U=usageOf(model.usage,model.now);paintUsage();
+  M=model;problem='';quick=Object.assign({},model.quick||{});U=usageOf(model.usage,model.now);paintUsage();
   const next=fleetsOf(model),sig=sigOf(next),same=sig===sigOf(FLEETS)&&Object.keys(N).length;
   const before={};Object.values(N).forEach(n=>{if(n.member)before[n.d.id]=n.d.state;});
   FL=Object.keys(next);
@@ -1367,6 +1398,32 @@ app.addEventListener('click',e=>{
   /* a click on the box is enter: jump to its pane (none: fold a commodore or a crewed ship, or open it) */
   if(t.closest('.row')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else{CUR=n.d.id;markCur(false);keyEnter();}}
 });
+/* ---- the quick switch: ten slots, 1 to 0 (the TUI's): a digit jumps to the slot's pane; # then a digit fills it ---- */
+const SLOTS=['1','2','3','4','5','6','7','8','9','0'];
+/* the slots are the TUI's (its state file), shared through the model and /api/quick */
+let quick=MOCK?{'1':'bolt','2':'pipeline','3':'argos'}:{},quickOpen=true,marking=false;
+const slotMember=k=>{const id=quick[k],n=id&&N[id];return n&&n.member?n.d:null;};
+function paintQuick(){
+  const filled=SLOTS.filter(k=>slotMember(k));
+  $('#qlist').innerHTML=filled.map(k=>{const d=slotMember(k),st=ST[d.state]||ST.idle,path=d.rank==='stow'?d.name:d.target;
+    return `<li class="qli"><button class="qrow" data-slot="${k}" data-st="${st[0]}" title="${esc(path)}: ${esc(st[1])}${d.age?', '+esc(d.age):''} (key ${k})"><kbd class="qk">${k}</kbd>${bx(d.rank)}<span class="qp">${esc(path)}</span><span class="sst st-${st[0]}" title="${esc(st[1])}"><i class="dot"></i></span></button><button class="qrm" data-unslot="${k}" title="Remove ${esc(path)} from quick ${k}" aria-label="Remove from quick ${k}">${ico('g-x')}</button></li>`;}).join('');
+  if(!filled.length)$('#qlist').innerHTML='<li class="qempty">No slots yet: select a member, then # and a digit (1 to 0).</li>';
+  $('#qsumt').textContent=' · '+(filled.length||'empty');
+  $('#qdots').innerHTML=filled.map(k=>`<i class="qd" data-st="${(ST[slotMember(k).state]||ST.idle)[0]}" title="${k}: ${esc(slotMember(k).name)}">${k}</i>`).join('');
+}
+function setQuick(open){quickOpen=!!open;setFold($('#qbar .f-qs'),quickOpen);$('#qbar').classList.toggle('shut',!quickOpen);
+  const t=$('#qtog');t.setAttribute('aria-expanded',quickOpen);t.title=quickOpen?'Hide the quick switch':'Show the quick switch';t.setAttribute('aria-label',t.title);store.set('quickOpen',quickOpen);}
+function quickJump(k){if(marking)return quickMark(k);const d=slotMember(k);if(!d)return toast('quick '+k+': empty (# then '+k+' puts the selected member there)');jumpTo(d);}
+function quickMark(k){marking=false;const d=curMember();
+  if(k==='Backspace'){const s=d&&SLOTS.find(x=>quick[x]===d.id);if(!s)return toast('quick: '+(d?d.name+' has no slot':'select a member first'));delete quick[s];paintQuick();setSlot(s,null,'quick '+s+': emptied');return;}
+  if(!d)return toast('quick: select a member first',true);
+  if(d.rank==='stow')return toast('quick: only fleet members take a slot',true);
+  SLOTS.forEach(x=>{if(quick[x]===d.id)delete quick[x];});quick[k]=d.id;paintQuick();setSlot(k,d.id,'quick '+k+': '+d.target);}
+/* saved to the TUI's state file; the model that follows carries the slots back (the demo page keeps them here) */
+async function setSlot(k,id,ok){if(MOCK)return toast(ok);
+  const r=await api('/api/quick',{slot:k,member:id}).catch(e=>({ok:false,error:'Admiralty did not answer: '+e.message}));
+  if(r.ok){if(r.quick)quick=r.quick;paintQuick();toast(ok);}else{toast(r.error||'quick: not saved',true);if(M)quick=Object.assign({},M.quick||{});paintQuick();}}
+function quickRemove(k){if(!quick[k])return;delete quick[k];paintQuick();setSlot(k,null,'quick '+k+': emptied');}
 let filtersOpen=true;
 function setFilters(open){filtersOpen=!!open;setFold($('#fbar .f-chips'),filtersOpen);setFold($('#fbar .f-sum'),!filtersOpen);$('#fbar').classList.toggle('shut',!filtersOpen);
   const t=$('#ftog');t.setAttribute('aria-expanded',filtersOpen);t.title=filtersOpen?'Hide the filters':'Show the filters';t.setAttribute('aria-label',t.title);$('#fsum').setAttribute('aria-expanded',filtersOpen);store.set('filters',filtersOpen);}
@@ -1375,6 +1432,11 @@ function fitRows(){const body=$('#body'),tree=$('#tree');if(!body||!tree)return;
   const over=()=>$$('.row',tree).reduce((m,row)=>row.offsetParent&&row.clientWidth?Math.max(m,row.scrollWidth-row.clientWidth):m,0);
   let d=over();for(const c of['d1','d2','d3']){if(d<=0)break;body.classList.add(c);d=over();}}
 function toggleOpen(n){const id=n.d.id;if(S.open.has(id))S.open.delete(id);else{S.open.clear();S.open.add(id);if(DUR)setTimeout(()=>n.q.card.scrollIntoView({block:'nearest',behavior:'smooth'}),DUR+20);}paint();}
+app.addEventListener('click',e=>{
+  const u=e.target.closest('[data-unslot]');if(u){e.stopPropagation();return quickRemove(u.dataset.unslot);}
+  const sl=e.target.closest('[data-slot]');if(sl){e.stopPropagation();return quickJump(sl.dataset.slot);}
+  if(e.target.closest('[data-act=quick]')){e.stopPropagation();setQuick(!quickOpen);}
+},true);
 app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,inp=$('input',f),v=inp.value.trim();if(!v)return;const n=N[f.closest('.node').dataset.id];
   if(f.classList.contains('answer'))answer(n.d,v);else if(await sendMessage(n.d,v)){inp.value='';setFold($('.f-msg',n.el),false);}});
 $('#palq').addEventListener('input',()=>{palSel=0;renderPal();});
@@ -1621,7 +1683,9 @@ function openHelp(){openList({title:'Keys',help:true,items:KEYS.map(k=>({label:k
 /* the key table: label and help for ?, and what each key does */
 const KEYS=[
   {label:'tab / shift-tab',help:'next / previous fleet tab (unassigned stowaways ride with the first fleet)',keys:{Tab:()=>fleetStep(1),'S-Tab':()=>fleetStep(-1)}},
-  {label:'1 - 9',help:'fleet tab N',keys:Object.fromEntries([1,2,3,4,5,6,7,8,9].map(i=>[String(i),()=>FL[i-1]&&switchFleet(FL[i-1])]))},
+  {label:'alt-1 - 0',help:'fleet tab N',keys:Object.fromEntries([1,2,3,4,5,6,7,8,9,0].map(i=>['A-'+i,()=>{const f=FL[(i+9)%10];if(f)switchFleet(f);}]))},
+  {label:'1 - 0',help:'quick switch: jump to the pane of the member in that slot (a click on the slot too; its x takes the member out)',keys:Object.fromEntries(['1','2','3','4','5','6','7','8','9','0'].map(k=>[k,()=>quickJump(k)]))},
+  {label:'# then 1 - 0',help:'put the selected member in that quick switch slot (# then backspace: take it out)',keys:{'#':()=>{marking=true;toast('quick: press 1 .. 0 for the slot (backspace takes it out)');},Backspace:()=>{if(marking)quickMark('Backspace');}}},
   {label:'j / k  (or down / up)',help:'down / up',keys:{j:()=>moveCur(1),ArrowDown:()=>moveCur(1),k:()=>moveCur(-1),ArrowUp:()=>moveCur(-1)}},
   {label:'h / l  (or left / right)',help:'fold or go to parent / unfold or go to first child',keys:{h:keyH,ArrowLeft:keyH,l:keyL,ArrowRight:keyL}},
   {label:'gg / G',help:'top / bottom',keys:{G:()=>{const r=rows();if(r.length)setCur(r[r.length-1].id);}}},
@@ -1655,6 +1719,7 @@ const KEYS=[
 const KEYMAP={};KEYS.forEach(k=>Object.assign(KEYMAP,k.keys));
 function fleetStep(dir){if(!FL.length)return;const i=FL.indexOf(curFleet());switchFleet(FL[(i+dir+FL.length)%FL.length]);markCur(true);}
 function keyToken(e){
+  if(e.altKey&&!e.metaKey&&!e.ctrlKey&&/^Digit\d$/.test(e.code||''))return 'A-'+e.code.slice(5);   /* alt and a digit: a fleet tab */
   if(e.metaKey||e.altKey)return null;
   let k=e.key;if(k===' ')k='Space';
   if(e.ctrlKey)return k.length===1?'C-'+k.toLowerCase():null;
@@ -1692,6 +1757,7 @@ document.addEventListener('keydown',e=>{
   if(tok==='Escape'){e.preventDefault();return escape();}
   if(tok==='g'){e.preventDefault();if(Date.now()-pendingG<700){pendingG=0;const r=rows();if(r.length)setCur(r[0].id);}else pendingG=Date.now();return;}
   pendingG=0;
+  if(marking&&!/^[0-9]$/.test(tok)&&tok!=='Backspace'&&tok!=='#'){marking=false;if(tok!=='Escape')toast('quick: cancelled');}
   const fn=KEYMAP[tok];if(!fn)return;
   e.preventDefault();
   if(!CUR)markCur(false);
@@ -1746,6 +1812,7 @@ buildToggles();if(S.f.q)$('#q').value=S.f.q;
 $('.hd1').appendChild($('#tsearch'));
 $('#trow').appendChild($('#hid'));   /* 'N hidden' is the last chip, in the same flow */
 setFilters(P.get('filters')?P.get('filters')!=='closed':store.get('filters',true));
+setQuick(P.get('quick')?P.get('quick')!=='closed':store.get('quickOpen',true));
 closeMenu();
 buildFleet();
 if(MOCK&&P.get('answered'))P.get('answered').split(',').forEach(id=>{const n=N[id];if(n){n.d.state='busy';n.d.ask=null;n.d.topic='Carrying on';sync(n);}});
@@ -1753,7 +1820,7 @@ paint();
 new ResizeObserver(()=>app.style.setProperty('--hd-h',$('#hd').offsetHeight+'px')).observe($('#hd'));
 new ResizeObserver(()=>layoutRibs()).observe($('#body'));
 /* toasts sit above the filter bar */
-new ResizeObserver(()=>app.style.setProperty('--fb-h',$('#fbar').offsetHeight+'px')).observe($('#fbar'));
+{const fb=()=>app.style.setProperty('--fb-h',($('#fbar').offsetHeight+$('#qbar').offsetHeight)+'px');const ro=new ResizeObserver(fb);ro.observe($('#qbar'));ro.observe($('#fbar'));}
 {let raf=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(fitRows);});ro.observe(document.documentElement);ro.observe($('#body'));}
 paintUsage();
 if(P.get('drop'))openFleets();
