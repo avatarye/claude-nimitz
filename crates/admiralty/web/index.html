@@ -156,9 +156,10 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .node{display:grid;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr);transition:grid-template-rows var(--dur) var(--ease),opacity var(--dur) var(--ease)}
 .node>.node-in{min-height:0;min-width:0;overflow:clip}
 .node[data-mode=gone]{grid-template-rows:0fr;opacity:0}
-.card,.crew{margin-top:var(--s1,1px)}
-.rk-commodore>.node-in>.card{margin-top:var(--s5,5px)}
-.tree>.node.nextfleet{margin-top:var(--s10,10px)}
+/* ships 3 px apart; a squadron starts 12 px down, so each squadron still reads as one group; a fleet 18 px */
+.card,.crew{margin-top:var(--s3,3px)}
+.rk-commodore>.node-in>.card{margin-top:var(--s12,12px)}
+.tree>.node.nextfleet{margin-top:var(--s18,18px)}
 .tree>.node:first-child>.node-in>.card{margin-top:0}
 
 /* ---------- a member row: one capsule; its background is its status ---------- */
@@ -173,7 +174,6 @@ svg.ic,.ib svg,.btn svg{fill:none}
 :is(.node,.qrow,.qd)[data-st=warn]{--sb:var(--s-warn);--sk:var(--s-warn-line)}
 :is(.node,.qrow,.qd)[data-st=stopped]{--sb:var(--s-off);--sk:var(--s-off-line)}
 .rk-stow>.node-in>.card>.row{border-style:dashed}
-.card.dead>.row{height:var(--off-h);border-radius:calc(var(--off-h) / 2)}
 .row:hover{transform:translateY(calc(-1 * var(--s1,1px)));background-image:linear-gradient(rgba(248,248,242,.05),rgba(248,248,242,.05));border-color:color-mix(in srgb,var(--sk) 55%,#F8F8F2)}
 .card.ping>.row{animation:glow 1s var(--ease)}
 @keyframes glow{0%{box-shadow:0 0 0 2px color-mix(in srgb,var(--sk) 90%,transparent),0 0 13px color-mix(in srgb,var(--sk) 70%,transparent),inset 0 1px 0 rgba(248,248,242,.05)}}
@@ -183,18 +183,16 @@ svg.ic,.ib svg,.btn svg{fill:none}
 @keyframes breathe{50%{opacity:1}}
 /* the rank badge, in the capsule's round end (concentric with it); it opens the details, or folds a squadron or a crew */
 .bdg{flex:none;position:relative;width:calc(var(--live-h) - 8px);height:calc(var(--live-h) - 8px);border-radius:50%;margin-left:var(--s1,1px);box-shadow:0 1px 2px #0008;transition:transform 150ms var(--ease),box-shadow 150ms var(--ease)}
-.card.dead .bdg{width:calc(var(--off-h) - 8px);height:calc(var(--off-h) - 8px)}
 .row:hover .bdg{transform:translateX(1px) scale(1.1)}
 .bdg:hover{box-shadow:0 0 0 2px rgba(248,248,242,.45),0 1px 2px #0008}
 .bdg:focus-visible{outline-offset:2px;border-radius:50%}
 .node.open>.node-in>.card .bdg{box-shadow:0 0 0 2px var(--fg1),0 1px 2px #0008}
 .bx{display:block;width:100%;height:100%;border-radius:50%}
 .node[data-st=stopped]>.node-in>.card .bdg .gl{opacity:.45}
-/* a fold marker on a badge that folds: a small round chevron at its lower right */
-.bdg[data-act=fold]::after{content:"";position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;background:#1A1B17 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.6 6 7.6l3-3' fill='none' stroke='%23CFCFC2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/7px no-repeat;box-shadow:0 0 0 1px rgba(248,248,242,.3)}
-.bdg[data-act=fold][aria-expanded=false]::after{transform:rotate(-90deg)}
+/* a badge that folds (a commodore's ships, a ship's crew): a click on it folds or unfolds, no marker */
+.bdg[data-act=fold]{cursor:pointer}
 /* the name: semibold body text; a commodore is its squadron, a ship its own name, the admiral ADMIRAL */
-.path{display:flex;align-items:baseline;flex:none;overflow:hidden;white-space:nowrap}
+.path{display:flex;align-items:baseline;flex:none;overflow:hidden;white-space:nowrap;line-height:16px}
 .rk-stow>.node-in>.card .path{flex:0 1 auto;min-width:60px;max-width:200px}
 .nm,.ps{font:600 11.5px/16px var(--sans);overflow:hidden;text-overflow:ellipsis}
 .path .nm{min-width:0}
@@ -207,7 +205,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .rk-stow>.node-in>.card .nm{font-weight:400}
 .sp{flex:1;min-width:0}
 /* the status icon after the name: busy spins, needs-you pulses, idle a ring, stopped a square, an error a triangle */
-.sst{display:inline-flex;align-items:center;justify-content:center;flex:none;width:14px;height:14px}
+.sst{display:inline-flex;align-items:center;justify-content:center;flex:none;width:14px;height:var(--s18,18px)}
 .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--st)}
 .st-busy{--st:var(--busy)} .st-idle{--st:var(--idle)} .st-stopped{--st:var(--stopped)} .st-error{--st:var(--error)} .st-warn{--st:var(--warn)} .st-needs{--st:var(--needs)}
 .st-off{--st:#55544A} .st-unk{--st:#55544A}
@@ -225,12 +223,12 @@ svg.ic,.ib svg,.btn svg{fill:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes npulse{50%{transform:scale(.8);opacity:.75}}
 /* the right-hand slots: the same on every row, so the columns line up and the pane button stays put */
-.iss{flex:none;width:var(--s14,14px);display:inline-flex;align-items:center;justify-content:center}
+.iss{flex:none;width:var(--s14,14px);height:var(--s18,18px);display:inline-flex;align-items:center;justify-content:center}
 .iss svg{width:13px;height:13px}
 .iss.e{color:var(--error)} .iss.w{color:var(--warn)}
 .node[data-st=needs] .iss{color:var(--fg1)}
 /* the run time (its text), the context used (a ring filled clockwise; the figure in its tooltip), as Nelson */
-.cap{flex:none;display:inline-flex;align-items:center;gap:4px;font:400 10px/13px var(--sans);font-variant-numeric:tabular-nums;color:var(--fg2);white-space:nowrap}
+.cap{flex:none;display:inline-flex;align-items:center;gap:4px;height:var(--s18,18px);font:400 10px/13px var(--sans);font-variant-numeric:tabular-nums;color:var(--fg2);white-space:nowrap}
 .rg{display:none}
 .mage{width:var(--s28,28px);justify-content:flex-end}
 .mctx{width:var(--s14,14px);justify-content:center}
@@ -244,14 +242,13 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .node[data-st=needs] .cap{color:var(--fg1)}
 /* the model: its maker's mark, the model's initial in a small tag at its lower right (hover: the name) */
 .mdl{flex:none;position:relative;width:var(--s18,18px);height:var(--s18,18px);cursor:default;color:#ECECE6}
-.mdl .mi{position:absolute;left:0;top:0;width:var(--s14,14px);height:var(--s14,14px)}
-.mdl b{position:absolute;right:0;bottom:0;min-width:var(--s8,8px);height:var(--s8,8px);padding:0 1px;border-radius:4px;background:#1A1B17;color:#F8F8F2;font:700 6.5px/8px var(--sans);text-align:center;box-shadow:0 0 0 1px rgba(248,248,242,.28)}
+.mdl .mi{position:absolute;left:2px;top:2px;width:var(--s14,14px);height:var(--s14,14px)}
+.mdl b{position:absolute;right:-2px;bottom:-1px;min-width:var(--s8,8px);height:var(--s8,8px);padding:0 1px;border-radius:4px;background:#1A1B17;color:#F8F8F2;font:700 6.5px/8px var(--sans);text-align:center;box-shadow:0 0 0 1px rgba(248,248,242,.28)}
 /* one small round button: the details */
 .ib{flex:none;display:grid;place-items:center;padding:0;border-radius:50%;color:var(--fg1);transition:background-color 100ms var(--ease),opacity var(--dur) var(--ease)}
 .ib:hover:not(:disabled){background:rgba(248,248,242,.14)}
 .ib:disabled{opacity:.35;cursor:default}
 .pane{width:var(--s22,22px);height:var(--s22,22px)}
-.card.dead .pane{width:var(--s18,18px);height:var(--s18,18px)}
 .pane svg{width:13px;height:13px}
 .pane[aria-expanded=true]{background:rgba(248,248,242,.14)}
 /* too narrow for every column: fitRows() drops the age, then the context, then the model, on every row at once; never a name */
@@ -298,7 +295,6 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .f-said,.f-ask,.f-det{margin:0}
 .node.ext>.node-in>.card>.row{border-radius:calc(var(--live-h) / 2) calc(var(--live-h) / 2) 0 0;border-bottom-color:transparent}
 .node.ext>.node-in>.card>.row:hover{transform:none}
-.card.dead .row{transition:background-color 300ms var(--ease),border-color 300ms var(--ease),height 300ms var(--ease-in),border-radius 0s}
 .node.ext>.node-in>.card :is(.f-said,.f-ask,.f-det)>div{background:linear-gradient(var(--sb),var(--sb)),rgba(22,27,34,.72);border:0 solid var(--sk);border-width:0 1px;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .node.ext>.node-in>.card .f-said.on>div{border-top:1px solid color-mix(in srgb,var(--sk) 60%,transparent)}
 .node.ext:not(.open)>.node-in>.card .f-ask.on>div{border-top:1px solid color-mix(in srgb,var(--sk) 60%,transparent)}
