@@ -35,8 +35,22 @@ admiralty serve --fixture FILE | --sandbox DIR
         [--token T] [--interval SECS] [--open]
 ```
 
-The same fleets as the TUI, drawn as the side panel of
-`docs/design/admiralty-gui/d-sidepanel.html`, in any browser or a host's pane.
+<p>
+<img src="../../docs/img/admiralty-web.png" width="320" alt="the fleet: one capsule row per member, squadrons as groups, the quick switch and the filters at the bottom">
+<img src="../../docs/img/admiralty-web-needs.png" width="320" alt="the needs-you view: each waiting member's question joined to its row">
+</p>
+
+The same fleets as the TUI, in any browser or a host's pane. Its layout follows
+Nelson's Flagbridge (`plans/admiralty-flagbridge-alignment.md`): one capsule
+row per member, all the same height, its tint and hairline the member's status;
+indentation for rank, squadrons as groups; on the right, in fixed slots, issue,
+run time, a context ring, the model's mark and a details button. A click on a
+row is `enter` (its pane; none: a commodore or a crewed ship folds, else
+`nimitz open`, confirmed); a click on a commodore's or crewed ship's rank icon
+folds its ships or crew; the details button opens one row's panel (what it
+said, its question, its details and actions), drawn as part of the row. The
+quick switch and the filters fold at the bottom, above the status bar; the
+header holds the fleet tabs, the weekly usage ring and the name search.
 It prints its URL; `--open` opens it in the system browser. It refreshes every
 `--interval` seconds (2) and pushes each change to the page. ctrl-c (or
 SIGTERM) stops it.
@@ -59,7 +73,14 @@ SIGTERM) stops it.
   `relaunch`, `open`, `sweep`, `rm`, `remove`, `adopt` (with `as`), `up`,
   `restore`, `layout`); `POST /api/message {member, text}` (`nimitz signal`;
   Approve and Deny send `yes` and `no`); `POST /api/jump {member}` (focuses
-  its pane). Actions use the TUI's plans and go to the same action log.
+  its pane); `POST /api/quick {slot, member}` (a quick switch slot, `1`..`0`;
+`member: null` empties it; written to the TUI's state file, so both share the
+slots). Actions use the TUI's plans and go to the same action log.
+- **Acto.** When the jump (or an `open`) focuses a Herdr pane and Herdr runs
+  inside Acto, the Acto pane that shows that Herdr session comes to the front
+  too: Acto's endpoint from `~/.acto/sessions/<id>/endpoint.json`, its token
+  from `~/.acto/token`, at most 3 s. `ADMIRALTY_ACTO_PANE` (`pane` or
+  `pane/tab`) names the pane instead. No Acto running: nothing happens.
 - **Model and context.** For each live member, the last 256 KB of its
   transcript (`~/.claude/projects/<folder>/<session>.jsonl`) give the last
   assistant message's model and usage: context used is its input, cache
@@ -247,7 +268,7 @@ jumps to its pane; `ctrl-o` does both at once: straight to its pane, the way
 Not shift+enter: tmux 3.4 drops it and Herdr passes it only from a terminal
 speaking the kitty keyboard protocol, while `ctrl-o` arrives everywhere.
 
-`tab/shift-tab 1-9` fleet tabs, `j/k h/l gg/G ctrl-d/u`, `z` fold / unfold (on
+`tab/shift-tab alt-1-0` fleet tabs, `1-0` the quick switch (`#` then a digit puts the selected member in that slot, `#` then backspace takes it out; the slots show on the right once one is filled, while the list keeps 80 columns), `j/k h/l gg/G ctrl-d/u`, `z` fold / unfold (on
 a member with crew done over 30 min ago: its `+N done`), `/` filter
 (every fleet), `n/N`, `space` the finder, `enter` jump to the pane,
 `J/K` rows with a pane, `!` waiting on you, `i` every issue (enter goes to the

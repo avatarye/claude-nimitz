@@ -27,6 +27,10 @@ themselves run to manage the fleet.
 **Admiralty, the screen.** A terminal dashboard of every fleet on the machine:
 who is busy, who waits on you, what went wrong and how to fix it. You can act
 from it too, and it shows the exact `nimitz` command before anything runs.
+`admiralty serve` draws the same fleets as a web page, for a browser or a
+host's side pane:
+
+<p align="center"><img src="docs/img/admiralty-web.png" width="360" alt="Admiralty's web GUI: one capsule row per member, squadrons as groups, the quick switch and filters at the bottom"></p>
 
 **The nimitz plugin, inside every session.** A Claude Code plugin that ties
 each session to its place in the fleet, hands it the rules for its role when
