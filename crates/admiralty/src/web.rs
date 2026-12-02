@@ -783,8 +783,12 @@ fn act(sh: &Shared, v: &Value) -> (u16, Value) {
         return (500, json!({"ok": false, "error": format!("{}: {e}", p.act.word())}));
     }
     let o = actions::apply(&ctx.env, &p);
-    let (ok, msg) = actions::outcome_text(&p, &o);
+    let (ok, mut msg) = actions::outcome_text(&p, &o);
     actions::log(&ctx.env, &format!("{} result", p.act.word()), &msg);
+    // a member given a pane (open) is focused in Herdr: in Acto, its pane comes forward too
+    if ok && act == Act::Open && matches!(target, Target::Member(_)) {
+        msg.push_str(&acto_front(sh));
+    }
     kick(sh);
     (if ok { 200 } else { 500 }, json!({"ok": ok, "confirmed": true, "message": msg}))
 }
@@ -835,6 +839,22 @@ fn message(sh: &Shared, v: &Value) -> (u16, Value) {
 }
 
 /// `POST /api/jump {member}`: focus the member's pane (`jump_target`).
+/// In Acto, the pane that shows Herdr comes forward too (after the Herdr
+/// focus); what to add to the jump's message. No Acto: nothing.
+fn acto_front(sh: &Shared) -> String {
+    match crate::acto::focus_herdr_pane_bounded(crate::acto::herdr_session_of(&sh.mux_vars)) {
+        Ok(Some(p)) => {
+            actions::log(&sh.env, "focus acto", &p);
+            format!(" (Acto pane {p})")
+        }
+        Ok(None) => String::new(),
+        Err(e) => {
+            actions::log(&sh.env, "focus acto failed", &e);
+            format!("; Acto: {e}")
+        }
+    }
+}
+
 fn jump(sh: &Shared, v: &Value) -> (u16, Value) {
     let Some(member) = v.get("member").and_then(Value::as_str) else { return (400, json!({"ok": false, "error": "needs member"})) };
     let Some(b) = bundle(sh) else { return (503, json!({"ok": false, "error": "loading"})) };
@@ -857,11 +877,13 @@ fn jump(sh: &Shared, v: &Value) -> (u16, Value) {
     match ctx.mux.focus_now(&pane) {
         Ok(()) => {
             actions::log(&ctx.env, "focus", &pane.pane_id);
-            (200, json!({"ok": true, "message": format!("Focused pane {}", pane.pane_id)}))
+            let acto = acto_front(sh);
+            (200, json!({"ok": true, "message": format!("Focused pane {}{acto}", pane.pane_id)}))
         }
         Err(e @ nimitz_mux::MuxError::Unfocused(_)) => {
             actions::log(&ctx.env, "focus", &pane.pane_id);
-            (200, json!({"ok": true, "message": format!("Pane {}: {e}", pane.pane_id)}))
+            let acto = acto_front(sh);
+            (200, json!({"ok": true, "message": format!("Pane {}: {e}{acto}", pane.pane_id)}))
         }
         Err(e) => (500, json!({"ok": false, "error": format!("Could not focus {}: {e}", pane.pane_id)})),
     }
