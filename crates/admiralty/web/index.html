@@ -229,30 +229,31 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .iss svg{width:13px;height:13px}
 .iss.e{color:var(--error)} .iss.w{color:var(--warn)}
 .node[data-st=needs] .iss{color:var(--fg1)}
-/* capsules: context used (a bar and the %), run time (a dial and the time) */
-.cap{flex:none;display:inline-flex;align-items:center;gap:4px;height:var(--s18,18px);padding:0 6px;border-radius:9px;background:rgba(0,0,0,.24);border:1px solid rgba(248,248,242,.14);font:400 10px/13px var(--sans);font-variant-numeric:tabular-nums;color:var(--fg2);white-space:nowrap}
-.card.dead .cap{height:var(--s16,16px)}
-.mctx{width:46px;justify-content:flex-start}
-.mage{width:46px;justify-content:flex-start}
+/* the run time (its text), the context used (a ring filled clockwise; the figure in its tooltip), as Nelson */
+.cap{flex:none;display:inline-flex;align-items:center;gap:4px;font:400 10px/13px var(--sans);font-variant-numeric:tabular-nums;color:var(--fg2);white-space:nowrap}
+.rg{display:none}
+.mage{width:var(--s28,28px);justify-content:flex-end}
+.mctx{width:var(--s14,14px);justify-content:center}
 .mctx[hidden],.mage[hidden]{display:inline-flex!important;visibility:hidden}
-.cbar{flex:none;width:12px;height:4px;border-radius:2px;background:rgba(248,248,242,.16);overflow:hidden}
-.cbar b{display:block;height:100%;border-radius:2px;background:var(--busy);transition:width 600ms var(--ease-in)}
-.cap.hot{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)} .cap.hot .cbar b{background:var(--warn)}
+.ring{display:block;flex:none;width:var(--s14,14px);height:var(--s14,14px);border-radius:50%;background:conic-gradient(var(--rc,var(--fg1)) calc(var(--p,0) * 1%),rgba(248,248,242,.16) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.5px))}
+.node[data-st=busy] .mctx{--rc:var(--busy)} .node[data-st=error] .mctx{--rc:var(--error)} .node[data-st=warn] .mctx{--rc:var(--warn)} .node[data-st=stopped] .mctx{--rc:var(--fg3)}
+.mctx.hot{--rc:var(--warn)!important}
+@property --p{syntax:'<number>';inherits:true;initial-value:0}
+.mctx{transition:--p 600ms var(--ease-in)}
 .node[data-st=needs] .cap{color:var(--fg1)}
-.rg{--p:0;--gc:var(--fg2);flex:none;width:10px;height:10px;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p)*1%),rgba(248,248,242,.16) 0);
-  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.1px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.1px))}
-.rg.dial{background:conic-gradient(var(--gc) calc(var(--p)*1%),transparent 0),repeating-conic-gradient(rgba(248,248,242,.4) 0 10deg,transparent 10deg 30deg)}
 /* the model: its maker's mark, the model's initial in a small tag at its lower right (hover: the name) */
 .mdl{flex:none;position:relative;width:var(--s18,18px);height:var(--s18,18px);cursor:default;color:#ECECE6}
 .mdl .mi{position:absolute;left:0;top:0;width:var(--s14,14px);height:var(--s14,14px)}
 .mdl b{position:absolute;right:0;bottom:0;min-width:var(--s8,8px);height:var(--s8,8px);padding:0 1px;border-radius:4px;background:#1A1B17;color:#F8F8F2;font:700 6.5px/8px var(--sans);text-align:center;box-shadow:0 0 0 1px rgba(248,248,242,.28)}
-/* one small round button: jump to the pane */
+/* one small round button: the details */
 .ib{flex:none;display:grid;place-items:center;padding:0;border-radius:50%;color:var(--fg1);transition:background-color 100ms var(--ease),opacity var(--dur) var(--ease)}
 .ib:hover:not(:disabled){background:rgba(248,248,242,.14)}
 .ib:disabled{opacity:.35;cursor:default}
 .pane{width:var(--s22,22px);height:var(--s22,22px)}
 .card.dead .pane{width:var(--s18,18px);height:var(--s18,18px)}
-.pane svg{width:12px;height:12px}
+.pane svg{width:13px;height:13px}
+.pane[aria-expanded=true]{background:rgba(248,248,242,.14)}
 /* too narrow for every column: fitRows() drops the age, then the context, then the model, on every row at once; never a name */
 .body.d1 .mage,.body.d2 .mctx,.body.d3 .mdl{display:none!important}
 
@@ -292,12 +293,17 @@ svg.ic,.ib svg,.btn svg{fill:none}
 @container list (max-width:271.98px){.grp .gt span{display:none}}
 .fix{font-family:var(--mono);font-size:10px;color:var(--fg1)}
 
-/* ---------- the open panel: under the row's body, a band of its status hue on top ---------- */
-.f-said,.f-ask,.f-det{margin:0 calc(var(--live-h) / 2)}
-:is(.f-said,.f-ask,.f-det)>div{background:var(--panel);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-.node.open>.node-in>.card .f-said>div{border-top:2px solid var(--sk)}
-.node>.node-in>.card .f-ask>div,.node.open>.node-in>.card .f-det>div{border-radius:0 0 var(--r) var(--r)}
-.node.open>.node-in>.card .f-ask>div{border-radius:0}
+/* ---------- the open panel: part of the row's box. The capsule's lower ends square off and the panel, in the same
+   tint and hairline, carries the box down to round lower corners ---------- */
+.f-said,.f-ask,.f-det{margin:0}
+.node.ext>.node-in>.card>.row{border-radius:calc(var(--live-h) / 2) calc(var(--live-h) / 2) 0 0;border-bottom-color:transparent}
+.node.ext>.node-in>.card>.row:hover{transform:none}
+.card.dead .row{transition:background-color 300ms var(--ease),border-color 300ms var(--ease),height 300ms var(--ease-in),border-radius 0s}
+.node.ext>.node-in>.card :is(.f-said,.f-ask,.f-det)>div{background:linear-gradient(var(--sb),var(--sb)),rgba(22,27,34,.72);border:0 solid var(--sk);border-width:0 1px;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.node.ext>.node-in>.card .f-said.on>div{border-top:1px solid color-mix(in srgb,var(--sk) 60%,transparent)}
+.node.ext:not(.open)>.node-in>.card .f-ask.on>div{border-top:1px solid color-mix(in srgb,var(--sk) 60%,transparent)}
+.node.open>.node-in>.card .f-det>div,.node.ext:not(.open)>.node-in>.card .f-ask>div{border-bottom-width:1px;border-radius:0 0 calc(var(--live-h) / 2) calc(var(--live-h) / 2)}
+.node.open>.node-in>.card .det{padding-bottom:12px}
 .saidw{padding:8px 10px 2px}
 .saidk{display:block;font:400 10px/13px var(--sans);color:var(--fg3)}
 .said{margin:0;font:400 11.5px/16px var(--sans);color:var(--fg1);overflow-wrap:anywhere}
@@ -556,6 +562,7 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
     <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
     <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.4h4.4v4.4M13.6 2.4 7.6 8.4M11.6 9.6v2.6a1.4 1.4 0 0 1-1.4 1.4H3.8a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4h2.6"/></symbol>
     <symbol id="g-reset" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 5a3.3 3.3 0 1 1-1-2.4M8.5 1.2v2h-2"/></symbol>
+    <symbol id="g-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="5.9"/><path d="M8 7.3v3.7"/><circle cx="8" cy="5.1" r=".55" fill="currentColor" stroke="none"/></symbol>
     <symbol id="g-err" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 9a.75.75 0 1 0 0 1.5A.75.75 0 0 0 8 10Zm0-5.5a.6.6 0 0 0-.6.6v3.8a.6.6 0 0 0 1.2 0V5.1A.6.6 0 0 0 8 4.5Z"/></symbol>
     <symbol id="g-warn" viewBox="0 0 16 16" fill="currentColor"><path d="M6.7 2.3a1.5 1.5 0 0 1 2.6 0l5.5 9.6A1.5 1.5 0 0 1 13.5 14h-11a1.5 1.5 0 0 1-1.3-2.1Zm1.3 8a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0-5a.6.6 0 0 0-.6.6v3a.6.6 0 0 0 1.2 0v-3a.6.6 0 0 0-.6-.6Z"/></symbol>
     <!-- model makers' marks: Claude (Simple Icons, CC0); any other model a plain ring -->
@@ -826,15 +833,14 @@ function pathHTML(d){
 function cardHTML(d){
   const com=d.rank==='commodore';
   /* one capsule row (its background is its status): the badge in the round end, the name, the status icon, a folded
-     squadron's beads, then the same fixed slots on every row so they line up: issue, context, age, model, pane.
+     squadron's beads, then the same fixed slots on every row so they line up: issue, age, context, model, details.
      What it said, its question, its details and actions open in the panel below it */
   const badge=`<button class="bdg" data-act="open" aria-expanded="false" aria-label="${RANKNAME[d.rank]} ${esc(d.name)}: show details">${bx(d.rank)}</button>`;
   return `<article class="card">
    <div class="row">${badge}<span class="path">${pathHTML(d)}</span><span class="sst"><i class="dot"></i></span><span class="sr sl"></span>
     ${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="sp"></span><span class="iss"></span>
-    <span class="cap mctx"><i class="cbar"><b></b></i><span class="cv"></span></span>
-    <span class="cap mage"><i class="rg dial"></i><span class="av"></span></span><span class="mdl"></span>
-    <button class="ib pane" data-act="pane">${ico('g-pane')}</button></div>
+    <span class="cap mage"><i class="rg dial"></i><span class="av"></span></span><span class="cap mctx"><i class="ring"></i></span><span class="mdl"></span>
+    <button class="ib pane info" data-act="open" title="Details" aria-label="Show details">${ico('g-info')}</button></div>
    <div class="fold f-said"><div><div class="saidw"><p class="said"></p></div></div></div>
    <div class="fold f-ask"><div class="askw"></div></div>
    <div class="fold f-det"><div class="detw"></div></div>
@@ -886,9 +892,9 @@ function sync(n){
   n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.sl.textContent=', '+st[1]+(d.age?' '+d.age:'');
   q.sst.title=st[1];
   /* context: not collected yet on live data; the capsule hides until it is */
-  if(q.ctx){const on=d.ctx!=null;q.ctx.hidden=!on;if(on){q.ctx.classList.toggle('hot',d.ctx>=80);$('b',q.ctx).style.width=d.ctx+'%';$('.cv',q.ctx).textContent=Math.round(d.ctx)+'%';q.ctx.title='Context window: '+Math.round(d.ctx)+'% used'+(d.cused!=null?' ('+fmtTok(d.cused)+' of '+fmtTok(d.cwin)+')':'')+(d.model?', '+modelName(d.model):'');}}
+  if(q.ctx){const on=d.ctx!=null;q.ctx.hidden=!on;if(on){q.ctx.classList.toggle('hot',d.ctx>=80);q.ctx.style.setProperty('--p',Math.min(100,Math.max(0,d.ctx)));q.ctx.title='Context window: '+Math.round(d.ctx)+'% used'+(d.cused!=null?' ('+fmtTok(d.cused)+' of '+fmtTok(d.cwin)+')':'')+(d.model?', '+modelName(d.model):'');}}
   q.age.hidden=!d.age;$('.rg',q.age).style.setProperty('--p',Math.min(100,Math.max(6,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title='Run time: '+st[1]+' for '+d.age+' (the dial is one hour)';
-  const hp=!!d.pane&&d.pane!=='none';q.pane.disabled=!hp;q.pane.title=hp?'Jump to Herdr pane '+d.pane:'No pane';q.pane.setAttribute('aria-label',q.pane.title);
+  q.pane.title='Details of '+d.name;q.pane.setAttribute('aria-label',q.pane.title);
   q.card.classList.toggle('dead',!isLive(d));
   /* what it said heads the open panel; a stowaway's folder and fix instead */
   if(d.rank==='stow')q.said.innerHTML=`<span class="saidk">folder</span>${esc((d.unassigned?'in no fleet’s folders: ':'')+(d.folder||''))}`+(d.fix?` <span class="fix">${esc(d.fix)}</span>`:'');
@@ -1133,7 +1139,8 @@ function paint(){
     n.q.pane.setAttribute('aria-expanded',open);
     setFold(n.q.fsaid,open&&!!n.q.said.innerHTML);
     setFold(n.q.det,open);
-    setFold(n.q.ask,!!d.ask&&(n.mode==='ask'||open));
+    const askOn=!!d.ask&&(n.mode==='ask'||open);
+    setFold(n.q.ask,askOn);el.classList.toggle('ext',open||askOn);
     n.q.card.title=n.mode==='stub'?'Show '+d.name:'';
   });
   layoutRibs();fitRows();
@@ -1357,7 +1364,8 @@ app.addEventListener('click',e=>{
   if(!n||!n.member)return;
   const rep=t.closest('[data-reply]');if(rep){const r=rep.dataset.reply;return answer(n.d,REPLY_TEXT[r]||r);}
   const cmd=t.closest('[data-cmd]');if(cmd){if(cmd.disabled)return;return memberCmd(n.d,cmd.dataset.cmd);}
-  if(t.closest('.row')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}
+  /* a click on the box is enter: jump to its pane (none: fold a commodore or a crewed ship, or open it) */
+  if(t.closest('.row')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else{CUR=n.d.id;markCur(false);keyEnter();}}
 });
 let filtersOpen=true;
 function setFilters(open){filtersOpen=!!open;setFold($('#fbar .f-chips'),filtersOpen);setFold($('#fbar .f-sum'),!filtersOpen);$('#fbar').classList.toggle('shut',!filtersOpen);
@@ -1366,7 +1374,7 @@ function setFilters(open){filtersOpen=!!open;setFold($('#fbar .f-chips'),filters
 function fitRows(){const body=$('#body'),tree=$('#tree');if(!body||!tree)return;body.classList.remove('d1','d2','d3');
   const over=()=>$$('.row',tree).reduce((m,row)=>row.offsetParent&&row.clientWidth?Math.max(m,row.scrollWidth-row.clientWidth):m,0);
   let d=over();for(const c of['d1','d2','d3']){if(d<=0)break;body.classList.add(c);d=over();}}
-function toggleOpen(n){const id=n.d.id;if(S.open.has(id))S.open.delete(id);else{S.open.add(id);if(DUR)setTimeout(()=>n.q.card.scrollIntoView({block:'nearest',behavior:'smooth'}),DUR+20);}paint();}
+function toggleOpen(n){const id=n.d.id;if(S.open.has(id))S.open.delete(id);else{S.open.clear();S.open.add(id);if(DUR)setTimeout(()=>n.q.card.scrollIntoView({block:'nearest',behavior:'smooth'}),DUR+20);}paint();}
 app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,inp=$('input',f),v=inp.value.trim();if(!v)return;const n=N[f.closest('.node').dataset.id];
   if(f.classList.contains('answer'))answer(n.d,v);else if(await sendMessage(n.d,v)){inp.value='';setFold($('.f-msg',n.el),false);}});
 $('#palq').addEventListener('input',()=>{palSel=0;renderPal();});
@@ -1486,8 +1494,10 @@ function paneStep(dir){const all=rows(),i=all.findIndex(x=>x.id===CUR);
   const list=dir>0?all.slice(i+1):all.slice(0,Math.max(0,i)).reverse();const hit=list.find(x=>x.n.member&&hasPane(x.n.d));
   if(hit)setCur(hit.id);else toast('No '+(dir>0?'later':'earlier')+' row with a pane');}
 function keyEnter(){const r=curRow();if(!r)return;const d=r.n.d;
-  if(r.n.member){if(hasPane(d))return jumpTo(d);if(has(d,'open'))return runAct(d.target,'open','Open '+d.name);return toggleOpen(r.n);}
-  if(canFold(r.n))foldToggle(r.n);}
+  if(r.n.member&&hasPane(d))return jumpTo(d);
+  if(!r.bead&&canFold(r.n))return foldToggle(r.n);
+  if(r.n.member&&has(d,'open'))return runAct(d.target,'open','Open '+d.name);
+  if(r.n.member)toast(d.name+': no pane to jump to, and it cannot be opened now',true);}
 function keyMessage(){const d=needMember('message');if(!d)return;
   if(d.rank==='stow')return toast('A stowaway is no fleet member: adopt it as a ship first (x then d)',true);
   const n=N[d.id];if(!S.open.has(d.id)){S.open.add(d.id);paint();}
