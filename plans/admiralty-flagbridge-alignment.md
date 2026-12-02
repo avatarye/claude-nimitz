@@ -1,6 +1,6 @@
 # Admiralty to Flagbridge design alignment
 
-Reference: Flagbridge at pilot-nelson `43f889b` (2026-12-01), `crates/flagbridge`, read-only.
+Reference: Flagbridge, the web GUI of Nelson (the user's Copilot fleet app), as of 2026-12-01.
 Target: `crates/admiralty` on `dev`.
 
 The user's scope: align Admiralty with Flagbridge, spacing and layout first. Keep Admiralty's
