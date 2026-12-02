@@ -672,9 +672,9 @@ fn x_shows_the_actions_with_the_rows_detail_below_and_w_opens_nothing() {
     keys(&mut t.app, "c");
     assert!(!screen(&mut t.app, 200, 50).contains(" detail "));
     press(&mut t.app, KeyCode::Esc);
-    assert!(!admiralty::app::HELP.iter().any(|(k, _)| *k == "w"));
-    assert!(admiralty::app::HELP.iter().any(|(k, d)| *k == "x" && d.contains("detail")));
-    assert!(!admiralty::app::HELP.iter().any(|(k, _)| k.contains("v / s")));
+    assert!(!admiralty::app::help_keys().iter().any(|(k, _)| *k == "w"));
+    assert!(admiralty::app::help_keys().iter().any(|(k, d)| *k == "x" && d.contains("detail")));
+    assert!(!admiralty::app::help_keys().iter().any(|(k, _)| k.contains("v / s")));
     // `s` and `v` no longer do anything on the list
     let before = t.app.rows.len();
     keys(&mut t.app, "s");
@@ -924,7 +924,7 @@ fn help_lists_every_key() {
     for k in ["gg / G", "ctrl-d / ctrl-u", "J / K", "c / e / D", "f / F"] {
         assert!(s.contains(k), "help shows {k}");
     }
-    assert!(admiralty::app::HELP.iter().any(|(k, d)| *k == "x" && d.contains("the row's detail beside them")), "help says x shows the detail");
+    assert!(admiralty::app::help_keys().iter().any(|(k, d)| *k == "x" && d.contains("the row's detail beside them")), "help says x shows the detail");
     assert!(!s.contains("floating detail panel"), "no w panel in help");
     press(&mut t.app, KeyCode::Esc);
     assert!(t.app.modal.is_none());
@@ -1422,7 +1422,7 @@ fn at_80x24_the_issues_view_wraps_and_help_scrolls() {
     keys(&mut t.app, "?");
     let first = screen(&mut t.app, 80, 24);
     assert!(first.contains("j/k scroll"), "help says it scrolls:\n{first}");
-    for _ in 0..80 {
+    for _ in 0..200 {
         keys(&mut t.app, "j");
     }
     let last = screen(&mut t.app, 80, 24);
@@ -2209,7 +2209,7 @@ fn the_keys_hint_stays_at_80_columns_and_the_panel_has_m() {
         let ls = lines(&draw(&mut t.app, w, 24));
         assert!(ls[22].contains("? keys"), "{w}: {}", ls[22]);
     }
-    assert!(admiralty::app::HELP.iter().any(|(k, d)| *k == "m" && d.contains("message")));
+    assert!(admiralty::app::help_keys().iter().any(|(k, d)| *k == "m" && d.contains("message")));
 }
 
 /// `m` on a lead row opens the message dialog and types into the lead's pane;
@@ -2539,7 +2539,7 @@ fn ctrl_o_in_each_picker_does_what_enter_on_the_row_does() {
         press(&mut t.app, KeyCode::Esc);
     }
     for k in ["space", "!", "i"] {
-        assert!(admiralty::app::HELP.iter().any(|(h, d)| *h == k && d.contains("ctrl-o")), "help: {k}");
+        assert!(admiralty::app::help_keys().iter().any(|(h, d)| *h == k && d.contains("ctrl-o")), "help: {k}");
     }
 }
 

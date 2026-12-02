@@ -202,7 +202,7 @@ fn space_finds_z_folds_and_the_help_says_so() {
     assert!(t.app.rows.len() < n);
     press(&mut t.app, KeyCode::Char('z'));
     assert_eq!(t.app.rows.len(), n);
-    let help = admiralty::app::HELP;
+    let help = admiralty::app::help_keys();
     assert!(help.iter().any(|(k, d)| *k == "space" && d.contains("find")), "{help:?}");
     assert!(help.iter().any(|(k, d)| *k == "z" && d.contains("fold / unfold") && d.contains("+N done")), "{help:?}");
     let mut t = demo();
@@ -490,7 +490,7 @@ fn the_finder_lists_columns() {
 /// The `?` panel lists the finder's toggle keys.
 #[test]
 fn the_help_lists_the_toggle_keys() {
-    let help = admiralty::app::HELP;
+    let help = admiralty::app::help_keys();
     assert!(help.iter().any(|(_, d)| ["ctrl-a", "ctrl-t", "ctrl-s", "ctrl-f", "ctrl-l"].iter().all(|k| d.contains(k))), "{help:?}");
 }
 

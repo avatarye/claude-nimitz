@@ -371,39 +371,75 @@ fn path_name(r: &Row) -> String {
 /// Lines PgDn / PgUp scroll the detail under the actions menu.
 const DETAIL_PAGE: usize = 5;
 
-pub const HELP: &[(&str, &str)] = &[
-    ("tab / shift-tab", "next / previous fleet tab (each fleet, then unassigned stowaways)"),
-    ("alt-1 - 0", "fleet tab N (ctrl too, outside Herdr)"),
-    ("1 - 0", "quick switch: jump to the pane of the member in that slot (a click on the slot too)"),
-    ("# then 1 - 0", "put the selected member in that quick switch slot (# then backspace: take it out)"),
-    ("j / k", "down / up"),
-    ("h / l", "fold or go to parent / unfold or go to first child"),
-    ("gg / G", "top / bottom"),
-    ("ctrl-d / ctrl-u", "half page down / up"),
-    ("space", "find a member or stowaway in every fleet by its path, name or status (fuzzy, as fzf; all terms must match); enter puts the cursor on it, ctrl-o jumps to its pane"),
-    ("  in the finder", "ctrl-a only rows with a pane (on at first) / ctrl-t match the topic too / ctrl-s hide stowaways / ctrl-f this fleet only / ctrl-l ships only; the header shows each and what it hides; kept"),
-    ("z", "fold / unfold; on a member with crew done over 30 min ago: show / hide them (+N done)"),
-    ("v", "status motion on / off (spinners for busy, a pulse for needs you; saved; NIMITZ_NO_ANIM=1 or NO_COLOR keep it off)"),
-    ("/  n / N", "filter by name, in every fleet; next / previous match"),
-    ("enter", "jump to the row's pane; a member with none: a pane for it (nimitz open <id>, confirms); else fold / unfold"),
-    ("J / K", "next / previous row with a pane"),
-    ("!", "everything waiting on you (enter: its row; ctrl-o: its pane)"),
-    ("i", "every issue, with its fix command (enter: its row; ctrl-o: its pane)"),
-    ("a", "start it: nimitz start <id> (confirms)"),
-    ("u", "up: start everything this fleet runs here, parked ships too (nimitz start F/... --parked; confirms)"),
-    ("A", "a pane for it, focused: nimitz open <id> (one that shows it: jump there)"),
-    ("x", "actions: start, open, stop, relaunch (restart), sweep, rm, adopt, remove, message; on a fleet: up, R bring the fleet back, layout, machines; the row's detail beside them (ctrl-e / ctrl-y or PgDn / PgUp scroll it)"),
-    ("m", "message: its last output, then a box typed into its pane (nimitz signal <id> <text>)"),
-    ("c / e / D", "create fleet, squadron, ship / edit it / remove from config (a fleet or squadron with everything in it: nimitz fleet rm F/...; confirms)"),
-    ("y", "yank the session id (in i: the fix command)"),
-    ("I", "show / hide stowaways"),
-    ("f / F", "filter squadrons by state / flagged rows only"),
-    ("R", "refresh now"),
-    ("M", "mouse on / off (off, the terminal selects text again; on, shift-drag does in most terminals; ADMIRALTY_MOUSE=0 starts it off)"),
-    ("mouse", "click selects, double-click is enter; a fold marker folds; a fleet tab shows it; the wheel scrolls. In a popup: click an entry, double-click it, wheel; a click outside closes what esc closes safely (never a confirm or a form); only y or enter runs a plan"),
-    ("esc", "close what is open (a dialog, the / name filter); with nothing open and nothing running, quit"),
-    ("? / q", "these keys (? or esc closes them) / quit"),
+/// The keys, in sections (the help panel draws them in this order).
+pub const HELP: &[(&str, &[(&str, &str)])] = &[
+    (
+        "Move",
+        &[
+            ("tab / shift-tab", "next / previous fleet tab (each fleet, then unassigned stowaways)"),
+            ("alt-1 - 0", "fleet tab N (ctrl too, outside Herdr)"),
+            ("j / k", "down / up"),
+            ("h / l", "fold or go to parent / unfold or go to first child"),
+            ("gg / G", "top / bottom"),
+            ("ctrl-d / ctrl-u", "half page down / up"),
+            ("J / K", "next / previous row with a pane"),
+            ("z", "fold / unfold; on a member with crew done over 30 min ago: show / hide them (+N done)"),
+        ],
+    ),
+    (
+        "Find",
+        &[
+            ("space", "find a member or stowaway in every fleet by its path, name or status (fuzzy, as fzf; all terms must match); enter puts the cursor on it, ctrl-o jumps to its pane"),
+            ("  in the finder", "ctrl-a only rows with a pane (on at first) / ctrl-t match the topic too / ctrl-s hide stowaways / ctrl-f this fleet only / ctrl-l ships only; the header shows each and what it hides; kept"),
+            ("/  n / N", "filter by name, in every fleet; next / previous match"),
+            ("!", "everything waiting on you (enter: its row; ctrl-o: its pane)"),
+            ("i", "every issue, with its fix command (enter: its row; ctrl-o: its pane)"),
+            ("f / F", "filter squadrons by state / flagged rows only"),
+            ("I", "show / hide stowaways"),
+        ],
+    ),
+    (
+        "Quick switch",
+        &[
+            ("1 - 0", "quick switch: jump to the pane of the member in that slot (a click on the slot too)"),
+            ("# then 1 - 0", "put the selected member in that quick switch slot (# then backspace: take it out)"),
+        ],
+    ),
+    (
+        "Act on the selected row",
+        &[
+            ("enter", "jump to the row's pane; a member with none: a pane for it (nimitz open <id>, confirms); else fold / unfold"),
+            ("a", "start it: nimitz start <id> (confirms)"),
+            ("u", "up: start everything this fleet runs here, parked ships too (nimitz start F/... --parked; confirms)"),
+            ("A", "a pane for it, focused: nimitz open <id> (one that shows it: jump there)"),
+            ("x", "actions: start, open, stop, relaunch (restart), sweep, rm, adopt, remove, message; on a fleet: up, R bring the fleet back, layout, machines; the row's detail beside them (ctrl-e / ctrl-y or PgDn / PgUp scroll it)"),
+            ("m", "message: its last output, then a box typed into its pane (nimitz signal <id> <text>)"),
+            ("y", "yank the session id (in i: the fix command)"),
+        ],
+    ),
+    (
+        "Configure",
+        &[
+            ("c / e / D", "create fleet, squadron, ship / edit it / remove from config (a fleet or squadron with everything in it: nimitz fleet rm F/...; confirms)"),
+        ],
+    ),
+    (
+        "General",
+        &[
+            ("v", "status motion on / off (spinners for busy, a pulse for needs you; saved; NIMITZ_NO_ANIM=1 or NO_COLOR keep it off)"),
+            ("R", "refresh now"),
+            ("M", "mouse on / off (off, the terminal selects text again; on, shift-drag does in most terminals; ADMIRALTY_MOUSE=0 starts it off)"),
+            ("mouse", "click selects, double-click is enter; a fold marker folds; a fleet tab shows it; the wheel scrolls. In a popup: click an entry, double-click it, wheel; a click outside closes what esc closes safely (never a confirm or a form); only y or enter runs a plan"),
+            ("esc", "close what is open (a dialog, the / name filter); with nothing open and nothing running, quit"),
+            ("? / q", "these keys (? or esc closes them) / quit"),
+        ],
+    ),
 ];
+
+/// Every key in the help, its sections flattened.
+pub fn help_keys() -> Vec<(&'static str, &'static str)> {
+    HELP.iter().flat_map(|(_, keys)| keys.iter().copied()).collect()
+}
 
 impl App {
     /// Read the `nimitz` binary's version once, on a thread of its own (the

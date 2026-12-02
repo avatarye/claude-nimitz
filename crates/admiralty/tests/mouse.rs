@@ -403,7 +403,7 @@ fn m_turns_the_mouse_off_and_on() {
     assert!(matches!(press(&mut t.app, KeyCode::Char('M')), Some(Effect::Mouse(true))));
     click(&mut t.app, x, y);
     assert_eq!(id(&t.app), "M:MAIN/ARGOS/BOOM");
-    assert!(admiralty::app::HELP.iter().any(|(k, d)| *k == "M" && d.contains("ADMIRALTY_MOUSE")));
+    assert!(admiralty::app::help_keys().iter().any(|(k, d)| *k == "M" && d.contains("ADMIRALTY_MOUSE")));
 }
 
 /// Review of 0.7.20: clicks queued behind other input (main was busy) never

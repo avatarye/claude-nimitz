@@ -349,11 +349,11 @@ fn top_spans(app: &App, b: &crate::data::Bundle, level: u8) -> (Vec<Span<'static
         v.push(Span::styled(pick("no issues".into(), "no issues".into(), "ok".into()), st(mono::MUTED)));
     } else {
         if errors > 0 {
-            v.push(Span::styled(pick(format!("{} {errors} errors", app.icons.issue), format!("{} {errors} err", app.icons.issue), format!("{errors}e")), bold(mono::ERROR)));
+            v.push(Span::styled(pick(format!("{} {errors} {}", app.icons.issue, plural(errors, "error")), format!("{} {errors} err", app.icons.issue), format!("{errors}e")), bold(mono::ERROR)));
             v.push(Span::raw(if level == 0 { "  " } else { " " }));
         }
         if warns > 0 {
-            v.push(Span::styled(pick(format!("{warns} warnings"), format!("{warns} warn"), format!("{warns}w")), bold(mono::WARN)));
+            v.push(Span::styled(pick(format!("{warns} {}", plural(warns, "warning")), format!("{warns} warn"), format!("{warns}w")), bold(mono::WARN)));
         }
         if level == 0 {
             v.push(Span::styled(" (i)", st(mono::COMMENT)));
@@ -582,13 +582,19 @@ fn keys_line(pairs: &[(&str, &str)]) -> Line<'static> {
 
 fn draw_help(app: &App, f: &mut Frame, area: Rect, body: Rect, scroll: usize) {
     let icons = app.icons;
-    let width = text_width(panel(area, body, PANEL_STD, 1)) as usize;
-    let mut lines = vec![Line::styled("Keys (vim style)", bold(mono::FG)), Line::raw("")];
-    for (k, d) in HELP {
-        lines.extend(wrap(vec![Span::styled(format!("  {k:<18}"), bold(mono::ACCENT)), Span::styled(d.to_string(), st(mono::FG))], width, 20));
+    // a column clear of the scrollbar on the right border
+    let width = (text_width(panel(area, body, PANEL_STD, 1)) as usize).saturating_sub(1);
+    let key_w = HELP.iter().flat_map(|(_, keys)| keys.iter().map(|(k, _)| k.width())).max().unwrap_or(8) + 2;
+    let mut lines = vec![Line::styled("Every change shows its nimitz command first; y runs it.", st(mono::COMMENT))];
+    for (section, keys) in HELP {
+        lines.push(Line::raw(""));
+        lines.push(Line::styled(section.to_string(), bold(mono::FG)));
+        for (k, d) in keys.iter() {
+            lines.extend(wrap(vec![Span::styled(format!("  {k:<key_w$}"), bold(mono::ACCENT)), Span::styled(d.to_string(), st(mono::SOFT))], width, key_w + 2));
+        }
     }
     lines.push(Line::raw(""));
-    lines.push(Line::styled("What the icons mean", bold(mono::FG)));
+    lines.push(Line::styled("Icons", bold(mono::FG)));
     let legend: [(&str, Style, &str); 22] = [
         (icons.issue, bold(mono::ERROR), "errors (orange) and warnings (yellow); `i` lists them with fixes. A crew: failed (its log ends in an API error)"),
         (icons.legacy, bold(mono::WARN), "a session of an old fleet-skill fleet; `x` then `d` adopts it"),
@@ -1327,5 +1333,14 @@ mod separator_tests {
         let lines = plan_lines(&plan, &[], 120);
         let shown: String = lines.iter().map(|l| l.spans.iter().map(|s| s.content.to_string()).collect::<String>()).collect::<Vec<_>>().join("\n");
         assert!(shown.contains("labels.missing a199ee34-0000"), "{shown}");
+    }
+}
+
+/// `word`, or its plural (`1 error`, `2 errors`).
+fn plural(n: usize, word: &str) -> String {
+    if n == 1 {
+        word.to_string()
+    } else {
+        format!("{word}s")
     }
 }
