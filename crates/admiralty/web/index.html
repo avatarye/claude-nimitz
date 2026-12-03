@@ -157,7 +157,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .node>.node-in{min-height:0;min-width:0;overflow:clip}
 .node[data-mode=gone]{grid-template-rows:0fr;opacity:0}
 /* ships 3 px apart; a squadron starts 12 px down, so each squadron still reads as one group; a fleet 18 px */
-.card,.crew{margin-top:var(--s3,3px)}
+.card,.cbox{margin-top:var(--s3,3px)}
 .rk-commodore>.node-in>.card{margin-top:var(--s12,12px)}
 .tree>.node.nextfleet{margin-top:var(--s18,18px)}
 .tree>.node:first-child>.node-in>.card{margin-top:0}
@@ -282,11 +282,15 @@ svg.ic,.ib svg,.btn svg{fill:none}
    (the context, model and details slots stay empty: a crew member has none) */
 .crew{position:relative;height:var(--live-h);display:flex;align-items:center;gap:var(--s8,8px);padding:0 var(--s3,3px);border-radius:calc(var(--live-h) / 2);
   background:var(--sb);border:1px solid var(--sk);box-shadow:inset 0 1px 0 rgba(248,248,242,.05);color:var(--fg1);overflow:hidden}
-.cb{flex:none;width:calc(var(--live-h) - 8px);height:calc(var(--live-h) - 8px);margin-left:var(--s1,1px);border-radius:50%;box-shadow:0 1px 2px #0008}
-.crew .cn{flex:none;max-width:45%;font:600 11.5px/16px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;color:var(--fg2)}
-.crew .ph{visibility:hidden}
+.cb{flex:none;width:calc(var(--live-h) - 8px);height:calc(var(--live-h) - 8px);margin-left:var(--s1,1px);padding:0;border-radius:50%;box-shadow:0 1px 2px #0008;cursor:pointer}
+.cb:hover{box-shadow:0 0 0 2px rgba(248,248,242,.45),0 1px 2px #0008}
+.node.open>.node-in>.cbox .cb{box-shadow:0 0 0 2px var(--fg1),0 1px 2px #0008}
+.crew .cn{flex:0 1 auto;min-width:0;font:600 11.5px/16px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crew .mdl{display:inline-block}
+/* the open panel under a crew row: as a member's (the topic, kind, model, context) */
+.node.ext>.node-in>.cbox>.crew{border-radius:calc(var(--live-h) / 2) calc(var(--live-h) / 2) 0 0;border-bottom-color:transparent}
+.node.ext>.node-in>.cbox .f-det>div{background:linear-gradient(var(--sb),var(--sb)),rgba(22,27,34,.72);border:0 solid var(--sk);border-width:0 1px 1px;border-radius:0 0 calc(var(--live-h) / 2) calc(var(--live-h) / 2);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.node.open>.node-in>.cbox .det{padding-bottom:12px}
 /* stowaways: a heading, then their rows */
 .grp{display:flex;align-items:center;gap:6px;margin:var(--s10,10px) 0 var(--s4,4px)}
 .grp .gb{width:var(--s16,16px);height:var(--s16,16px);flex:none;border-radius:50%}
@@ -819,8 +823,9 @@ function askOf(a){
 }
 function memberOf(m,gstate){
   const kids=[];
-  m.crew.forEach(c=>kids.push({id:'c:'+m.id+':'+c.id,rank:'crew',name:c.name,state:c.work,age:c.age,topic:esc(c.about),old:!c.recent}));
-  m.tasks.forEach(t=>kids.push({id:'t:'+m.id+':'+t.id,rank:'job',name:'#'+t.id+(t.owner?' '+t.owner:''),state:t.work,age:'',topic:esc(t.subject)}));
+  m.crew.forEach(c=>kids.push({id:'c:'+m.id+':'+c.id,rank:'crew',name:c.name,state:c.work,age:c.age,topic:esc(c.about),old:!c.recent,
+    model:c.model,ctx:c.ctx_pct,cused:c.ctx_used,cwin:c.ctx_window,tout:c.tokens_out,kind:c.kind,wf:c.workflow,aid:c.id}));
+  m.tasks.forEach(t=>kids.push({id:'t:'+m.id+':'+t.id,rank:'job',name:'#'+t.id+(t.owner?' '+t.owner:''),state:t.work,age:'',topic:esc(t.subject),owner:t.owner,tid:t.id}));
   return{id:m.id,rank:m.rank,name:m.rank==='commodore'?m.squadron:m.name,squad:m.squadron||'',state:STATUS[m.status]||'unknown',age:m.age,
     topic:esc(m.topic),err:m.worst==='error',warn:m.worst==='warn',live:m.live,gstate,ask:askOf(m.ask),
     model:m.model,ctx:m.ctx_pct,cused:m.ctx_used,cwin:m.ctx_window,tout:m.tokens_out,cost:m.cost_usd,
@@ -891,11 +896,13 @@ function buildNode(d,parent,fleet){
   let inner;
   if(n.member)inner=cardHTML(d);
   else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
-  else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="ct"></span><span class="iss"></span>
-    <span class="cap mage"><span class="av"></span></span><span class="cap mctx ph"></span><span class="mdl ph"></span><span class="ib pane ph" aria-hidden="true"></span></div>`;
+  else inner=`<div class="cbox"><div class="crew"><button class="cb" data-act="open" aria-expanded="false" aria-label="${RANKNAME[d.rank]||d.rank} ${esc(d.name)}: show details">${bx(d.rank)}</button><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="sp"></span><span class="iss"></span>
+    <span class="cap mage"><span class="av"></span></span><span class="cap mctx"><i class="ring"></i></span><span class="mdl"></span><button class="ib pane info" data-act="open" title="Details" aria-expanded="false" aria-label="Show details">${ico('g-info')}</button></div>
+    <div class="fold f-det"><div class="detw"></div></div></div>`;
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
   if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),age:$('.mage',li),pane:$('.pane',li),bdg:$('.bdg',li),row:$('.row',li),
     said:$('.said',li),fsaid:$('.f-said',li),iss:$('.iss',li),mdl:$('.mdl',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
+  if(!n.member&&!n.group){n.crewish=true;n.q={card:$('.cbox',li),cb:$('.cb',li),sst:$('.sst',li),age:$('.mage',li),ctx:$('.mctx',li),mdl:$('.mdl',li),pane:$('.pane',li),det:$('.f-det',li),detw:$('.detw',li)};}
   N[d.id]=n;
   if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n,fleet);n.kids.push(c);ul.appendChild(c.el)});}
   return n;
@@ -920,18 +927,35 @@ function modelIcon(m){if(!m)return null;const s=String(m).toLowerCase(),tk=s.spl
   const g=/claude|opus|sonnet|haiku|fable/.test(s)?'m-claude':'m-gen';
   const w=tk.find(x=>!['claude','anthropic'].includes(x)&&/^[a-z]/.test(x))||tk[0]||'?';
   return{g,t:w[0].toUpperCase()};}
+/* the context ring and the model mark, on a member's row and a crew row alike */
+function ctxSet(el,d){const on=d.ctx!=null;el.hidden=!on;if(on){el.classList.toggle('hot',d.ctx>=80);el.style.setProperty('--p',Math.min(100,Math.max(0,d.ctx)));el.title='Context window: '+Math.round(d.ctx)+'% used'+(d.cused!=null?' ('+fmtTok(d.cused)+' of '+fmtTok(d.cwin)+')':'')+(d.model?', '+modelName(d.model):'');}}
+function mdlSet(el,d){const mi=modelIcon(d.model),mk=mi?mi.g+mi.t:'';
+  if(el.dataset.k!==mk){el.dataset.k=mk;el.innerHTML=mi?`<svg class="mi" aria-hidden="true"><use href="#${mi.g}"/></svg><b aria-hidden="true">${esc(mi.t)}</b>`:'';}
+  el.title=d.model?modelName(d.model):'';if(d.model)el.setAttribute('aria-label','Model: '+modelName(d.model));else el.removeAttribute('aria-label');}
 function sync(n){
   const d=n.d,st=ST[d.state]||ST.idle;
   if(!n.member){
     if(n.group)return;
-    n.el.dataset.st=st[0];$('.ct',n.el).innerHTML=d.topic;$('.sst',n.el).className='sst st-'+st[0];$('.sst',n.el).title=st[1]+(d.age?', '+d.age:''); $('.av',n.el).textContent=d.age||'';
+    const q=n.q;n.el.dataset.st=st[0];q.sst.className='sst st-'+st[0];q.sst.title=st[1]+(d.age?', '+d.age:'');
+    q.age.hidden=!d.age;$('.av',q.age).textContent=d.age||'';q.age.title=d.age?st[1]+' '+d.age:'';
+    ctxSet(q.ctx,d);mdlSet(q.mdl,d);
+    q.pane.title='Details of '+d.name;q.pane.setAttribute('aria-label',q.pane.title);
+    const crew=d.rank==='crew';
+    const info=(crew?`<dt>Task</dt><dd class="w">${d.topic||'none'}</dd>${d.kind?`<dt>Kind</dt><dd class="w">${esc(d.kind)}</dd>`:''}`
+       :`<dt>Job</dt><dd class="w">${d.topic||'none'}</dd>${d.owner?`<dt>Owner</dt><dd class="w">${esc(d.owner)}</dd>`:''}`)
+      +`<dt>State</dt><dd class="w">${st[1]}${d.age?', '+esc(d.age):''}</dd>`
+      +(d.model?`<dt>Model</dt><dd class="w tn" title="${esc(d.model)}">${esc(modelName(d.model))}${d.cused!=null?', '+fmtTok(d.cused)+' of '+fmtTok(d.cwin)+' context':''}</dd>`:'')
+      +(d.tout!=null?`<dt>Output</dt><dd class="w tn">${fmtTok(d.tout)} tokens in the recent log</dd>`:'')
+      +(d.wf?`<dt>Workflow</dt><dd class="w mono">${esc(d.wf)}</dd>`:'')
+      +(crew&&d.aid?`<dt>Agent</dt><dd class="w mono">${esc(d.aid)}</dd>`:'');
+    if(q.detKey!==info){q.detKey=info;q.detw.innerHTML=`<div class="det"><dl class="info">${info}</dl></div>`;}
     return;
   }
   const q=n.q;
   n.el.dataset.st=st[0]; q.sst.className='sst st-'+st[0]; q.sl.textContent=', '+st[1]+(d.age?' '+d.age:'');
   q.sst.title=st[1];
   /* context: not collected yet on live data; the capsule hides until it is */
-  if(q.ctx){const on=d.ctx!=null;q.ctx.hidden=!on;if(on){q.ctx.classList.toggle('hot',d.ctx>=80);q.ctx.style.setProperty('--p',Math.min(100,Math.max(0,d.ctx)));q.ctx.title='Context window: '+Math.round(d.ctx)+'% used'+(d.cused!=null?' ('+fmtTok(d.cused)+' of '+fmtTok(d.cwin)+')':'')+(d.model?', '+modelName(d.model):'');}}
+  if(q.ctx)ctxSet(q.ctx,d);
   q.age.hidden=!d.age;$('.rg',q.age).style.setProperty('--p',Math.min(100,Math.max(6,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title='Run time: '+st[1]+' for '+d.age+' (the dial is one hour)';
   q.pane.title='Details of '+d.name;q.pane.setAttribute('aria-label',q.pane.title);
   q.card.classList.toggle('dead',!isLive(d));
@@ -941,9 +965,7 @@ function sync(n){
   /* the issue slot, the model mark */
   const is=d.issues||[],bad=isErr(d),warn=!bad&&(!!d.warn||d.state==='legacy');
   q.iss.className='iss'+(bad?' e':warn?' w':'');q.iss.innerHTML=bad?ico('g-err'):warn?ico('g-warn'):'';q.iss.title=is.map(i=>(i.severity||'')+': '+i.message).join('\n');
-  const mi=modelIcon(d.model),mk=mi?mi.g+mi.t:'';
-  if(q.mdl.dataset.k!==mk){q.mdl.dataset.k=mk;q.mdl.innerHTML=mi?`<svg class="mi" aria-hidden="true"><use href="#${mi.g}"/></svg><b aria-hidden="true">${esc(mi.t)}</b>`:'';}
-  q.mdl.title=d.model?modelName(d.model):'';if(d.model)q.mdl.setAttribute('aria-label','Model: '+modelName(d.model));else q.mdl.removeAttribute('aria-label');
+  mdlSet(q.mdl,d);
   // ask panel: rebuilt only when the question changes, so a half-typed answer survives a refresh
   const ak=d.ask?JSON.stringify(d.ask):'';
   if(ak&&q.askKey!==ak&&q.sentFor!==ak){q.askKey=ak;const a=d.ask;
@@ -1191,6 +1213,8 @@ function paint(){
     el.dataset.mode=n.mode;el.classList.toggle('last',!!n.last);
     $('.node-in',el).inert=n.mode==='gone';
     const kid=n.kids.find(k=>k.mode!=='gone');el.classList.toggle('kv',!!kid);
+    if(n.crewish){const open=n.mode!=='gone'&&n.mode!=='stub'&&S.open.has(d.id);el.classList.toggle('open',open);el.classList.toggle('ext',open);
+      setFold(n.q.det,open);n.q.pane.setAttribute('aria-expanded',open);n.q.cb.setAttribute('aria-expanded',open);return;}
     if(!n.member)return;
     if(d.rank==='commodore')ribSync(n);
     const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);

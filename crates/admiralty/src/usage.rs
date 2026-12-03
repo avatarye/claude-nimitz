@@ -4,6 +4,11 @@
 //! - Context: the tail (`TAIL_BYTES`) of each live session's transcript
 //!   (`evidence::transcript` finds it): the last main-conversation assistant
 //!   message's `message.model` and `usage`. Cached by file size and mtime.
+//! - The window (200k or 1M) is not in the transcript: the status line saves
+//!   Claude Code's `context_window` per session to `$NIMITZ_HOME/ctx/<sid>.json`;
+//!   without it the window comes from the model generation (`window_of`).
+//! - Crew: each crew member's own log (`evidence::subagent_log`), a side chain;
+//!   the parent's window when it runs the parent's model.
 //! - Usage limits: `$NIMITZ_HOME/usage.json`, written by the user's
 //!   status-line command from Claude Code's `rate_limits` (nimitz cannot read
 //!   those itself). See the admiralty README.
@@ -72,12 +77,18 @@ fn u(v: &Value, k: &str) -> u64 {
 /// start (else its first line is a part of one, and dropped). Sub-agent
 /// lines (`isSidechain`) and synthetic messages (API errors) do not count.
 pub fn parse_tail(text: &str, whole: bool) -> Option<Ctx> {
+    parse_tail_as(text, whole, false)
+}
+
+/// `parse_tail`, for a crew member's log when `sidechain` (every entry of a
+/// subagent's log is a side-chain one).
+pub fn parse_tail_as(text: &str, whole: bool, sidechain: bool) -> Option<Ctx> {
     let body = if whole { text } else { text.split_once('\n').map(|x| x.1).unwrap_or("") };
     let mut last: Option<(String, u64)> = None;
     let mut out = 0u64;
     for l in body.lines().filter(|l| l.contains("\"assistant\"") && l.contains("\"usage\"")) {
         let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
-        if v.get("type").and_then(Value::as_str) != Some("assistant") || v.get("isSidechain").and_then(Value::as_bool).unwrap_or(false) {
+        if v.get("type").and_then(Value::as_str) != Some("assistant") || v.get("isSidechain").and_then(Value::as_bool).unwrap_or(false) != sidechain {
             continue;
         }
         let Some(m) = v.get("message") else { continue };
@@ -94,8 +105,46 @@ pub fn parse_tail(text: &str, whole: bool) -> Option<Ctx> {
     }
     let (model, used) = last?;
     let window = window_of(&model, used);
-    let pct = ((used as f64 / window as f64) * 1000.0).round() / 10.0;
-    Some(Ctx { model, used, window, pct: pct.min(100.0), tokens_out: out })
+    Some(Ctx { model, used, window, pct: pct_of(used, window), tokens_out: out })
+}
+
+fn pct_of(used: u64, window: u64) -> f64 {
+    (((used as f64 / window as f64) * 1000.0).round() / 10.0).min(100.0)
+}
+
+/// What the status line saved for a session: `$NIMITZ_HOME/ctx/<sid>.json`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reported {
+    pub window: u64,
+    pub pct: Option<f64>,
+    pub captured_at: f64,
+}
+
+pub fn read_reported(home: &Path, sid: &str) -> Option<Reported> {
+    let v: Value = serde_json::from_slice(&std::fs::read(home.join("ctx").join(format!("{sid}.json"))).ok()?).ok()?;
+    let window = v.get("context_window_size").and_then(Value::as_u64).filter(|w| *w > 0)?;
+    Some(Reported { window, pct: v.get("used_percentage").and_then(Value::as_f64), captured_at: v.get("captured_at").and_then(Value::as_f64).unwrap_or(0.0) })
+}
+
+/// The transcript's figures with the window Claude Code reported. Its own
+/// percentage wins when it was taken after the transcript last changed
+/// (it is what the user's status line shows); else used / its window.
+pub fn apply_reported(mut c: Ctx, r: &Reported, transcript_mtime: f64) -> Ctx {
+    c.window = r.window.max(1);
+    c.pct = match r.pct {
+        Some(p) if r.captured_at + 2.0 >= transcript_mtime => (p * 10.0).round() / 10.0,
+        _ => pct_of(c.used, c.window),
+    };
+    c
+}
+
+fn mtime_of(p: &Path) -> f64 {
+    std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64()).unwrap_or(0.0)
+}
+
+/// The key of a crew member's context in `CtxCache::load`'s map.
+pub fn crew_key(sid: &str, agent_id: &str) -> String {
+    format!("{sid}/{agent_id}")
 }
 
 /// The tail of a file, and whether it is the whole file.
@@ -123,6 +172,11 @@ pub struct CtxCache {
 impl CtxCache {
     /// The context of a transcript file, from the cache when it has not changed.
     pub fn of_file(&mut self, path: &Path) -> Option<Ctx> {
+        self.of_log(path, false)
+    }
+
+    /// `of_file` for a main transcript, or a crew member's log (`sidechain`).
+    pub fn of_log(&mut self, path: &Path, sidechain: bool) -> Option<Ctx> {
         let meta = std::fs::metadata(path).ok()?;
         let (len, mtime) = (meta.len(), meta.modified().ok());
         if let Some((l, m, c)) = self.read.get(path) {
@@ -131,43 +185,73 @@ impl CtxCache {
             }
         }
         self.reads += 1;
-        let ctx = read_tail(path, TAIL_BYTES).and_then(|(t, whole)| parse_tail(&t, whole));
+        let ctx = read_tail(path, TAIL_BYTES).and_then(|(t, whole)| parse_tail_as(&t, whole, sidechain));
         self.read.insert(path.to_path_buf(), (len, mtime, ctx.clone()));
         ctx
     }
 
-    /// Every live member session's context in the snapshot, by session id.
+    /// Every live member session's context in the snapshot, by session id,
+    /// and its crew's, by `crew_key`.
     pub fn load(&mut self, env: &nimitz_core::env::Env, snap: &nimitz_core::Snapshot) -> HashMap<String, Ctx> {
         let mut out = HashMap::new();
         let mut live = vec![];
         for f in &snap.fleets {
             for m in f.members() {
                 if let Some(s) = m.session.as_ref().filter(|s| s.pid.is_some()) {
-                    live.push((s.session_id.clone(), s.cwd.clone()));
+                    let crew: Vec<(String, Option<String>)> = m.crew.iter().map(|c| (c.agent_id.clone(), c.workflow.clone())).collect();
+                    live.push((s.session_id.clone(), s.cwd.clone(), crew));
                 }
             }
         }
-        self.paths.retain(|sid, _| live.iter().any(|(s, _)| s == sid));
-        let keep: Vec<PathBuf> = self.paths.values().cloned().collect();
-        self.read.retain(|p, _| keep.contains(p));
-        for (sid, cwd) in live {
+        self.paths.retain(|key, _| live.iter().any(|(s, _, crew)| key == s || crew.iter().any(|(a, _)| *key == crew_key(s, a))));
+        let mut keep: Vec<PathBuf> = vec![];
+        for (sid, cwd, crew) in live {
             let path = match self.paths.get(&sid) {
-                Some(p) if p.exists() => p.clone(),
+                Some(p) if p.exists() => Some(p.clone()),
                 _ => {
                     let cwd = Some(cwd.as_str()).filter(|c| !c.is_empty());
-                    match nimitz_core::evidence::transcript(env, &mut self.files, cwd, &sid) {
-                        Some(p) => {
-                            self.paths.insert(sid.clone(), p.clone());
-                            p
-                        }
-                        None => continue,
+                    let p = nimitz_core::evidence::transcript(env, &mut self.files, cwd, &sid);
+                    if let Some(p) = &p {
+                        self.paths.insert(sid.clone(), p.clone());
                     }
+                    p
                 }
             };
-            if let Some(c) = self.of_file(&path) {
-                out.insert(sid, c);
+            let reported = read_reported(&env.home, &sid);
+            let mut main: Option<Ctx> = None;
+            if let Some(path) = path {
+                keep.push(path.clone());
+                if let Some(c) = self.of_file(&path) {
+                    let c = match &reported {
+                        Some(r) => apply_reported(c, r, mtime_of(&path)),
+                        None => c,
+                    };
+                    main = Some(c.clone());
+                    out.insert(sid.clone(), c);
+                }
+            }
+            for (agent, wf) in crew {
+                let key = crew_key(&sid, &agent);
+                let path = match self.paths.get(&key) {
+                    Some(p) if p.exists() => Some(p.clone()),
+                    _ => nimitz_core::evidence::subagent_log(env, &mut self.files, &sid, &agent, wf.as_deref()).inspect(|p| {
+                        self.paths.insert(key.clone(), p.clone());
+                    }),
+                };
+                let Some(path) = path else { continue };
+                keep.push(path.clone());
+                if let Some(mut c) = self.of_log(&path, true) {
+                    // the parent's window when it runs the parent's model (a reported 1M one)
+                    let parent_window = main.as_ref().filter(|m| m.model == c.model).map(|m| m.window).or_else(|| reported.as_ref().filter(|_| main.is_none()).map(|r| r.window));
+                    if let Some(w) = parent_window.filter(|w| *w > c.window) {
+                        c.window = w;
+                        c.pct = pct_of(c.used, w);
+                    }
+                    out.insert(key, c);
+                }
             }
         }
+        self.read.retain(|p, _| keep.contains(p));
         out
     }
 }
@@ -344,6 +428,37 @@ mod tests {
         let (t, whole) = read_tail(&p, TAIL_BYTES).unwrap();
         assert!(!whole && t.len() as u64 == TAIL_BYTES);
         assert_eq!(c.of_file(&p).unwrap().used, 50_002);
+    }
+
+    #[test]
+    fn a_crew_log_is_read_from_its_side_chain_entries() {
+        let side = r#"{"type":"assistant","isSidechain":true,"message":{"model":"claude-sonnet-5-5","usage":{"input_tokens":2,"cache_read_input_tokens":49998,"output_tokens":7}}}"#;
+        assert!(parse_tail(side, true).is_none());
+        let c = parse_tail_as(side, true, true).unwrap();
+        assert_eq!((c.used, c.window, c.pct, c.tokens_out), (50_000, WINDOW_1M, 5.0, 7));
+    }
+
+    #[test]
+    fn the_status_lines_window_and_percentage_win() {
+        let c = Ctx { model: "claude-opus-5-5".into(), used: 176_472, window: WINDOW, pct: 88.2, tokens_out: 1 };
+        // taken after the transcript last changed: Claude Code's own figure
+        let r = Reported { window: WINDOW_1M, pct: Some(18.0), captured_at: 100.0 };
+        let a = apply_reported(c.clone(), &r, 99.0);
+        assert_eq!((a.window, a.pct), (WINDOW_1M, 18.0));
+        // older than the transcript: used over the reported window
+        let b = apply_reported(c, &r, 200.0);
+        assert_eq!((b.window, b.pct), (WINDOW_1M, 17.6));
+    }
+
+    #[test]
+    fn reported_context_files() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("ctx")).unwrap();
+        std::fs::write(d.path().join("ctx/s1.json"), r#"{"captured_at":5,"model":"claude-opus-5-5","context_window_size":1000000,"used_percentage":18}"#).unwrap();
+        std::fs::write(d.path().join("ctx/s2.json"), r#"{"context_window_size":0}"#).unwrap();
+        assert_eq!(read_reported(d.path(), "s1"), Some(Reported { window: WINDOW_1M, pct: Some(18.0), captured_at: 5.0 }));
+        assert_eq!(read_reported(d.path(), "s2"), None);
+        assert_eq!(read_reported(d.path(), "none"), None);
     }
 
     #[test]

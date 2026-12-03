@@ -496,6 +496,12 @@ pub fn demo_ctx(snap: &Snapshot) -> std::collections::HashMap<String, crate::usa
         let pct = [61.0, 44.0, 88.0, 35.0, 23.0, 52.0, 37.0, 18.0, 22.0, 41.0, 9.0, 27.0][i % 12];
         let window = crate::usage::window_of(models[i % 3], 0);
         out.insert(s.session_id.clone(), crate::usage::Ctx { model: models[i % 3].into(), used: (window as f64 * pct / 100.0) as u64, window, pct, tokens_out: 4_000 + 1_700 * i as u64 });
+        for (j, c) in m.crew.iter().enumerate() {
+            let pct = [34.0, 12.0, 57.0, 21.0][j % 4];
+            let model = models[(i + j + 1) % 3];
+            let window = crate::usage::window_of(model, 0);
+            out.insert(crate::usage::crew_key(&s.session_id, &c.agent_id), crate::usage::Ctx { model: model.into(), used: (window as f64 * pct / 100.0) as u64, window, pct, tokens_out: 900 + 400 * j as u64 });
+        }
     }
     out
 }

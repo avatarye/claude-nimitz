@@ -181,6 +181,19 @@ pub struct CrewView {
     /// done within the last `view::CREW_RECENT_S`
     pub recent: bool,
     pub workflow: Option<String>,
+    /// the agent type (Explore, general-purpose, ...)
+    pub kind: Option<String>,
+    /// from its own log, as a member's (absent until it has written one)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ctx_used: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ctx_window: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ctx_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tokens_out: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -420,7 +433,7 @@ fn topic(m: &Member) -> String {
     m.issues.iter().max_by_key(|i| i.severity).map(|i| i.message.clone()).unwrap_or_default()
 }
 
-fn crew_view(c: &Crew, now: f64) -> CrewView {
+fn crew_view(c: &Crew, now: f64, ctx: Option<&crate::usage::Ctx>) -> CrewView {
     let work = view::crew_work(c);
     CrewView {
         id: c.agent_id.clone(),
@@ -430,6 +443,12 @@ fn crew_view(c: &Crew, now: f64) -> CrewView {
         age: view::age_or_unknown(now - c.last_write),
         recent: matches!(work, Work::Busy | Work::Idle | Work::Failed) || now - c.last_write < view::CREW_RECENT_S,
         workflow: c.workflow_name.clone().or_else(|| c.workflow.clone()),
+        kind: c.agent_type.clone().filter(|k| !k.is_empty()),
+        model: ctx.map(|x| x.model.clone()),
+        ctx_used: ctx.map(|x| x.used),
+        ctx_window: ctx.map(|x| x.window),
+        ctx_pct: ctx.map(|x| x.pct),
+        tokens_out: ctx.map(|x| x.tokens_out),
     }
 }
 
@@ -475,7 +494,11 @@ pub fn member_view(b: &Bundle, m: &Member, now: f64, meta: &Meta) -> MemberView 
         short_id: m.session.as_ref().and_then(|s| s.short_id.clone()),
         cwd: m.session.as_ref().map(|s| s.cwd.clone()).filter(|c| !c.is_empty()).or_else(|| m.cwd.clone()),
         effort: m.effort.clone(),
-        crew: m.crew.iter().map(|c| crew_view(c, now)).collect(),
+        crew: m
+            .crew
+            .iter()
+            .map(|c| crew_view(c, now, m.session.as_ref().and_then(|s| meta.ctx.get(&crate::usage::crew_key(&s.session_id, &c.agent_id)))))
+            .collect(),
         tasks: m.tasks.iter().map(task_view).collect(),
         copies: m.extra_rows.len(),
         issues: m.issues.iter().map(issue).collect(),

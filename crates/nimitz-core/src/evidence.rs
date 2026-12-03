@@ -1210,6 +1210,19 @@ pub fn read_subagents(env: &Env, cache: &mut FileCache, sid: &str) -> Vec<SubAge
     out
 }
 
+/// A crew member's own transcript: the newer of `subagents/agent-<id>.jsonl`
+/// and, for a Workflow agent, `subagents/workflows/<run>/agent-<id>.jsonl`.
+pub fn subagent_log(env: &Env, cache: &mut FileCache, sid: &str, agent_id: &str, workflow: Option<&str>) -> Option<PathBuf> {
+    let top = find_session_dir(env, cache, sid)?.join("subagents");
+    let log = format!("agent-{agent_id}.jsonl");
+    [Some(top.join(&log)), workflow.map(|w| top.join("workflows").join(w).join(&log))]
+        .into_iter()
+        .flatten()
+        .filter_map(|p| mtime_secs(&p).map(|t| (t, p)))
+        .reduce(|a, b| if b.0 > a.0 { b } else { a })
+        .map(|(_, p)| p)
+}
+
 /// The `agent-<id>.meta.json` records in `dir`; `also` is a second folder
 /// whose `agent-<id>.jsonl` may hold the newer log.
 fn read_agent_dir(cache: &mut FileCache, dir: &Path, also: Option<&Path>) -> Vec<SubAgentRec> {
