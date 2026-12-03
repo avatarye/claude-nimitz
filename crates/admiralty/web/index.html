@@ -273,6 +273,9 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .node[data-mode=stub]>.node-in>.card .bdg{width:14px;height:14px}
 .node[data-mode=stub]>.node-in>.card :is(.cap,.mdl,.ib,.sst,.iss){display:none}
 .node[data-mode=stub]>.node-in>.card .row:hover{opacity:1}
+/* a waypoint: its own kind is hidden by the filters, but a row under it is shown, so it stays as the path, faded */
+.node[data-mode=way]>.node-in>.card>.row{opacity:.4;transition:opacity var(--dur) var(--ease)}
+.node[data-mode=way]>.node-in>.card>.row:hover{opacity:1}
 
 /* crew and jobs (Admiralty only): the same capsule, one level in, the small height */
 .crew{position:relative;height:var(--off-h);display:flex;align-items:center;gap:var(--s8,8px);padding:0 var(--s3,3px);border-radius:calc(var(--off-h) / 2);background:var(--sb);border:1px solid var(--sk);font-size:11.5px}
@@ -362,29 +365,24 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .trow .sep{display:inline-block;width:1px;height:18px;margin:2px 4px 3px 1px;background:var(--stroke2)}
 .tg{height:22px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--stroke1);border-radius:11px;background:rgba(51,52,44,.7);color:var(--fg1);font:400 10px/13px var(--sans);white-space:nowrap;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
 .tg:hover{background:var(--hover)}
-.tg[aria-pressed=true]{background:var(--fg1);border-color:transparent;color:#272822;font-weight:600}
 .tg .dot{animation:none}
-.tg[class*=st-][aria-pressed=true]{background:var(--st);color:#1A1B17}
-.tg:is(.st-stopped,.st-off,.st-unk)[aria-pressed=true]{background:var(--fg1)}
-.tg[aria-pressed=true] .dot{background:#1A1B17;border-color:#1A1B17}
-.tg:is(.st-off,.st-unk)[aria-pressed=true] .dot{background:none}
 .tg .n{min-width:0;height:14px;padding:0;font:600 10px/14px var(--sans);font-variant-numeric:tabular-nums;color:var(--fg2)}
 .tg .n:empty{display:none}
-.tg[aria-pressed=true] .n{color:inherit}
 .tg-needs{font-weight:600}
-/* two kinds of toggle. Narrowing ones (Needs you, Flagged, the states): pressed fills the chip, and only what matches stays.
-   "Show" ones (.rv: Stowaways, Done crew) never fill: an open eye when that kind of row is shown, a struck eye and a dashed rim when hidden */
-.trow .lbl{display:inline-flex;align-items:center;height:22px;margin-right:4px;font:600 9.5px/13px var(--sans);color:var(--fg3);letter-spacing:.02em}
-.tg.rv{gap:4px;padding:0 8px 0 6px;background:transparent}
-.tg.rv svg{width:13px;height:13px;flex:none}
-.tg.rv[aria-pressed=true]{background:transparent;border-color:var(--stroke1);color:var(--fg1);font-weight:400}
-.tg.rv[aria-pressed=false]{border-style:dashed;color:var(--fg3)}
-.tg.rv[aria-pressed=false] .n{color:var(--fg3)}
-.tg.rv:hover{background:var(--hover)}
+/* a kind chip: one rule for all of them. Pressed: rows of that kind are visible. Not pressed: hidden (dashed rim, dim text, faded mark).
+   Exclusive (a right click): only that kind is visible; the chip fills in its colour */
+.tg.k[aria-pressed=false]{background:transparent;border-style:dashed;color:var(--fg3)}
+.tg.k[aria-pressed=false] :is(.dot,.cnt){opacity:.35}
+.tg.k[aria-pressed=false] .n{color:var(--fg3)}
+.tg.k.ex{background:var(--st,var(--fg1));border-color:transparent;color:#1A1B17;font-weight:600}
+.tg.k.ex :is(.n,.dot){color:inherit}
+.tg.k.ex .dot{background:#1A1B17;border-color:#1A1B17}
+.tg.k.ex:is(.st-idle,.st-unk) .dot{background:none}
+.tg.k:is(.st-stopped,.st-unk).ex{--st:var(--fg1)}
 .cnt{min-width:14px;height:14px;padding:0 4px;border-radius:7px;font:600 9.5px/14px var(--sans);font-variant-numeric:tabular-nums;text-align:center;background:var(--needs);color:var(--on-needs);transition:background-color var(--dur),color var(--dur)}
 .cnt.zero{background:var(--stroke2);color:var(--fg2)}
-.tg-needs[aria-pressed=true]{background:var(--needs);color:var(--on-needs)}
-.tg-needs[aria-pressed=true] .cnt{background:var(--on-needs);color:var(--needs)}
+.tg-needs.ex{background:var(--needs);color:var(--on-needs)}
+.tg-needs.ex .cnt{background:var(--on-needs);color:var(--needs)}
 .cnt.bump{animation:bump .6s var(--ease-in)}
 @keyframes bump{30%{transform:scale(1.3)}}
 .hid{display:none;align-items:center;gap:3px;height:22px;padding:0 7px;border-radius:11px;color:var(--fg2);font-size:10px;white-space:nowrap;flex:none}
@@ -587,8 +585,6 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
     <symbol id="g-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></symbol>
     <symbol id="g-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></symbol>
     <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3h11.6L9.4 8.4v4.1l-2.8 1.3V8.4z"/></symbol>
-    <symbol id="g-eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></symbol>
-    <symbol id="g-eye-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><path d="M2.5 2.5 13.5 13.5"/></symbol>
     <symbol id="g-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 13.5 13.5"/></symbol>
     <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
     <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.4h4.4v4.4M13.6 2.4 7.6 8.4M11.6 9.6v2.6a1.4 1.4 0 0 1-1.4 1.4H3.8a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4h2.6"/></symbol>
@@ -847,8 +843,9 @@ function fleetsOf(model){
 const sigOf=fl=>Object.keys(fl).map(f=>{const w=d=>d.id+'|'+d.rank+(d.kids?'('+d.kids.map(w).join(',')+')':'');return f+':'+w(fl[f].root)+'['+fl[f].stow.map(w).join(',')+']';}).join(';');
 
 /* ---------------- state ---------------- */
-const S={fleets:new Set(FL.slice(0,1)),view:P.get('view')==='needs'?'needs':'fleet',open:new Set(),folded:new Set(),peek:new Set(),
-  f:{state:new Set(),flagged:false,stow:true,done:false,q:''},search:false,live:!STATIC};
+const HIDE0=['done'];   /* the filter kinds hidden on a fresh page (see KINDS) */
+const S={fleets:new Set(FL.slice(0,1)),view:'fleet',open:new Set(),folded:new Set(),peek:new Set(),
+  f:{hide:new Set(HIDE0),excl:null,saved:null,q:''},search:false,live:!STATIC};
 const shownFleets=()=>S.f.q?FL:FL.filter(f=>S.fleets.has(f));   /* search looks in every fleet */
 let N={},roots=[];
 const ico=(id,cls)=>`<svg class="${cls||''}" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -1041,45 +1038,66 @@ function stateOf(d){
   if(d.rank==='admiral')return groupState(all,d);
   const ms=all.filter(m=>m.squad===d.squad);return groupState(ms,ms.find(m=>m.rank==='commodore')||d);
 }
-/* the toggle row: filtering conditions only. Built once, then only pressed states and counts are patched */
-const FST=[['broken','broken','error','An error anywhere in the squadron'],['busy','busy','busy','Something is working, nothing is wrong'],['idle','idle','idle','Live and waiting'],
-  ['noadmiral','no admiral','stopped','The admiral or commodore is not live'],['inactive','inactive','off','Nothing is live'],['elsewhere','elsewhere','unk','Not deployed on this machine']];
-/* narrowing (pressed: only what matches stays) */
-const NAR=[['flagged','Flagged','Only rows with an issue or waiting on you']];
-/* show toggles (pressed: that kind of row is shown; not pressed: hidden) */
-const REV=[['stow','Stowaways','sessions with no nimitz labels'],['done','Done crew','crew that finished over 30 minutes ago']];
-const TOG=[...NAR,...REV];
+/* the filter chips: one per kind of row, and every row is of exactly one kind (the first that fits, in this order).
+   A chip pressed = rows of its kind are visible. Left click: show or hide that kind. Right click: only that kind is visible
+   (exclusive); a right click on the same chip again puts every chip back as it was before. While exclusive, a right click on
+   another chip moves the exclusive view there (the saved chips stay); a left click on any chip ends it and keeps the chips as
+   they now are. Not saved across reloads. */
+const KINDS=[['stow','Stowaways','','Sessions in fleet scope with no nimitz labels'],['done','Done crew','','Crew and jobs that finished over 30 minutes ago'],
+  ['needs','Needs you','needs','Waiting on you'],['broken','broken','error','Dead, failed or with an error'],['warn','warning','warn','A warning (legacy, pending, an issue)'],
+  ['busy','busy','busy','Working'],['idle','idle','idle','Live and waiting'],['stopped','stopped','stopped','Stopped, parked or not started'],['unknown','unknown','unk','State not known here (another machine)']];
+const BAR=['needs','broken','warn','busy','idle','stopped','unknown','stow','done'];
+
+function kindOf(d){
+  if(d.rank==='stow'||d.rank==='grp')return'stow';
+  if((d.rank==='crew'||d.rank==='job')&&oldDone(d))return'done';
+  if(d.state==='needs')return'needs';
+  if(isErr(d)||d.state==='failed')return'broken';
+  if(d.warn||d.state==='legacy'||d.state==='pending')return'warn';
+  if(d.state==='busy')return'busy';
+  if(['stopped','parked','notstarted'].includes(d.state))return'stopped';
+  if(d.state==='unknown')return'unknown';
+  return'idle';
+}
+const kindName=k=>(KINDS.find(t=>t[0]===k)||[k,k])[1];
 function buildToggles(){
-  $('#trow').innerHTML=`<span class="lbl">only</span><button class="tg tg-needs" data-t="needs" aria-pressed="false" title="Fold the fleet down to what is waiting on you">Needs you <span class="cnt" id="cnt">0</span></button>`
-   +NAR.map(t=>`<button class="tg" data-t="${t[0]}" aria-pressed="false" title="${t[2]}">${t[1]}<span class="n"></span></button>`).join('')
-   +FST.map(t=>`<button class="tg st-${t[2]}" data-ts="${t[0]}" aria-pressed="false" title="Only squadrons: ${t[3].replace(/^./,c=>c.toLowerCase())}"><i class="dot"></i>${t[1]}<span class="n"></span></button>`).join('')+'<i class="sep"></i><span class="lbl">show</span>'
-   +REV.map(t=>`<button class="tg rv" data-t="${t[0]}" aria-pressed="false"><svg aria-hidden="true"><use href="#g-eye"/></svg>${t[1]}<span class="n"></span></button>`).join('')
+  $('#trow').innerHTML=BAR.map(k=>{const t=KINDS.find(x=>x[0]===k);
+      return k==='needs'?`<button class="tg k tg-needs st-needs" data-kind="needs" aria-pressed="true">Needs you <span class="cnt" id="cnt">0</span></button>`
+        :`<button class="tg k${t[2]?' st-'+t[2]:''}" data-kind="${k}" aria-pressed="true">${t[2]?'<i class="dot"></i>':''}${t[1]}<span class="n"></span></button>`;}).join('')
    +`<span class="tsearch" id="tsearch"><button class="tg tg-ic" data-t="search" aria-pressed="false" aria-label="Search every fleet by name" title="Search every fleet (key /)">${ico('g-search')}</button><input id="q" type="search" placeholder="Name, any fleet" aria-label="Search every fleet by name"></span>`;
   $('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();paint();});
 }
+/* every row (members, stowaways, crew, jobs) of the fleets shown */
+function rowsShown(){const out=[];shownFleets().forEach(fl=>{const w=d=>{if(d.rank!=='grp'&&d.id)out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);(FLEETS[fl].stow||[]).forEach(w)});return out;}
 function paintToggles(){
-  const shown=shownFleets(),mem=shown.flatMap(allMembers),f=S.f,press=(sel,on)=>$(sel).setAttribute('aria-pressed',!!on);
-  press('[data-t=needs]',S.view==='needs');
-  const sq=mem.filter(m=>m.rank==='commodore').map(stateOf);
-  $$('[data-ts]').forEach(b=>{const v=b.dataset.ts;b.setAttribute('aria-pressed',f.state.has(v));$('.n',b).textContent=sq.filter(x=>x===v).length||'';});
-  const crew=[];shown.forEach(fl=>{const w=d=>{if(d.rank==='crew'&&oldDone(d))crew.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root)});
-  const cnt={flagged:mem.filter(isFlagged).length,stow:mem.filter(m=>m.rank==='stow').length,done:crew.length?'+'+crew.length:''};
-  TOG.forEach(t=>{const b=$('[data-t='+t[0]+']');b.setAttribute('aria-pressed',!!f[t[0]]);$('.n',b).textContent=cnt[t[0]]||'';});
-  REV.forEach(t=>{const b=$('[data-t='+t[0]+']'),on=!!f[t[0]];$('use',b).setAttribute('href',on?'#g-eye':'#g-eye-off');
-    b.title=(on?'Shown: ':'Hidden: ')+t[2]+'. Click to '+(on?'hide':'show')+' them.';});
+  const shown=shownFleets(),f=S.f,press=(sel,on)=>$(sel).setAttribute('aria-pressed',!!on);
+  const n={};rowsShown().forEach(d=>{const k=kindOf(d);n[k]=(n[k]||0)+1;});
+  $$('[data-kind]').forEach(b=>{const k=b.dataset.kind,on=!f.hide.has(k),t=KINDS.find(x=>x[0]===k);
+    b.setAttribute('aria-pressed',on);b.classList.toggle('ex',f.excl===k);
+    if(k!=='needs')$('.n',b).textContent=n[k]||'';
+    b.title=t[3]+': '+(f.excl===k?'only these are shown. Right click to put the filters back.':(on?'shown. Click to hide them; right click to show only these.':'hidden. Click to show them; right click to show only these.'));});
   const son=S.search||!!f.q;press('[data-t=search]',son);$('#tsearch').classList.toggle('on',son);$('#q').inert=!son;
   $('#flHead').innerHTML='Fleets: '+FL.map(fl=>{const c=fleetSum(fl),t=esc(fl)+' '+c.live+' of '+allMembers(fl).length+' live';return S.fleets.has(fl)?'<b>'+t+'</b>':t}).join(', ');
   $('#body').classList.toggle('multi',shown.length>1);
   paintTabs();
 }
-const filterOn=()=>S.f.state.size||S.f.flagged||S.f.q;
+const sameSet=(a,b)=>a.size===b.size&&[...a].every(x=>b.has(x));
+const filterOn=()=>!sameSet(S.f.hide,new Set(HIDE0))||!!S.f.q;
+const visibleKind=d=>!S.f.hide.has(kindOf(d));
 function matches(d){
   const f=S.f;
-  if(f.state.size&&!f.state.has(stateOf(d)))return false;
-  if(f.flagged&&!isFlagged(d))return false;
+  if(!visibleKind(d))return false;
   if(f.q){const t=(d.fleet+'/'+(d.squad||'')+'/'+d.name+' '+(d.fix||'')).toLowerCase();if(!t.includes(f.q.toLowerCase()))return false;}
   return true;
 }
+/* left click: show or hide one kind; ends an exclusive view */
+function toggleKind(k){const f=S.f;f.excl=null;f.saved=null;f.hide.has(k)?f.hide.delete(k):f.hide.add(k);paint();}
+/* right click: only this kind; again on the same chip: back to the chips from before */
+function exclusiveKind(k){const f=S.f;
+  if(f.excl===k){f.hide=f.saved||new Set(HIDE0);f.excl=null;f.saved=null;paint();return toast('Filters back as they were');}
+  if(!f.excl)f.saved=new Set(f.hide);
+  f.excl=k;f.hide=new Set(KINDS.map(t=>t[0]).filter(x=>x!==k));paint();
+  toast('Only '+kindName(k)+(k==='needs'?'':' rows')+' (right click it again to put the filters back)');}
 
 /* ---------------- compute modes, then paint ----------------
    card: full collapsed card      way:  head only, a waypoint on the path to a wanted node
@@ -1088,25 +1106,20 @@ function compute(){
   const fo=filterOn(),shown=new Set(shownFleets());let hidden=0,want=0;
   const walk=(n,fa,off)=>{   /* off: the whole fleet is switched off, so nothing in it counts */
     const d=n.d;
-    if(n.member){n.match=(!fo||matches(d))&&!(d.rank==='stow'&&!S.f.stow);if(!off&&!n.match)hidden++;n.want=!off&&n.match&&(S.view==='fleet'||d.state==='needs');if(n.want)want++;}
+    if(!n.group){n.match=matches(d);if(!off&&!n.match)hidden++;n.want=!off&&n.match;if(n.want&&n.member)want++;}
     const f=fa||(S.view==='fleet'&&S.folded.has(d.id));
     let desc=false;n.kids.forEach(k=>{if(walk(k,f,off))desc=true});n.desc=desc;
-    return (n.member&&n.want&&!fa)||desc;
+    return (!n.group&&n.want&&!fa)||desc;
   };
   roots.forEach(r=>{const off=!shown.has(r.fleet);walk(r,off,off)});
   const setMode=(n,pm,fa)=>{
     let m;n.rib=false;
     if(n.member){
       if(fa)m='gone';
-      else if(S.view==='fleet')m=n.want?'card':n.desc?'way':'gone';
-      else m=n.want?'ask':n.desc?'way':n.match?'stub':'gone';
-      if(n.d.rank==='commodore'&&m!=='gone'&&n.kids.some(k=>k.d.rank==='ship')){
-        if(S.view==='fleet')n.rib=S.folded.has(n.d.id);
-        else if(m==='stub'&&!S.peek.has(n.d.id)){n.rib=true;m='card';}   /* a squadron nobody is waiting on rides as a ribbon */
-      }
-      if(m==='stub'&&S.peek.has(n.d.id))m='card';
+      else m=n.want?(S.f.excl==='needs'&&n.d.state==='needs'?'ask':'card'):n.desc?'way':'gone';   /* only Needs you: each question shows open */
+      if(n.d.rank==='commodore'&&m!=='gone'&&n.kids.some(k=>k.d.rank==='ship'))n.rib=S.folded.has(n.d.id);
     }else if(n.group)m='way';
-    else m=(pm==='card'&&!fa&&!(oldDone(n.d)&&!S.f.done))?'card':'gone';
+    else m=(pm!=='gone'&&!fa&&n.want)?'card':'gone';
     n.cf=n.d.rank==='ship'&&S.view==='fleet'&&S.folded.has(n.d.id);   /* a ship's crew folded away */
     n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib||n.cf));
     if(n.group)n.mode=n.kids.some(k=>k.mode!=='gone')?'way':'gone';
@@ -1179,7 +1192,7 @@ function paint(){
     const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);
     el.classList.toggle('open',open);
     /* a ship's badge folds its crew (when it has crew to show) */
-    if(d.rank==='ship'){el.classList.toggle('cfold',!!n.cf);foldBadge(n.q.bdg,n.kids.some(k=>!(oldDone(k.d)&&!S.f.done)),!n.cf,(n.cf?'Show the crew of ':'Fold the crew of ')+d.name,n.cf?'Show crew':'Fold crew');}
+    if(d.rank==='ship'){el.classList.toggle('cfold',!!n.cf);foldBadge(n.q.bdg,n.kids.some(k=>visibleKind(k.d)),!n.cf,(n.cf?'Show the crew of ':'Fold the crew of ')+d.name,n.cf?'Show crew':'Fold crew');}
     if(n.q.bdg.dataset.act!=='fold')n.q.bdg.setAttribute('aria-expanded',open);
     n.q.pane.setAttribute('aria-expanded',open);
     setFold(n.q.fsaid,open&&!!n.q.said.innerHTML);
@@ -1195,16 +1208,16 @@ function paint(){
   const cnt=$('#cnt');cnt.textContent=here;cnt.classList.toggle('zero',here===0);
   $('#hid').classList.toggle('on',hidden>0);$('#hidn').textContent=hidden;$('#hid').title='Show the '+hidden+' hidden';
   // the folded filter bar's summary: the view and the filters that are on
-  {const f=S.f,on=[S.view==='needs'?'needs you':'',...FST.filter(t=>f.state.has(t[0])).map(t=>t[1]),f.flagged?'flagged':'',f.stow?'':'no stowaways',f.done?'done crew':'',f.q?'name: '+f.q:''].filter(Boolean);
+  {const f=S.f,off=BAR.filter(k=>f.hide.has(k)),on=[f.excl?'only '+kindName(f.excl):off.length?'hidden: '+off.map(kindName).join(', '):'',f.q?'name: '+f.q:''].filter(Boolean);
    $('#fsumt').textContent=(on.length?on.join(', '):'all shown')+(hidden?' · '+hidden+' hidden':'');}
   // empty states
   const em=$('#empty');let show=false;const b=$('#emptyBtn');b.hidden=false;
   if(problem){show=true;$('#emptyMsg').innerHTML=problem;b.hidden=true;}
   else if(!FL.length&&M){show=true;$('#emptyMsg').innerHTML='<b>No fleets on this machine.</b>Create one with <span class="fix">nimitz fleet new NAME</span>.';b.hidden=true;}
-  else if(S.view==='needs'&&want===0){show=true;
-    $('#emptyMsg').innerHTML=filterOn()&&here?'<b>Nothing here needs you.</b>'+here+' waiting item'+(here>1?'s are':' is')+' hidden by your filters.':'<b>Nothing needs you.</b>Every session in '+esc(shownF.join(', '))+' is getting on with it.';
-    b.textContent=filterOn()&&here?'Clear filters':'Back to fleet';b.dataset.do=filterOn()&&here?'clear':'fleet';}
-  else if(S.view==='fleet'&&want===0&&FL.length){show=true;$('#emptyMsg').innerHTML='<b>No member matches.</b>'+hidden+' are hidden by your filters.';b.textContent='Clear filters';b.dataset.do='clear';}
+  else if(S.f.excl==='needs'&&want===0){show=true;
+    $('#emptyMsg').innerHTML=S.f.q&&here?'<b>Nothing here needs you.</b>'+here+' waiting item'+(here>1?'s are':' is')+' hidden by your filters.':'<b>Nothing needs you.</b>Every session in '+esc(shownF.join(', '))+' is getting on with it.';
+    b.textContent='Clear filters';b.dataset.do='clear';}
+  else if(want===0&&FL.length){show=true;$('#emptyMsg').innerHTML='<b>No member matches.</b>'+hidden+' are hidden by your filters.';b.textContent='Clear filters';b.dataset.do='clear';}
   setFold(em,show);
 }
 
@@ -1221,7 +1234,7 @@ async function api(path,body){
 
 /* ---------------- actions ---------------- */
 function setView(v){if(S.view===v)return;$('#body').scrollTop=0;change(()=>{S.view=v;S.peek.clear();});}
-function clearFilters(){const f=S.f;f.state.clear();f.flagged=false;f.stow=true;f.q='';S.search=false;$('#q').value='';paint();}
+function clearFilters(){const f=S.f;f.hide=new Set(HIDE0);f.excl=null;f.saved=null;f.q='';S.search=false;$('#q').value='';paint();}
 function switchFleet(f){closeMenu();if(!FLEETS[f])return;if(S.fleets.has(f)&&!S.f.q)return;S.fleets=new Set([f]);S.peek.clear();if(S.f.q){S.f.q='';S.search=false;$('#q').value='';}$('#body').scrollTop=0;paint();paintSheet();}
 let barT;
 function toast(msg,bad){const b=$('#barb');b.className='bar-b on';b.removeAttribute('role');b.setAttribute('role','status');b.onclick=null;b.innerHTML=`<div class="toast${bad?' bad':''}">${ico(bad?'g-x':'g-tick')}<span>${esc(msg)}</span></div>`;clearTimeout(barT);barT=setTimeout(()=>b.classList.remove('on'),bad?5200:2400);}
@@ -1298,7 +1311,7 @@ function openUsage(){closeMenu();$('#upop').classList.add('on');$('#scrim').clas
 function openMenu(){closeMenu();paintSheet();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.logobtn').setAttribute('aria-expanded',true);}
 let palItems=[],palSel=0,palPrompt=null;
 function palActions(){
-  const a=[['Show the fleet','view',()=>setView('fleet')],['Show what needs you','view',()=>setView('needs')]];
+  const a=[['Show every kind of row','filter',clearFilters],['Show only what needs you','filter',()=>{if(S.f.excl!=='needs')exclusiveKind('needs');}]];
   [['Up: start every member','up'],['Bring back','back'],['Sweep stale copies','sweep'],['Layout workspaces and tabs','layout'],['New fleet','newfleet'],['New squadron','newsquad'],['New ship','newship'],['Ask the knowledge base','kbask'],['Add a knowledge base note','kbnote']]
     .forEach(([l,c])=>a.push([l,'fleet '+[...S.fleets].join(', '),()=>fleetCmd(c)]));
   a.push(['Remove a machine','danger',()=>fleetCmd('rmmachine'),1]);
@@ -1374,16 +1387,17 @@ function connect(){
 
 /* ---------------- events ---------------- */
 const app=$('#app');
+/* a right click on a filter chip: only that kind (again: back) */
+app.addEventListener('contextmenu',e=>{const kc=e.target.closest('[data-kind]');if(!kc)return;e.preventDefault();exclusiveKind(kc.dataset.kind);});
 app.addEventListener('click',e=>{
   const t=e.target;
   const fl=t.closest('[data-fleet]');if(fl)return switchFleet(fl.dataset.fleet);
-  const ts=t.closest('[data-ts]');if(ts){const s=S.f.state,v=ts.dataset.ts;s.has(v)?s.delete(v):s.add(v);return paint();}
+  const kc=t.closest('[data-kind]');if(kc)return toggleKind(kc.dataset.kind);
   const tg=t.closest('[data-t]');
   if(tg){const k=tg.dataset.t;
-    if(k==='needs')return setView(S.view==='needs'?'fleet':'needs');
     if(k==='search'){const on=!(S.search||S.f.q);S.search=on;if(!on){S.f.q='';$('#q').value='';}paint();
       if(on){const r=$('#trow');r.scrollTo({left:r.scrollWidth,behavior:DUR?'smooth':'auto'});if(!STATIC)setTimeout(()=>$('#q').focus(),DUR?200:0);}return;}
-    S.f[k]=!S.f[k];return paint();}
+    return;}
   if(t.closest('#scrim'))return closeMenu();
   const op=t.closest('.sheet [data-cmd]');if(op)return fleetCmd(op.dataset.cmd);
   const pi=t.closest('#pallist li[data-i]');if(pi)return runPal(+pi.dataset.i);
@@ -1403,7 +1417,7 @@ app.addEventListener('click',e=>{
     case'filters':return setFilters(!filtersOpen);
     case'help':return openHelp();
     case'open':if(n){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}return;
-    case'flag':S.f.flagged=true;paint();{const b=$('[data-t=flagged]'),r=$('#trow');r.scrollTo({left:Math.max(0,b.offsetLeft-120),behavior:DUR?'smooth':'auto'});}return;
+    case'flag':if(S.f.excl!=='needs')exclusiveKind('needs');return;
     case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
   }}
   if(!n||!n.member)return;
@@ -1522,7 +1536,7 @@ function halfPage(dir){
 }
 const nodeOf=r=>r?r.n:null;
 const foldSet=()=>S.view==='needs'?S.peek:S.folded;
-const canFold=n=>n.member&&n.kids.some(k=>k.d.rank!=='crew'&&k.d.rank!=='job'||!(oldDone(k.d)&&!S.f.done));
+const canFold=n=>n.member&&n.kids.some(k=>visibleKind(k.d));
 const folded=n=>S.view==='needs'?!!n.rib:S.folded.has(n.d.id);
 function foldToggle(n){const id=n.d.id,set=foldSet();change(()=>{set.has(id)?set.delete(id):set.add(id)});markCur(true);}
 function keyH(){const r=curRow();if(!r)return;if(r.bead)return setCur(r.host.d.id);const n=r.n;
@@ -1533,7 +1547,7 @@ function keyL(){const r=curRow();if(!r)return;if(r.bead)return setCur(r.id);cons
   const all=rows(),i=all.findIndex(x=>x.id===CUR),next=all[i+1];
   if(next&&(next.bead?next.host===n:next.n.parent===n))setCur(next.id);}
 function keyZ(){const r=curRow();if(!r||r.bead)return;const n=r.n;
-  if(n.member&&n.kids.some(k=>oldDone(k.d))&&!folded(n)){S.f.done=!S.f.done;paint();return toast((S.f.done?'Showing':'Hiding')+' crew done over 30 min ago (in every fleet)');}
+  if(n.member&&n.kids.some(k=>oldDone(k.d))&&!folded(n)){toggleKind('done');return toast((S.f.hide.has('done')?'Hiding':'Showing')+' crew done over 30 min ago (in every fleet)');}
   if(canFold(n))foldToggle(n);}
 /* a member's data for the cursor row (a bead stands for its ship); crew and jobs have none */
 const curMember=()=>{const r=curRow();if(!r)return null;return r.n.member?r.n.d:null;};
@@ -1546,9 +1560,7 @@ function goTo(id){
   if(f&&!S.fleets.has(f)&&!S.f.q){S.fleets=new Set([f]);S.peek.clear();}
   for(let p=n.parent;p;p=p.parent){S.folded.delete(p.d.id);}
   paint();
-  if(n.mode==='gone'){if(filterOn())clearFilters();if(n.mode==='gone'&&S.view==='needs'){S.view='fleet';paint();}
-    if(n.mode==='gone'&&n.d.rank==='stow'&&!S.f.stow){S.f.stow=true;paint();}
-    if(n.mode==='gone'&&oldDone(n.d)){S.f.done=true;paint();}}
+  if(n.mode==='gone'){const f=S.f;f.excl=null;f.saved=null;f.hide.delete(kindOf(n.d));if(f.q&&!matches(n.d)){f.q='';S.search=false;$('#q').value='';}paint();}
   paintSheet();setCur(id);
 }
 async function yank(text,what){
@@ -1556,9 +1568,9 @@ async function yank(text,what){
   try{await navigator.clipboard.writeText(text);}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');}catch(e2){}t.remove();}
   toast('Copied '+(what||'')+': '+text);
 }
-function cycleState(){const order=[null,...FST.map(t=>t[0])],now=S.f.state.size===1?[...S.f.state][0]:null;
-  const next=order[(order.indexOf(now)+1)%order.length];S.f.state.clear();if(next)S.f.state.add(next);paint();
-  toast(next?'Squadrons: '+FST.find(t=>t[0]===next)[1]+' only':'Squadrons: every state');}
+/* f: only one kind, each in turn, then back to the chips from before */
+function cycleState(){const i=BAR.indexOf(S.f.excl),next=BAR[i+1];
+  if(next){const saved=S.f.saved;exclusiveKind(next);if(saved)S.f.saved=saved;}else if(S.f.excl)exclusiveKind(S.f.excl);else exclusiveKind(BAR[0]);}
 function matchStep(dir){
   if(!S.f.q)return toast('No name filter: / sets one',true);
   const r=rows().filter(x=>!x.bead&&x.n.member&&matches(x.n.d));if(!r.length)return toast('No match for '+S.f.q,true);
@@ -1720,8 +1732,8 @@ const KEYS=[
   {label:'m',help:'message: a box typed into its pane (nimitz signal <id> <text>)',keys:{m:keyMessage}},
   {label:'c / e / D',help:'create fleet, squadron, ship / edit it / remove from config (a fleet or squadron with everything in it; confirms)',keys:{c:keyCreate,e:keyEdit,D:keyRemove}},
   {label:'y',help:'copy the session id (in i: the fix command)',keys:{y:()=>{const d=needMember('copy');if(d)yank(d.fullsid||d.sid,'session id');}}},
-  {label:'I',help:'show / hide stowaways',keys:{I:()=>{S.f.stow=!S.f.stow;paint();toast(S.f.stow?'Showing stowaways':'Hiding stowaways');}}},
-  {label:'f / F',help:'filter squadrons by state (each in turn) / flagged rows only',keys:{f:cycleState,F:()=>{S.f.flagged=!S.f.flagged;paint();toast(S.f.flagged?'Flagged rows only':'Every row');}}},
+  {label:'I',help:'show / hide stowaways (the Stowaways chip)',keys:{I:()=>{toggleKind('stow');toast(S.f.hide.has('stow')?'Hiding stowaways':'Showing stowaways');}}},
+  {label:'f / F',help:'only one kind of row, each in turn, then back / only what needs you, and back (a right click on a chip)',keys:{f:cycleState,F:()=>exclusiveKind('needs')}},
   {label:'R',help:'refresh now',keys:{R:refreshNow}},
   {label:'M',help:'the mouse is always on in a browser: nothing to toggle',keys:{M:()=>{}}},
   {label:'mouse',help:'as before: click a badge or line for details, a fold button folds, a fleet tab shows it; a click also moves the cursor',keys:{}},
@@ -1813,10 +1825,11 @@ $('#liveBtn').onclick=e=>{S.live=!S.live;e.currentTarget.setAttribute('aria-pres
 if(MOCK&&(P.get('w')||P.get('h')))setSize(+P.get('w')||420,+P.get('h')||900);
 if(P.get('open'))P.get('open').split(',').forEach(id=>S.open.add(MOCK?id.toLowerCase():id.toUpperCase()));
 if(P.get('fold'))P.get('fold').split(',').forEach(id=>S.folded.add(MOCK?id.toLowerCase():id.toUpperCase()));
-/* static mode: on=needs,broken,busy,idle,noadmiral,inactive,elsewhere,flagged,done,search  off=stow  fleet=forge  q=bolt */
+/* static mode: only=needs (one kind, exclusive)  on=done,search (show)  off=stow,idle (hide)  fleet=forge  q=bolt */
 const csv=k=>(P.get(k)||'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean);
-csv('state').concat(csv('on')).forEach(v=>{if(v==='needs')S.view='needs';else if(FST.some(t=>t[0]===v))S.f.state.add(v);else if(v==='search')S.search=true;else if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=true;});
-csv('off').forEach(v=>{if(v in S.f&&typeof S.f[v]==='boolean')S.f[v]=false;});
+csv('on').forEach(v=>{if(v==='search')S.search=true;else S.f.hide.delete(v);});
+csv('off').forEach(v=>{if(KINDS.some(t=>t[0]===v))S.f.hide.add(v);});
+{const o=csv('only')[0]||(P.get('view')==='needs'?'needs':'');if(KINDS.some(t=>t[0]===o)){S.f.saved=new Set(S.f.hide);S.f.excl=o;S.f.hide=new Set(KINDS.map(t=>t[0]).filter(x=>x!==o));}}
 const wantFleet=csv('fleet').concat(csv('fleets')).map(v=>v.toUpperCase());
 if(wantFleet.length&&FLEETS[wantFleet[0]])S.fleets=new Set([wantFleet[0]]);
 if(P.get('q')){S.f.q=P.get('q');S.search=true;}

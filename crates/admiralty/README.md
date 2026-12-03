@@ -50,7 +50,11 @@ row is `enter` (its pane; none: a commodore or a crewed ship folds, else
 folds its ships or crew; the details button opens one row's panel (what it
 said, its question, its details and actions), drawn as part of the row. The
 quick switch and the filters fold at the bottom, above the status bar; the
-header holds the fleet tabs, the weekly usage ring and the name search.
+header holds the fleet tabs, the weekly usage ring and the name search. Each filter chip is one kind of row (needs you, broken, warning, busy,
+idle, stopped, unknown, stowaways, done crew; every row is exactly one), and
+a pressed chip means that kind is on screen. A click shows or hides it; a
+right click shows only that kind, and a second right click puts every chip
+back. A hidden row's parent that still leads to a shown row stays, faded.
 It prints its URL; `--open` opens it in the system browser. It refreshes every
 `--interval` seconds (2) and pushes each change to the page. ctrl-c (or
 SIGTERM) stops it.
