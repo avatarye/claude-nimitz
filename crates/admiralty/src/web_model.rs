@@ -620,7 +620,7 @@ mod tests {
         let json = serde_json::to_value(&m).unwrap();
         // a live member carries its transcript's model and context; a stopped one none
         let live = all.iter().find(|x| x.live).unwrap();
-        assert!(live.model.is_some() && live.ctx_pct.is_some() && live.ctx_window == Some(crate::usage::WINDOW));
+        assert!(live.model.is_some() && live.ctx_pct.is_some() && live.ctx_window == Some(crate::usage::window_of(live.model.as_deref().unwrap(), 0)));
         assert!(all.iter().filter(|x| !x.live).all(|x| x.model.is_none() && x.ctx_pct.is_none()));
         for k in ["cost_usd", "tokens_in", "context_pct"] {
             assert!(json["fleets"][0]["admiral"].get(k).is_none(), "{k}: not collected, absent");

@@ -494,7 +494,7 @@ pub fn demo_ctx(snap: &Snapshot) -> std::collections::HashMap<String, crate::usa
     for (i, m) in snap.fleets.iter().flat_map(|f| f.members()).enumerate() {
         let Some(s) = m.session.as_ref().filter(|s| s.pid.is_some()) else { continue };
         let pct = [61.0, 44.0, 88.0, 35.0, 23.0, 52.0, 37.0, 18.0, 22.0, 41.0, 9.0, 27.0][i % 12];
-        let window = crate::usage::WINDOW;
+        let window = crate::usage::window_of(models[i % 3], 0);
         out.insert(s.session_id.clone(), crate::usage::Ctx { model: models[i % 3].into(), used: (window as f64 * pct / 100.0) as u64, window, pct, tokens_out: 4_000 + 1_700 * i as u64 });
     }
     out

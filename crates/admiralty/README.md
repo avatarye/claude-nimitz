@@ -88,8 +88,9 @@ slots). Actions use the TUI's plans and go to the same action log.
 - **Model and context.** For each live member, the last 256 KB of its
   transcript (`~/.claude/projects/<folder>/<session>.jsonl`) give the last
   assistant message's model and usage: context used is its input, cache
-  creation and cache read tokens, out of 1M when the model id says `[1m]` or
-  more than 200k are used, else 200k. A transcript is read again only when its
+  creation and cache read tokens, out of 1M for Claude models from the 4.6 generation on, an id with
+  `[1m]`, or more than 200k used; else 200k (Haiku 4.5, Opus and Sonnet 4.5
+  and older, models that are not Claude). A transcript is read again only when its
   size or mtime changes. Cost is not collected. `?demo=1` shows the design's
   own mock page.
 - **Usage limits.** The ring in the header shows the weekly limit, or the

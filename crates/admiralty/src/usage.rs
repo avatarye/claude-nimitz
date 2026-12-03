@@ -18,10 +18,37 @@ use serde_json::Value;
 
 /// How much of a transcript's end is read.
 pub const TAIL_BYTES: u64 = 256 * 1024;
-/// The context window of a model that does not say otherwise.
+/// The 200K window: Claude models before the 4.6 generation (Haiku 4.5,
+/// Opus 4.5, Sonnet 4.5, Claude 3 and older) and models that are not Claude.
 pub const WINDOW: u64 = 200_000;
-/// The 1M window (`[1m]` in the model id, or more used than `WINDOW` holds).
+/// The 1M window: every Claude model from the 4.6 generation on (Opus 4.6
+/// to 5.5, Sonnet 4.6 to 5.5, Haiku 5.5, Fable, Mythos), any model with
+/// `[1m]` in its id, and any session that used more than `WINDOW`.
 pub const WINDOW_1M: u64 = 1_000_000;
+
+/// A session's context window, from its model id and what it used. A
+/// session's use drops below 200K after a compaction, so the window cannot
+/// be read from use alone.
+pub fn window_of(model: &str, used: u64) -> u64 {
+    if model.contains("[1m]") || used > WINDOW {
+        return WINDOW_1M;
+    }
+    let Some(rest) = model.strip_prefix("claude-") else { return WINDOW };
+    let t: Vec<&str> = rest.split(['-', '@', '[']).collect();
+    let num = |i: usize| t.get(i).filter(|x| x.len() <= 2).and_then(|x| x.parse::<u32>().ok());
+    match t.first().copied() {
+        // claude-3-5-sonnet and older ids put the version first
+        Some(v) if v.chars().all(|c| c.is_ascii_digit()) => WINDOW,
+        Some("opus" | "sonnet" | "haiku") => match (num(1), num(2)) {
+            (Some(major), minor) if major < 4 || (major == 4 && minor.unwrap_or(0) < 6) => WINDOW,
+            (Some(_), _) => WINDOW_1M,
+            (None, _) => WINDOW,
+        },
+        // Fable, Mythos and later families: 1M
+        Some(_) => WINDOW_1M,
+        None => WINDOW,
+    }
+}
 /// usage.json older than this is shown as stale.
 pub const USAGE_STALE_S: f64 = 15.0 * 60.0;
 
@@ -66,7 +93,7 @@ pub fn parse_tail(text: &str, whole: bool) -> Option<Ctx> {
         }
     }
     let (model, used) = last?;
-    let window = if model.contains("[1m]") || used > WINDOW { WINDOW_1M } else { WINDOW };
+    let window = window_of(&model, used);
     let pct = ((used as f64 / window as f64) * 1000.0).round() / 10.0;
     Some(Ctx { model, used, window, pct: pct.min(100.0), tokens_out: out })
 }
@@ -261,8 +288,8 @@ mod tests {
         let c = parse_tail(JSONL, true).unwrap();
         assert_eq!(c.model, "claude-opus-5-5");
         assert_eq!(c.used, 50_002);
-        assert_eq!(c.window, WINDOW);
-        assert_eq!(c.pct, 25.0);
+        assert_eq!(c.window, WINDOW_1M);
+        assert_eq!(c.pct, 5.0);
         assert_eq!(c.tokens_out, 500, "the sub-agent's and the synthetic message's are not counted");
     }
 
@@ -273,6 +300,20 @@ mod tests {
         assert_eq!((c.window, c.pct), (WINDOW_1M, 56.0));
         let tagged = r#"{"type":"assistant","message":{"model":"claude-sonnet-5[1m]","usage":{"input_tokens":100000,"output_tokens":1}}}"#;
         assert_eq!(parse_tail(tagged, true).unwrap().window, WINDOW_1M);
+    }
+
+    #[test]
+    fn the_window_by_model_generation() {
+        for m in ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2", "claude-mythos-5-2", "claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-4-8", "claude-opus-5"] {
+            assert_eq!(window_of(m, 1_000), WINDOW_1M, "{m}");
+        }
+        for m in ["claude-haiku-4-5", "claude-opus-4-5", "claude-sonnet-4-5", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805", "claude-3-5-sonnet-20241022", "gpt-5"] {
+            assert_eq!(window_of(m, 1_000), WINDOW, "{m}");
+        }
+        // after a compaction a 1M session uses little, and stays 1M
+        assert_eq!(window_of("claude-opus-5-5", 190_000), WINDOW_1M);
+        assert_eq!(window_of("claude-sonnet-4-5[1m]", 1_000), WINDOW_1M);
+        assert_eq!(window_of("claude-haiku-4-5", 250_000), WINDOW_1M);
     }
 
     #[test]
