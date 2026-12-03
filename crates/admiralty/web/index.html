@@ -372,6 +372,15 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .tg .n:empty{display:none}
 .tg[aria-pressed=true] .n{color:inherit}
 .tg-needs{font-weight:600}
+/* two kinds of toggle. Narrowing ones (Needs you, Flagged, the states): pressed fills the chip, and only what matches stays.
+   "Show" ones (.rv: Stowaways, Done crew) never fill: an open eye when that kind of row is shown, a struck eye and a dashed rim when hidden */
+.trow .lbl{display:inline-flex;align-items:center;height:22px;margin-right:4px;font:600 9.5px/13px var(--sans);color:var(--fg3);letter-spacing:.02em}
+.tg.rv{gap:4px;padding:0 8px 0 6px;background:transparent}
+.tg.rv svg{width:13px;height:13px;flex:none}
+.tg.rv[aria-pressed=true]{background:transparent;border-color:var(--stroke1);color:var(--fg1);font-weight:400}
+.tg.rv[aria-pressed=false]{border-style:dashed;color:var(--fg3)}
+.tg.rv[aria-pressed=false] .n{color:var(--fg3)}
+.tg.rv:hover{background:var(--hover)}
 .cnt{min-width:14px;height:14px;padding:0 4px;border-radius:7px;font:600 9.5px/14px var(--sans);font-variant-numeric:tabular-nums;text-align:center;background:var(--needs);color:var(--on-needs);transition:background-color var(--dur),color var(--dur)}
 .cnt.zero{background:var(--stroke2);color:var(--fg2)}
 .tg-needs[aria-pressed=true]{background:var(--needs);color:var(--on-needs)}
@@ -578,6 +587,8 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
     <symbol id="g-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></symbol>
     <symbol id="g-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></symbol>
     <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3h11.6L9.4 8.4v4.1l-2.8 1.3V8.4z"/></symbol>
+    <symbol id="g-eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="g-eye-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><path d="M2.5 2.5 13.5 13.5"/></symbol>
     <symbol id="g-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 13.5 13.5"/></symbol>
     <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
     <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.4h4.4v4.4M13.6 2.4 7.6 8.4M11.6 9.6v2.6a1.4 1.4 0 0 1-1.4 1.4H3.8a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4h2.6"/></symbol>
@@ -1033,11 +1044,16 @@ function stateOf(d){
 /* the toggle row: filtering conditions only. Built once, then only pressed states and counts are patched */
 const FST=[['broken','broken','error','An error anywhere in the squadron'],['busy','busy','busy','Something is working, nothing is wrong'],['idle','idle','idle','Live and waiting'],
   ['noadmiral','no admiral','stopped','The admiral or commodore is not live'],['inactive','inactive','off','Nothing is live'],['elsewhere','elsewhere','unk','Not deployed on this machine']];
-const TOG=[['flagged','Flagged','Only rows with an issue or waiting on you'],['stow','Stowaways','Show sessions with no nimitz labels'],['done','Done crew','Show crew that finished over 30 minutes ago']];
+/* narrowing (pressed: only what matches stays) */
+const NAR=[['flagged','Flagged','Only rows with an issue or waiting on you']];
+/* show toggles (pressed: that kind of row is shown; not pressed: hidden) */
+const REV=[['stow','Stowaways','sessions with no nimitz labels'],['done','Done crew','crew that finished over 30 minutes ago']];
+const TOG=[...NAR,...REV];
 function buildToggles(){
-  $('#trow').innerHTML=`<button class="tg tg-needs" data-t="needs" aria-pressed="false" title="Fold the fleet down to what is waiting on you">Needs you <span class="cnt" id="cnt">0</span></button>`
-   +FST.map(t=>`<button class="tg st-${t[2]}" data-ts="${t[0]}" aria-pressed="false" title="${t[3]}"><i class="dot"></i>${t[1]}<span class="n"></span></button>`).join('')+'<i class="sep"></i>'
-   +TOG.map(t=>`<button class="tg" data-t="${t[0]}" aria-pressed="false" title="${t[2]}">${t[1]}<span class="n"></span></button>`).join('')
+  $('#trow').innerHTML=`<span class="lbl">only</span><button class="tg tg-needs" data-t="needs" aria-pressed="false" title="Fold the fleet down to what is waiting on you">Needs you <span class="cnt" id="cnt">0</span></button>`
+   +NAR.map(t=>`<button class="tg" data-t="${t[0]}" aria-pressed="false" title="${t[2]}">${t[1]}<span class="n"></span></button>`).join('')
+   +FST.map(t=>`<button class="tg st-${t[2]}" data-ts="${t[0]}" aria-pressed="false" title="Only squadrons: ${t[3].replace(/^./,c=>c.toLowerCase())}"><i class="dot"></i>${t[1]}<span class="n"></span></button>`).join('')+'<i class="sep"></i><span class="lbl">show</span>'
+   +REV.map(t=>`<button class="tg rv" data-t="${t[0]}" aria-pressed="false"><svg aria-hidden="true"><use href="#g-eye"/></svg>${t[1]}<span class="n"></span></button>`).join('')
    +`<span class="tsearch" id="tsearch"><button class="tg tg-ic" data-t="search" aria-pressed="false" aria-label="Search every fleet by name" title="Search every fleet (key /)">${ico('g-search')}</button><input id="q" type="search" placeholder="Name, any fleet" aria-label="Search every fleet by name"></span>`;
   $('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();paint();});
 }
@@ -1049,6 +1065,8 @@ function paintToggles(){
   const crew=[];shown.forEach(fl=>{const w=d=>{if(d.rank==='crew'&&oldDone(d))crew.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root)});
   const cnt={flagged:mem.filter(isFlagged).length,stow:mem.filter(m=>m.rank==='stow').length,done:crew.length?'+'+crew.length:''};
   TOG.forEach(t=>{const b=$('[data-t='+t[0]+']');b.setAttribute('aria-pressed',!!f[t[0]]);$('.n',b).textContent=cnt[t[0]]||'';});
+  REV.forEach(t=>{const b=$('[data-t='+t[0]+']'),on=!!f[t[0]];$('use',b).setAttribute('href',on?'#g-eye':'#g-eye-off');
+    b.title=(on?'Shown: ':'Hidden: ')+t[2]+'. Click to '+(on?'hide':'show')+' them.';});
   const son=S.search||!!f.q;press('[data-t=search]',son);$('#tsearch').classList.toggle('on',son);$('#q').inert=!son;
   $('#flHead').innerHTML='Fleets: '+FL.map(fl=>{const c=fleetSum(fl),t=esc(fl)+' '+c.live+' of '+allMembers(fl).length+' live';return S.fleets.has(fl)?'<b>'+t+'</b>':t}).join(', ');
   $('#body').classList.toggle('multi',shown.length>1);
