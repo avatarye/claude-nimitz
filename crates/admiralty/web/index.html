@@ -277,13 +277,16 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .node[data-mode=way]>.node-in>.card>.row{opacity:.4;transition:opacity var(--dur) var(--ease)}
 .node[data-mode=way]>.node-in>.card>.row:hover{opacity:1}
 
-/* crew and jobs (Admiralty only): the same capsule, one level in, the small height */
-.crew{position:relative;height:var(--off-h);display:flex;align-items:center;gap:var(--s8,8px);padding:0 var(--s3,3px);border-radius:calc(var(--off-h) / 2);background:var(--sb);border:1px solid var(--sk);font-size:11.5px}
-.cb{flex:none;width:calc(var(--off-h) - 8px);height:calc(var(--off-h) - 8px);margin-left:var(--s1,1px);border-radius:50%;box-shadow:0 1px 2px #0008}
-.crew .cn{font-weight:600;flex:none}
+/* crew and jobs (Admiralty only): the ship's capsule, one level in, laid out like it: the badge in the round end, the
+   name, the status icon, the topic in the stretch, then the same right-hand slots so the age column lines up
+   (the context, model and details slots stay empty: a crew member has none) */
+.crew{position:relative;height:var(--live-h);display:flex;align-items:center;gap:var(--s8,8px);padding:0 var(--s3,3px);border-radius:calc(var(--live-h) / 2);
+  background:var(--sb);border:1px solid var(--sk);box-shadow:inset 0 1px 0 rgba(248,248,242,.05);color:var(--fg1);overflow:hidden}
+.cb{flex:none;width:calc(var(--live-h) - 8px);height:calc(var(--live-h) - 8px);margin-left:var(--s1,1px);border-radius:50%;box-shadow:0 1px 2px #0008}
+.crew .cn{flex:none;max-width:45%;font:600 11.5px/16px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crew .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;color:var(--fg2)}
-.crew .cs{height:var(--s16,16px);color:color-mix(in srgb,var(--st) 78%,var(--fg1));font-weight:600}
-.crew .cs.st-idle,.crew .cs.st-stopped{color:var(--fg2)}
+.crew .ph{visibility:hidden}
+.crew .mdl{display:inline-block}
 /* stowaways: a heading, then their rows */
 .grp{display:flex;align-items:center;gap:6px;margin:var(--s10,10px) 0 var(--s4,4px)}
 .grp .gb{width:var(--s16,16px);height:var(--s16,16px);flex:none;border-radius:50%}
@@ -888,7 +891,8 @@ function buildNode(d,parent,fleet){
   let inner;
   if(n.member)inner=cardHTML(d);
   else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
-  else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="ct"></span><span class="cap cs"><span class="cl"></span></span></div>`;
+  else inner=`<div class="crew"><span class="cb">${bx(d.rank)}</span><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="ct"></span><span class="iss"></span>
+    <span class="cap mage"><span class="av"></span></span><span class="cap mctx ph"></span><span class="mdl ph"></span><span class="ib pane ph" aria-hidden="true"></span></div>`;
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
   if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),age:$('.mage',li),pane:$('.pane',li),bdg:$('.bdg',li),row:$('.row',li),
     said:$('.said',li),fsaid:$('.f-said',li),iss:$('.iss',li),mdl:$('.mdl',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
@@ -920,7 +924,7 @@ function sync(n){
   const d=n.d,st=ST[d.state]||ST.idle;
   if(!n.member){
     if(n.group)return;
-    n.el.dataset.st=st[0];$('.ct',n.el).innerHTML=d.topic; const cs=$('.cs',n.el); cs.className='cap cs st-'+st[0];$('.sst',n.el).className='sst st-'+st[0];$('.sst',n.el).title=st[1]; $('.cl',n.el).textContent=st[1]+(d.age?' '+d.age:'');
+    n.el.dataset.st=st[0];$('.ct',n.el).innerHTML=d.topic;$('.sst',n.el).className='sst st-'+st[0];$('.sst',n.el).title=st[1]+(d.age?', '+d.age:''); $('.av',n.el).textContent=d.age||'';
     return;
   }
   const q=n.q;
