@@ -1521,8 +1521,8 @@ app.addEventListener('click',e=>{
   if(!n||!n.member)return;
   const rep=t.closest('[data-reply]');if(rep){const r=rep.dataset.reply;return answer(n.d,REPLY_TEXT[r]||r);}
   const cmd=t.closest('[data-cmd]');if(cmd){if(cmd.disabled)return;return memberCmd(n.d,cmd.dataset.cmd);}
-  /* a click on the box is enter: jump to its pane (none: fold a commodore or a crewed ship, or open it) */
-  if(t.closest('.row')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else{CUR=n.d.id;markCur(false);keyEnter();}}
+  /* a click on the box goes to the member: its pane, else `nimitz open` gives it one; it never folds (the badge folds) */
+  if(t.closest('.row')){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else{CUR=n.d.id;markCur(false);goMember(n.d);}}
 });
 /* ---- the quick switch: ten slots, 1 to 0 (the TUI's): a digit jumps to the slot's pane; # then a digit fills it ---- */
 const SLOTS=['1','2','3','4','5','6','7','8','9','0'];
@@ -1680,6 +1680,11 @@ function matchStep(dir){
 function paneStep(dir){const all=rows(),i=all.findIndex(x=>x.id===CUR);
   const list=dir>0?all.slice(i+1):all.slice(0,Math.max(0,i)).reverse();const hit=list.find(x=>x.n.member&&hasPane(x.n.d));
   if(hit)setCur(hit.id);else toast('No '+(dir>0?'later':'earlier')+' row with a pane');}
+/* a click on a member's box: its pane, else `nimitz open` gives it one; never a fold, which stays on the badge */
+function goMember(d){
+  if(hasPane(d))return jumpTo(d);
+  if(has(d,'open'))return runAct(d.target,'open','Open '+d.name);
+  toast(d.name+': no pane to jump to, and it cannot be opened now',true);}
 function keyEnter(){const r=curRow();if(!r)return;const d=r.n.d;
   if(r.n.member&&hasPane(d))return jumpTo(d);
   if(!r.bead&&canFold(r.n))return foldToggle(r.n);

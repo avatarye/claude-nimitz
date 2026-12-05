@@ -127,7 +127,8 @@ fn a_click_on_a_fold_marker_folds_and_unfolds() {
 
 #[test]
 fn a_double_click_is_enter() {
-    for row in ["M:MAIN/ARGOS", "SQ:MAIN/ARGOS", "M:MAIN/ARGOS/BOLT"] {
+    // (a member with a pane: enter jumps, and so does a double click)
+    for row in ["M:MAIN/ARGOS", "SQ:MAIN/ARGOS"] {
         let mut keyed = fixture_app(fixtures::demo(), true);
         let mut clicked = fixture_app(fixtures::demo(), true);
         for t in [&mut keyed, &mut clicked] {
@@ -162,6 +163,33 @@ fn a_double_click_is_enter() {
     assert!(t.mux.calls.lock().unwrap().is_empty());
     double(&mut t.app, x, y);
     assert_eq!(*t.mux.calls.lock().unwrap(), ["focus p2"]);
+}
+
+/// A double click on a member goes to it and never folds: BOLT has crew
+/// and no pane, where enter folds; the double click leaves its rows as they
+/// are and says there is no pane (live, it offers `nimitz open`).
+#[test]
+fn a_double_click_on_a_member_never_folds() {
+    let mut keyed = fixture_app(fixtures::demo(), true);
+    let mut clicked = fixture_app(fixtures::demo(), true);
+    for t in [&mut keyed, &mut clicked] {
+        tab(&mut t.app, "MAIN");
+        goto(&mut t.app, "M:MAIN/ARGOS/BOLT");
+    }
+    let rows = keyed.app.rows.len();
+    press(&mut keyed.app, KeyCode::Enter);
+    assert!(keyed.app.rows.len() < rows, "enter folds a crewed ship with no pane");
+    let ls = lines(&draw(&mut clicked.app, 120, 50));
+    clicked.app.cursor = clicked.app.rows.len() - 1;
+    let y = (1..ls.len()).find(|y| {
+        click(&mut clicked.app, 60, *y as u16);
+        id(&clicked.app) == "M:MAIN/ARGOS/BOLT"
+    });
+    let y = y.expect("a line selects BOLT") as u16;
+    double(&mut clicked.app, 60, y);
+    assert_eq!(clicked.app.rows.len(), rows, "the double click folds nothing");
+    assert!(clicked.app.modal.is_some() || toast(&clicked.app).contains("pane"), "it goes to the member: {}", toast(&clicked.app));
+    // (its fold marker still folds: `a_click_on_a_fold_marker_folds_and_unfolds`)
 }
 
 #[test]

@@ -62,6 +62,12 @@
   then PATH, then `~/.local/bin` (on a Mac also `/opt/homebrew/bin` and
   `/usr/local/bin`). When the multiplexer still does not answer, Admiralty
   shows a `mux.unreachable` warning that names the binary it tried.
+- **A click on a member in Admiralty goes to it, and never folds.** In the
+  web GUI a click on a member's box, and in the TUI a double click on its
+  row, jumps to its pane; with no pane, it offers `nimitz open`, which gives
+  it one. Before, both did what Enter does, which folds a commodore or a
+  ship with crew when no pane is known. Folding stays on the badge (web) and
+  the fold marker (TUI); Enter is unchanged.
 
 ## 0.7.23 (2026-11-19)
 

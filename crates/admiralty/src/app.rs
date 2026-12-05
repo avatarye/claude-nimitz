@@ -1398,7 +1398,7 @@ impl App {
     }
 
     /// `enter` on a row with a pane: focus it.
-    fn jump(&mut self) -> Option<Effect> {
+    pub(crate) fn jump(&mut self) -> Option<Effect> {
         let r = self.current()?.clone();
         let b = self.bundle.as_ref()?;
         match actions::jump_target(b.mux_caps, r.node.pane_id.as_deref(), &b.panes) {

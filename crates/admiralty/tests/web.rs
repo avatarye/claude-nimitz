@@ -196,6 +196,49 @@ fn quick_slots_written_for_the_page_keep_the_rest_of_the_tui_state() {
     assert!(admiralty::app::write_quick(&p, 'x', None).is_err());
 }
 
+/// The page's script, as the browser runs it (the one `<script>` block).
+fn page_script() -> &'static str {
+    let page = web::INDEX_HTML;
+    let start = page.find("<script>").expect("a script") + "<script>".len();
+    &page[start..start + page[start..].find("</script>").expect("its end")]
+}
+
+/// A function's body in the page's script, up to the next top-level `function`.
+fn js_fn<'a>(js: &'a str, name: &str) -> &'a str {
+    let at = js.find(&format!("function {name}(")).unwrap_or_else(|| panic!("no function {name}"));
+    let rest = &js[at..];
+    &rest[..rest[1..].find("\nfunction ").map(|i| i + 1).unwrap_or(rest.len())]
+}
+
+/// A click on a member's box goes to the member, as the TUI's double click
+/// does: its pane, else `nimitz open`; it never folds (only the badge does).
+/// A web Admiralty that knew no pane folded every crewed ship it was
+/// clicked on.
+#[test]
+fn a_click_on_a_members_box_goes_to_it_and_never_folds() {
+    let js = page_script();
+    let click = js.find("a click on the box goes to the member").expect("the row click");
+    let line = &js[click..click + js[click..].find('\n').unwrap() + 200];
+    assert!(line.contains("goMember(n.d)") && !line.contains("keyEnter()"), "{line}");
+    let go = js_fn(js, "goMember");
+    assert!(go.contains("jumpTo(d)") && go.contains("'open'"), "{go}");
+    assert!(!go.contains("fold"), "no fold in a click: {go}");
+    // the badge still folds
+    assert!(js.contains("case'fold':"), "the badge's fold");
+}
+
+/// The page's script parses (node, when it is installed).
+#[test]
+fn the_page_script_parses() {
+    let Ok(dir) = tempfile::tempdir() else { return };
+    let f = dir.path().join("page.js");
+    std::fs::write(&f, page_script()).unwrap();
+    match std::process::Command::new("node").arg("--check").arg(&f).output() {
+        Ok(o) => assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr)),
+        Err(_) => eprintln!("node is not installed: the parse is not checked"),
+    }
+}
+
 /// A web Admiralty started over ssh, as the user's was: no Herdr env, a PATH
 /// without `~/.local/bin` (where Herdr installs itself), and active.json
 /// naming a Herdr session that is gone. It still finds the panes in the
