@@ -83,11 +83,13 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .hd{flex:none;background:var(--hd);box-shadow:inset 0 calc(-1 * var(--s1,1px)) 0 var(--stroke3);padding:0 10px var(--s1,1px);position:relative;z-index:8}
 /* two rows beside the logo, which spans both: the machine, the all-fleet toggle and the search; then the fleet list and
    the usage rings, a little taller */
-.hd1,.hd2{display:flex;align-items:center;gap:8px;padding-left:58px}
-.hd1{height:26px}
-.hd2{height:34px}
-.mname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 10px/13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--fg3)}
-.logobtn{position:absolute;left:8px;top:6px;width:48px;height:48px;z-index:9;border-radius:50%;
+/* one 52 px row, a title bar: the logo; the machine over the fleet list; the usage rings, stacked; the all-fleet
+   toggle and the search */
+.hd1{display:flex;align-items:center;gap:8px;height:52px}
+.ttl{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:0 1 auto}
+.mname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 9.5px/12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--fg3);padding-left:1px}
+.hdiv{width:1px;height:18px;background:var(--stroke3);flex:none}
+.logobtn{position:relative;flex:none;width:38px;height:38px;z-index:9;border-radius:50%;
   box-shadow:0 0 0 2px var(--page),0 0 0 3px rgba(248,248,242,.10),0 5px 12px rgba(0,0,0,.55),0 2px 4px rgba(0,0,0,.5);transition:transform 220ms var(--ease-in),box-shadow 220ms var(--ease)}
 .logobtn svg{display:block;width:100%;height:100%}
 .logobtn::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;
@@ -101,7 +103,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .logobtn:focus-visible{outline-offset:3px;border-radius:50%}
 .hd1 .sp,.hd2 .sp{flex:1}
 .tabs{display:flex;align-items:stretch;gap:0;height:var(--s38,38px);min-width:0;overflow:hidden}
-.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:6px;height:34px;padding:0 8px;white-space:nowrap;flex:none}
+.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:6px;height:20px;padding:0 6px 0 1px;white-space:nowrap;flex:none}
 .ftab:hover{background:rgba(248,248,242,.05)}
 .fcol{display:flex;align-items:center;gap:6px}
 .ftab b,.fdrop b{font:400 11.5px/16px var(--sans);color:var(--fg2)}
@@ -113,27 +115,34 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .fc-needs{background:var(--needs);color:var(--on-needs)} .fc-busy{background:var(--busy)} .fc-idle{background:var(--idle)} .fc-error{background:var(--error)}
 /* the fleets as a drop-down list (the tabs stay built for the keys, never shown) */
 .tabs{display:none!important}
-.fdrop{flex:0 1 auto;min-width:0;overflow:hidden;margin-left:-8px;border-radius:17px}
+.fdrop{flex:0 1 auto;min-width:0;overflow:hidden;border-radius:10px}
+.fdrop b{font-size:13px!important;line-height:17px!important}
 .fdrop:hover{background:rgba(248,248,242,.05)}
 .fdrop .fcol{min-width:0;overflow:hidden}
 .fdrop .cv{width:10px;height:10px;color:var(--fg2)}
-@container app (max-width:339.98px){.hd1,.hd2{gap:6px}.usage{gap:2px}}
+@container app (max-width:339.98px){.hd1{gap:6px}}
 .pop,.upop{position:absolute;background:var(--panel);border:1px solid var(--stroke2);border-radius:var(--r);padding:3px;z-index:9;box-shadow:var(--shadow16);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
   opacity:0;visibility:hidden;transform:translateY(-3px);transition:transform var(--dur) var(--ease-in),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
 .pop.on,.upop.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
-.pop{left:58px;top:58px;width:min(192px,calc(100% - 64px))}
+.pop{left:52px;top:46px;width:min(192px,calc(100% - 64px))}
 .pop button{display:flex;width:100%;align-items:center;gap:6px;padding:5px 6px;border-radius:calc(var(--r) - 3px);text-align:left}
 .pop button:hover{background:var(--hover)} .pop button[aria-selected=true]{background:var(--sel)}
 .pop b{width:45px;font-size:11.5px}
 .pop .w{margin-left:auto;color:var(--fg3);font-size:10px}
 /* usage: one button, two rings. The first: the limit used (its arc and its percentage). The second: the time left
    until it resets (its arc the share of the window still to run, 7 days or 5 hours; inside, the time) */
-.usage{flex:none;display:flex;align-items:center;gap:3px;padding:2px;border-radius:17px;transition:box-shadow 100ms var(--ease)}
-.usage:hover,.usage[aria-expanded=true]{box-shadow:0 0 0 2px var(--stroke1)}
+/* stacked: the front ring whole, the other behind it, offset down and to the right; a click swaps them */
+.usage{position:relative;flex:none;width:44px;height:38px;padding:0;border-radius:19px}
+.usage .gg{position:absolute;left:0;top:0;border-radius:50%;background:var(--hd);transition:transform 260ms var(--ease-in),opacity 260ms var(--ease),filter 260ms var(--ease)}
+.usage .gg.back{transform:translate(13px,7px) scale(.86);opacity:.75;z-index:1}
+.usage .gg.front{z-index:2;box-shadow:0 0 0 2px var(--hd)}
+.usage .gg.back b{visibility:hidden}
+.usage:hover .gg.back{opacity:1}
+.usage:focus-visible{outline-offset:2px}
 .gg{--p:0;--gc:var(--fg1);position:relative;flex:none;display:grid;place-items:center;font-variant-numeric:tabular-nums}
 .gg::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p) * 1%),rgba(248,248,242,.16) 0);
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.6px)),#000 calc(100% - var(--rt,2.6px) + .5px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.6px)),#000 calc(100% - var(--rt,2.6px) + .5px))}
-.usage .gg{width:30px;height:30px;--rt:2.6px}
+.usage .gg{width:31px;height:31px;--rt:2.7px}
 .usage .gg b{position:relative;font:600 9.5px/10px var(--sans);color:var(--fg1)}
 .usage .gg.time{--gc:var(--brand)}
 .usage .gg.time b{font-weight:400;color:var(--fg2)}
@@ -141,7 +150,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .usage .gg.crit{--gc:var(--needs)} .usage .gg.crit b{color:var(--needs)}
 .usage .gg.empty b{color:var(--fg3);font-size:11px}
 .usage .gg.stale{opacity:.6}
-.upop{right:8px;top:58px;width:min(240px,calc(100% - 16px));padding:8px 10px;font-size:10px;line-height:13px;color:var(--fg2)}
+.upop{right:8px;top:48px;width:min(240px,calc(100% - 16px));padding:8px 10px;font-size:10px;line-height:13px;color:var(--fg2)}
 .upop p{margin:0;display:flex;gap:8px;align-items:baseline;padding:2px 0}
 .upop p b{color:var(--fg1);width:45px;flex:none;font-size:11.5px}
 .upop p i{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;width:30px;flex:none;color:var(--fg1)}
@@ -640,13 +649,14 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
   <div class="app" id="app">
 
    <header class="hd" id="hd">
-    <button class="logobtn" data-act="menu" aria-expanded="false" aria-label="Admiralty commands" title="Commands"><svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg></button>
-    <div class="hd1"><span class="mname" id="mname"></span><span class="sp"></span></div>
-    <div class="hd2">
-     <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
-     <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button>
+    <div class="hd1">
+     <button class="logobtn" data-act="menu" aria-expanded="false" aria-label="Admiralty commands" title="Commands"><svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg></button>
+     <div class="ttl"><span class="mname" id="mname"></span>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
+      <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button></div>
      <span class="sp"></span>
-     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg" id="uPct"><b id="uP"></b></span><span class="gg time" id="uTime"><b id="uL"></b></span></button>
+     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg front" id="uPct"><b id="uP"></b></span><span class="gg time back" id="uTime"><b id="uL"></b></span></button>
+     <span class="hdiv" aria-hidden="true"></span>
     </div>
    </header>
 
@@ -1082,16 +1092,16 @@ const NO_USAGE='No usage data yet. A status-line hook can write it: see README.'
 function paintUsage(){
   const pc=$('#uPct'),btn=$('#usage');btn.hidden=false;
   if(U.empty){
-    pc.className='gg empty';pc.style.setProperty('--p',0);$('#uP').textContent='\u2014';$('#uL').textContent='';$('#uTime').style.setProperty('--p',0);
+    pc.className='gg empty';pc.style.setProperty('--p',0);$('#uP').textContent='\u2014';$('#uL').textContent='';$('#uTime').style.setProperty('--p',0);placeRings();
     btn.title='Claude Code usage: '+NO_USAGE;btn.setAttribute('aria-label',btn.title);
     $('#upop').innerHTML=`<span class="note first">${NO_USAGE}</span>`+(U.state==='bad'?`<span class="note">usage.json could not be read: ${esc(U.note)}</span>`:'');
     return;
   }
   const five=U.h5!=null&&(U.h5>=80||U.wk==null),v=five?U.h5:U.wk;
-  pc.className='gg '+lvl(v)+(U.state==='stale'?' stale':'');pc.style.setProperty('--p',v);$('#uP').textContent=v+'%';$('#uL').textContent=five?U.h5Left:U.wkLeft;
+  pc.className='gg '+lvl(v)+(U.state==='stale'?' stale':'');placeRings();pc.style.setProperty('--p',v);$('#uP').textContent=v+'%';$('#uL').textContent=five?U.h5Left:U.wkLeft;
   {const lp=five?U.h5LeftP:U.wkLeftP;$('#uTime').style.setProperty('--p',lp==null?0:lp);}
   const t=(five?'5-hour':'Weekly')+' limit: '+v+'% used, resets '+(five?U.h5Reset:U.wkReset);
-  btn.title=t+'. Click for both limits.';btn.setAttribute('aria-label','Claude Code usage. '+t);
+  btn.title=t+'. Click to swap the rings; right click for both limits.';btn.setAttribute('aria-label','Claude Code usage. '+t);
   const row=(name,p,reset)=>p==null?'':`<p class="${lvl(p)}"><b>${name}</b><i>${p}%</i><span>resets ${reset}</span></p>`;
   const mins=U.age!=null?Math.round(U.age/60):null;
   $('#upop').innerHTML=row('Weekly',U.wk,U.wkReset)+row('5-hour',U.h5,U.h5Reset)
@@ -1403,6 +1413,9 @@ function fleetCmd(c){
 /* overlays */
 function closeMenu(){['#sheet','#pop','#upop','#scrim'].forEach(x=>$(x).classList.remove('on'));$('.logobtn').setAttribute('aria-expanded',false);$('#fdrop').setAttribute('aria-expanded',false);$('#usage').setAttribute('aria-expanded',false);$('#sheet').inert=true;$('#pop').inert=true;}
 function openFleets(){closeMenu();$('#pop').inert=false;$('#pop').classList.add('on');$('#scrim').classList.add('on');$('#fdrop').setAttribute('aria-expanded',true);}
+/* the stacked usage rings: a click brings the one behind to the front (remembered); a right click shows both limits */
+function swapRings(){S.ringTime=!S.ringTime;store.set('ringTime',S.ringTime);placeRings();}
+function placeRings(){const t=!!S.ringTime;$('#uPct').classList.toggle('front',!t);$('#uPct').classList.toggle('back',t);$('#uTime').classList.toggle('front',t);$('#uTime').classList.toggle('back',!t);}
 function openUsage(){closeMenu();$('#upop').classList.add('on');$('#scrim').classList.add('on');$('#usage').setAttribute('aria-expanded',true);}
 function openMenu(){closeMenu();paintSheet();$('#sheet').inert=false;$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('.logobtn').setAttribute('aria-expanded',true);}
 let palItems=[],palSel=0,palPrompt=null;
@@ -1508,7 +1521,7 @@ app.addEventListener('click',e=>{
   if(act){switch(act.dataset.act){
     case'menu':return $('#sheet').classList.contains('on')?closeMenu():openMenu();
     case'fleets':return $('#pop').classList.contains('on')?closeMenu():openFleets();
-    case'usage':return $('#upop').classList.contains('on')?closeMenu():openUsage();
+    case'usage':return swapRings();
     case'allfleets':return setAll(!S.all);
     case'pane':if(n)jumpTo(n.d);return;
     case'clear':return clearFilters();
@@ -1958,6 +1971,8 @@ new ResizeObserver(()=>layoutRibs()).observe($('#body'));
 {let raf=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(fitRows);});ro.observe(document.documentElement);ro.observe($('#body'));}
 paintUsage();
 if(P.get('drop'))openFleets();
+S.ringTime=store.get('ringTime',false);placeRings();
+$('#usage').addEventListener('contextmenu',e=>{e.preventDefault();$('#upop').classList.contains('on')?closeMenu():openUsage();});
 if(P.get('usage'))openUsage();
 if(P.get('menu'))openMenu();
 if(S.search){const r=$('#trow');r.scrollLeft=r.scrollWidth;}
