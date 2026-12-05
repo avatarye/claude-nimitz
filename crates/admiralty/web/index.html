@@ -168,7 +168,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .node[data-mode=gone]{grid-template-rows:0fr;opacity:0}
 /* ships 3 px apart; a squadron starts 12 px down, so each squadron still reads as one group; a fleet 18 px */
 .card,.cbox{margin-top:var(--s3,3px)}
-.rk-commodore>.node-in>.card{margin-top:var(--s12,12px)}
+.rk-commodore>.node-in>.card,.rk-fleet>.node-in>.kids>.rk-admiral>.node-in>.card{margin-top:var(--s12,12px)}
 .tree>.node.nextfleet{margin-top:var(--s18,18px)}
 .tree>.node:first-child>.node-in>.card{margin-top:0}
 
@@ -209,7 +209,9 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .pp{color:var(--fg2);font-weight:400}
 .row .pp:not(.pf){display:none}
 .pf{display:none}
-.body.multi .pf{display:inline}
+/* a row names only its own level (a ship its name, a commodore its squadron); the fleet prefix only in a search
+   across fleets outside the all-fleet view, where no fleet row says whose it is */
+.body.multi:not(.allv) .pf{display:inline}
 .rk-commodore>.node-in>.card :is(.psl,.nm){display:none}
 .card.dead :is(.nm,.ps){font-weight:400;color:var(--fg2)}
 .rk-stow>.node-in>.card .nm{font-weight:400}
@@ -1155,7 +1157,7 @@ function paintToggles(){
     b.title=t[3]+': '+(f.excl===k?'only these are shown. Right click to put the filters back.':(on?'shown. Click to hide them; right click to show only these.':'hidden. Click to show them; right click to show only these.'));});
   const son=S.search||!!f.q;press('[data-t=search]',son);$('#tsearch').classList.toggle('on',son);$('#q').inert=!son;
   $('#flHead').innerHTML='Fleets: '+FL.map(fl=>{const c=fleetSum(fl),t=esc(fl)+' '+c.live+' of '+allMembers(fl).length+' live';return S.fleets.has(fl)?'<b>'+t+'</b>':t}).join(', ');
-  $('#body').classList.toggle('multi',shown.length>1);
+  $('#body').classList.toggle('multi',shown.length>1);$('#body').classList.toggle('allv',!!S.all);
   paintTabs();
 }
 const sameSet=(a,b)=>a.size===b.size&&[...a].every(x=>b.has(x));
