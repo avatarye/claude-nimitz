@@ -57,7 +57,11 @@ impl HerdrIdentity {
     /// know and that differ. One side's unknown field never counts.
     pub fn other_than(&self, rec: &HerdrIdentity) -> bool {
         let differ = |a: &Option<String>, b: &Option<String>| a.is_some() && b.is_some() && a != b;
-        differ(&self.session, &rec.session) || differ(&self.socket, &rec.socket)
+        let socket_differs = match (&self.socket, &rec.socket) {
+            (Some(a), Some(b)) => !same_socket(a, b),
+            _ => false,
+        };
+        differ(&self.session, &rec.session) || socket_differs
     }
 
     /// How a message names `rec` (the recorded server) and `self` (the
@@ -74,12 +78,21 @@ impl HerdrIdentity {
         (label(rec, by_session), label(self, by_session))
     }
 
-    /// The server of `servers` this identity names: by its socket, else by
-    /// its session name. None: not listed (a deleted session), or the
-    /// identity names nothing.
-    pub fn server_in<'a>(&self, servers: &'a [Server]) -> Option<&'a Server> {
-        let by_socket = self.socket.as_ref().and_then(|k| servers.iter().find(|s| s.socket.as_ref() == Some(k)));
-        by_socket.or_else(|| self.session.as_ref().and_then(|n| servers.iter().find(|s| &s.name == n)))
+    /// The servers of `servers` this identity may name: its socket (as the
+    /// same file, whatever the spelling), its session name, and for a record
+    /// with a socket and no session name (a pane of the default server has
+    /// no `HERDR_SESSION`) the default server. Empty: not listed (a deleted
+    /// session), or the identity names nothing.
+    pub fn servers_in<'a>(&self, servers: &'a [Server]) -> Vec<&'a Server> {
+        servers
+            .iter()
+            .filter(|s| {
+                let by_socket = matches!((&self.socket, &s.socket), (Some(a), Some(b)) if same_socket(a, b));
+                let by_name = self.session.as_ref() == Some(&s.name);
+                let default = self.session.is_none() && self.socket.is_some() && s.default;
+                by_socket || by_name || default
+            })
+            .collect()
     }
 
     /// How a message names it: its session, else its socket.
@@ -117,7 +130,21 @@ pub fn down(rec: &HerdrIdentity, servers: &[Server]) -> bool {
     if rec.session.is_none() && rec.socket.is_none() {
         return false;
     }
-    rec.server_in(servers).is_none_or(|s| !s.running)
+    // (down only when nothing it may name runs: a doubt keeps the guard)
+    !rec.servers_in(servers).iter().any(|s| s.running)
+}
+
+/// Two socket paths that name one file: equal as written, or once both
+/// resolve (a symlinked runtime dir, `..` in one of them). A path that does
+/// not resolve (its server is gone) compares as written.
+pub fn same_socket(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
 }
 
 /// The server a command falls back to when the recorded one is down: the
@@ -790,6 +817,24 @@ mod tests {
         assert!(down(&id(Some("old"), None), &servers), "listed, stopped");
         assert!(down(&id(Some("NIMITZ"), Some("/h/sessions/NIMITZ/herdr.sock")), &servers), "deleted: not listed");
         assert!(!down(&id(None, None), &servers), "a record that names nothing");
+        // a doubt keeps the guard: a running entry by any field it names
+        assert!(!down(&id(Some("work"), Some("/h/sessions/old/herdr.sock")), &servers), "its name runs, though its socket is a stopped one's");
+        assert!(!down(&id(None, Some("/elsewhere/herdr.sock")), &servers), "a socket-only record is the default server, which runs");
+        // one socket, two spellings (a symlinked runtime dir)
+        let td = tempfile::tempdir().unwrap();
+        let real = td.path().join("real");
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("herdr.sock"), "").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&real, td.path().join("link")).unwrap();
+            let (r, l) = (real.join("herdr.sock").to_string_lossy().into_owned(), td.path().join("link").join("herdr.sock").to_string_lossy().into_owned());
+            assert!(same_socket(&r, &l));
+            assert!(!id(Some("work"), Some(&l)).other_than(&id(Some("work"), Some(&r))), "the same file is the same server");
+            let listed = vec![srv("work", false, true, &r)];
+            assert!(!down(&id(None, Some(&l)), &listed), "by its socket's file");
+            assert!(!down(&id(Some("x"), Some(&l)), &listed), "matched by the socket's file, though the name differs");
+        }
         assert_eq!(fallback(&servers).map(|s| s.name.as_str()), Some("default"));
         let named = vec![srv("work", false, true, "/w"), srv("old", false, false, "/o")];
         assert_eq!(fallback(&named).map(|s| s.name.as_str()), Some("work"), "the one running server");

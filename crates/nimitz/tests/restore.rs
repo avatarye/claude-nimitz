@@ -1883,6 +1883,16 @@ fn r29c_a_jobs_only_start_never_touches_herdr() {
     assert_eq!(r.code, 0, "{}", r.out);
     assert_eq!(calls(), before, "no herdr call:\n{}", sb.calls().lines().skip(before).collect::<Vec<_>>().join("\n"));
     assert!(sb.live("MAIN/ARGOS/STOPPED"));
+    // a member's start (its server from the record, which is down): nothing asked either
+    sb.write_active(|a| a["herdr"] = json!({"session": "NIMITZ", "socket": "/s/nimitz.sock"}));
+    sb.herdr_world(|w| w["sessions"] = json!([{"name": "default", "default": true, "running": true, "socket_path": "/s/default.sock"}]));
+    let mut member = sb.vars.clone();
+    member.remove("NIMITZ_MUX");
+    sb.ok(&["stop", "MAIN/ARGOS/STOPPED", "--yes"]);
+    let before = calls();
+    let r = raw(&member, &["start", "MAIN/ARGOS/STOPPED", "--yes"], &[("NIMITZ_ID", "MAIN"), ("NIMITZ_ROLE", "admiral")]);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert_eq!(calls(), before, "a member's start asks Herdr nothing:\n{}", sb.calls().lines().skip(before).collect::<Vec<_>>().join("\n"));
     // a relaunch wants the shape for its pane; Herdr down is a note
     let r = raw(&sb.vars, &["restart", "MAIN/ARGOS/CLEAN", "--yes"], &dead);
     assert_eq!(r.code, 0, "{}", r.out);
@@ -1934,6 +1944,13 @@ fn r29d_a_stale_herdr_record_falls_back_to_a_running_server() {
     let r = raw(&sb.vars, &["muster", "MAIN/...", "--plan"], &[("HERDR_SESSION", "work"), ("HERDR_SOCKET_PATH", "/s/work.sock")]);
     assert_eq!(r.code, 0, "{}", r.out);
     assert!(!r.out.contains("(mux.other)") && r.out.contains("(mux.stale)"), "{}", r.out);
+    // no Herdr server runs at all: a member's muster runs the jobs alone and says so
+    sb.herdr_world(|w| w["sessions"] = json!([{"name": "default", "default": true, "running": false, "socket_path": "/s/default.sock"}]));
+    let r = raw(&member, &["muster", "MAIN/...", "--plan"], &as_admiral);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("(mux.none)") && r.out.contains("(mux.stale)") && r.out.contains("no other Herdr server runs"), "{}", r.out);
+    sb.herdr_world(|w| w["sessions"] = json!([{"name": "default", "default": true, "running": true, "socket_path": "/s/default.sock"},
+                                              {"name": "work", "default": false, "running": true, "socket_path": "/s/work.sock"}]));
     // while the recorded server runs, the guard stands
     sb.herdr_world(|w| {
         w["down"] = json!([]);

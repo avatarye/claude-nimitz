@@ -158,8 +158,8 @@ impl CoreSource {
         // outside a Herdr pane, the Herdr server the user's commands recorded
         // (`active::user_mux_vars`; a running one when that one is down,
         // `nimitz_mux::resolve`): Admiralty sees the leads' panes wherever it runs
-        let resolved = nimitz_mux::resolve(&env, vars, true).vars;
-        let mux = nimitz_mux::detect(&resolved);
+        let resolved = nimitz_mux::resolve(&env, vars, true);
+        let mux = nimitz_mux::detect(&resolved.vars);
         let rec = nimitz_core::active::load(&env).and_then(|a| a.herdr);
         let unreachable = unreachable(mux.as_ref(), &resolved);
         CoreSource { env, cache: nimitz_core::snapshot::Cache::default(), mux, first: false, kb: Default::default(), herdr: Some((vars.clone(), rec, std::time::Instant::now())), unreachable }
@@ -174,20 +174,26 @@ impl CoreSource {
         if now == *rec && at.elapsed() < HERDR_EVERY {
             return;
         }
-        let resolved = nimitz_mux::resolve(&self.env, vars, true).vars;
-        self.mux = nimitz_mux::detect(&resolved);
+        let resolved = nimitz_mux::resolve(&self.env, vars, true);
+        self.mux = nimitz_mux::detect(&resolved.vars);
         *rec = now;
         *at = std::time::Instant::now();
         self.unreachable = unreachable(self.mux.as_ref(), &resolved);
     }
 }
 
-/// The issue to show when the multiplexer Admiralty uses does not answer:
-/// which herdr binary it tried (or that none was found) and what to do.
-fn unreachable(mux: &dyn Mux, vars: &HashMap<String, String>) -> Option<nimitz_core::Issue> {
+/// The issue to show about the Herdr server: the recorded one is down
+/// (the resolver's note: which one Admiralty uses instead, or that none
+/// runs), else the one it uses does not answer (which herdr binary it
+/// tried, or that none was found), with what to do.
+fn unreachable(mux: &dyn Mux, resolved: &nimitz_mux::Resolved) -> Option<nimitz_core::Issue> {
+    if let Some(note) = &resolved.note {
+        return Some(nimitz_core::Issue { code: "mux.stale".into(), severity: nimitz_core::Severity::Warn, message: note.clone(), fix: Some("nimitz muster  # rebuilds the fleet's tabs where Herdr runs, and records that server".into()), id: None });
+    }
     if mux.reachable() != Some(false) {
         return None;
     }
+    let vars = &resolved.vars;
     let message = match nimitz_mux::resolve_herdr_bin(vars) {
         Some(bin) => format!("Herdr does not answer ({bin}): no pane is known, so a jump or a click finds none"),
         None => "no herdr binary was found (not on PATH, nor in ~/.local/bin): no pane is known, so a jump or a click finds none".to_string(),

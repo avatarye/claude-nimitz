@@ -150,6 +150,10 @@ fn main() -> ExitCode {
         }
     };
     let mut app = App::new(ctx, state_path, ascii);
+    // (live: actions follow the Herdr server the panes come from)
+    if app.ctx.live {
+        app.follow_herdr(vars.clone());
+    }
     // rows,cols the terminal never shows (0,0 in Herdr's overlay since 0.7.9)
     if let Some((r, c)) = vars.get("ADMIRALTY_INSET").and_then(|v| v.split_once(',')) {
         app.inset = (r.trim().parse().unwrap_or(0), c.trim().parse().unwrap_or(0));

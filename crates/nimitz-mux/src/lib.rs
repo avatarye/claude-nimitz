@@ -532,8 +532,8 @@ pub fn herdr_session(vars: &std::collections::HashMap<String, String>) -> Option
 }
 
 /// `NIMITZ_HERDR_BIN` (checked as a path when it has a `/`, else searched on
-/// PATH under that name); else the binary Herdr names in its own panes
-/// (`HERDR_BIN_PATH`); else `herdr` on PATH; else where Herdr installs itself
+/// PATH under that name); else `herdr` on PATH; else the binary Herdr names
+/// in its own panes (`HERDR_BIN_PATH`); else where Herdr installs itself
 /// (`~/.local/bin`; on a Mac also Homebrew's `/opt/homebrew/bin` and
 /// `/usr/local/bin`). A process started outside Herdr (over ssh, by a
 /// service) often has a PATH without `~/.local/bin`: without the last step
@@ -544,20 +544,17 @@ pub fn resolve_herdr_bin(vars: &std::collections::HashMap<String, String>) -> Op
     if name.contains('/') || name.contains(std::path::MAIN_SEPARATOR) {
         return executable(std::path::Path::new(name)).then(|| name.to_string());
     }
-    if explicit.is_none() {
-        if let Some(b) = vars.get("HERDR_BIN_PATH").filter(|b| !b.is_empty() && executable(std::path::Path::new(b.as_str()))) {
-            return Some(b.clone());
-        }
-    }
     let path = vars.get("PATH").map(String::as_str).unwrap_or("");
     let file = nimitz_core::os::exe_name(name);
     let on_path = std::env::split_paths(path).filter(|d| !d.as_os_str().is_empty()).map(|d| d.join(&file)).find(|p| executable(p));
+    // (after PATH: an inherited HERDR_BIN_PATH may name an older herdr)
+    let herdrs_own = || vars.get("HERDR_BIN_PATH").filter(|b| !b.is_empty()).map(std::path::PathBuf::from).filter(|b| executable(b));
     let installed = || {
         let home = vars.get("HOME").filter(|h| !h.is_empty()).map(|h| std::path::Path::new(h).join(".local").join("bin"));
         let mac = cfg!(target_os = "macos").then(|| [std::path::PathBuf::from("/opt/homebrew/bin"), std::path::PathBuf::from("/usr/local/bin")]).into_iter().flatten();
         home.into_iter().chain(mac).map(|d| d.join(&file)).find(|p| executable(p))
     };
-    on_path.or_else(|| explicit.is_none().then(installed).flatten()).map(|p| p.to_string_lossy().into_owned())
+    on_path.or_else(|| explicit.is_none().then(|| herdrs_own().or_else(installed)).flatten()).map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Herdr's servers (`herdr session list --json`, Herdr 0.9), or None when
@@ -689,7 +686,10 @@ mod tests {
         let want = Some(herdr.to_string_lossy().into_owned());
         assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin"), ("HOME", &h)])), want, "~/.local/bin");
         assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin"), ("HERDR_BIN_PATH", want.as_deref().unwrap())])), want, "Herdr's own pane names it");
-        assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin")])), None, "no home, nothing on PATH");
+        // (a Mac with Homebrew's herdr finds that one)
+        if !cfg!(target_os = "macos") {
+            assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin")])), None, "no home, nothing on PATH");
+        }
         // an explicit name stays the user's choice: no guessing past it
         assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin"), ("HOME", &h), ("NIMITZ_HERDR_BIN", "herdr-dev")])), None);
         let _ = std::fs::remove_dir_all(&td);

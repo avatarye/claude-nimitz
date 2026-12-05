@@ -60,6 +60,11 @@ impl Ctx {
             _ => nimitz_mux::detect(&nimitz_core::active::member_mux_vars(&self.env, &self.vars)),
         }
     }
+    /// The Herdr server check, if this command made it already (asks
+    /// nothing).
+    pub fn herdr_checked(&self) -> Option<&nimitz_mux::Resolved> {
+        self.herdr.get()
+    }
     /// The Herdr server check, made once per command.
     pub fn herdr(&self) -> &nimitz_mux::Resolved {
         self.herdr.get_or_init(|| nimitz_mux::resolve(&self.env, &self.vars, matches!(self.caller, nimitz_core::Caller::User)))

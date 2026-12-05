@@ -169,7 +169,9 @@ fn run_engine(ctx: &Ctx, paths: &[nimitz_core::paths::Path], start: bool, opts: 
     // jobs-only run (`start`, `restart`) asks Herdr nothing up front: it
     // reads the shape only to reattach the pane of a member it relaunches.
     let up_front = !opts.jobs_only;
-    let mut mux = if up_front { ctx.mux() } else { ctx.mux_unchecked() };
+    // (a check this command made already, as `muster` does to choose
+    // jobs-only, is used as it is: it costs nothing more)
+    let mut mux = if up_front || ctx.herdr_checked().is_some() { ctx.mux() } else { ctx.mux_unchecked() };
     let has_mux = mux.caps().open;
     let (mut shape, mut raw) = (rs::Shape::default(), None);
     if up_front && has_mux {
@@ -213,7 +215,10 @@ fn run_engine(ctx: &Ctx, paths: &[nimitz_core::paths::Path], start: bool, opts: 
             None => {}
         }
     }
-    if let Some(n) = ctx.herdr().note.clone().filter(|_| up_front || raw.is_some()) {
+    // (only from a check already made, or one a pane-making run makes: a
+    // jobs-only start asks Herdr nothing)
+    let note = if up_front || raw.is_some() { ctx.herdr().note.clone() } else { ctx.herdr_checked().and_then(|r| r.note.clone()) };
+    if let Some(n) = note {
         rp.plan.warnings.push(Issue { code: "mux.stale".into(), severity: Severity::Info, message: n, fix: None, id: None });
     } else if stale {
         rp.plan.warnings.push(Issue { code: "mux.stale".into(), severity: Severity::Info, message: format!("the Herdr server active.json records ({}) is not running: the fleet's tabs went with it, and this {verb} rebuilds them here", ctx.herdr().stale.as_ref().map(|h| h.label()).unwrap_or_default()), fix: None, id: None });
