@@ -20,6 +20,12 @@ const CLI_EVERY_S: f64 = 10.0;
 const VERSION_EVERY_S: f64 = 60.0;
 /// A sub-agent that wrote within this window of a live session counts as running.
 const ACTIVE_WINDOW_S: f64 = 90.0;
+/// A session file that has said busy this long, while neither its transcript
+/// nor a crew member's log was written in that time, is taken as idle:
+/// Claude Code can leave `status: busy` behind when a turn ends (seen after a
+/// turn a peer message started). A turn at work writes its transcript at every
+/// tool call; a foreground command is capped at 10 minutes.
+const STALE_BUSY_S: f64 = 20.0 * 60.0;
 /// How long a picker (a live process with no job, no transcript and no
 /// SessionStart) is ignored after its session file appeared; after that it is
 /// classified like any other row (plan-v4 section 6). A spare (`spare: true`,
@@ -661,6 +667,32 @@ pub(crate) fn job_topic(job: &evidence::JobState) -> Option<String> {
 
 /// Claude Code's own idle hint in a job row ("send a prompt to start") is not
 /// a question for you (BUG-07).
+/// Why a session file's `busy` is stale (see `STALE_BUSY_S`), or None when it
+/// may well be true.
+fn stale_busy(env: &Env, cache: &mut Cache, p: &evidence::SessionRow) -> Option<String> {
+    let now = evidence::now();
+    let since = p.status_since?;
+    if now - since < STALE_BUSY_S {
+        return None;
+    }
+    let cwd = Some(p.cwd.as_str()).filter(|c| !c.is_empty());
+    let t = evidence::transcript(env, &mut cache.files, cwd, &p.session_id).and_then(|t| evidence::mtime_secs(&t));
+    let crew = evidence::read_subagents(env, &mut cache.files, &p.session_id).iter().map(|r| r.last_write).fold(0.0, f64::max);
+    let last = t.unwrap_or(0.0).max(crew).max(since);
+    if now - last < STALE_BUSY_S {
+        return None;
+    }
+    Some(format!(
+        "session file: status busy for {}, but nothing written for {}: taken as idle (a busy left behind)",
+        mins(now - since),
+        mins(now - last)
+    ))
+}
+
+fn mins(s: f64) -> String {
+    if s < 3600.0 { format!("{}m", (s / 60.0) as u64) } else if s < 86400.0 { format!("{}h", (s / 3600.0) as u64) } else { format!("{}d", (s / 86400.0) as u64) }
+}
+
 fn idle_hint(needs: &str) -> bool {
     let n = needs.trim().to_lowercase();
     n.starts_with("send a prompt") || n.starts_with("waiting for a prompt") || n.is_empty()
@@ -864,8 +896,16 @@ fn build_member(
                 reasons.push(format!("session file: status waiting, waitingFor {w}"));
                 Status::NeedsYou
             } else if p.status.as_deref() == Some("busy") {
-                reasons.push("session file: status busy".into());
-                Status::Busy
+                match stale_busy(env, cache, p) {
+                    Some(why) => {
+                        reasons.push(why);
+                        Status::Idle
+                    }
+                    None => {
+                        reasons.push("session file: status busy".into());
+                        Status::Busy
+                    }
+                }
             } else if p.status.as_deref() == Some("shell") {
                 // an idle turn with background work (a shell command) still running
                 reasons.push("session file: status shell (background work running)".into());

@@ -483,3 +483,33 @@ fn a_live_job_carries_its_topic_and_never_the_idle_placeholder() {
     assert_eq!(serde_json::to_value(w.ship(&snap, "CLEAN")).unwrap()["topic"], json!("Committed 7ca56aa locally"));
     assert_eq!(w.ship(&snap, "STOPPED").topic, None);
 }
+
+#[test]
+fn a_busy_left_behind_is_idle() {
+    let w = world();
+    let clean = w.ship(&w.snap(), "CLEAN");
+    let s = clean.session.as_ref().unwrap();
+    let short = s.short_id.clone().unwrap();
+    let now = evidence::now();
+    let ms = |t: f64| json!((t * 1000.0) as i64);
+    // just turned busy: busy
+    w.patch(&w.session_file(&short), |v| {
+        v["status"] = json!("busy");
+        v["statusUpdatedAt"] = ms(now - 30.0);
+    });
+    assert_eq!(w.ship(&w.snap(), "CLEAN").status, Status::Busy);
+    // busy for 40 minutes, but the transcript was written a minute ago: a long turn, busy
+    w.patch(&w.session_file(&short), |v| v["statusUpdatedAt"] = ms(now - 2400.0));
+    let mut files = evidence::FileCache::default();
+    let t = evidence::transcript(&w.env, &mut files, Some(s.cwd.as_str()), &s.session_id);
+    assert!(t.is_some(), "the sandbox ship has a transcript");
+    if let Some(t) = &t {
+        std::fs::File::options().append(true).open(t).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60)).unwrap();
+        assert_eq!(w.ship(&w.snap(), "CLEAN").status, Status::Busy);
+        // nothing written for 30 minutes either: the busy was left behind
+        std::fs::File::options().append(true).open(t).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(1800)).unwrap();
+    }
+    let m = w.ship(&w.snap(), "CLEAN");
+    assert_eq!(m.status, Status::Idle, "{:?}", m.reasons);
+    assert!(m.reasons[0].contains("left behind"), "{:?}", m.reasons);
+}
