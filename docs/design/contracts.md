@@ -612,7 +612,7 @@ Refusal-only codes (in `Plan.refusals`, not from `check`):
 | `mux.none` | the action needs a multiplexer and there is none (attaching, typing; never a start) |
 | `mux.nopane` | the mux cannot open a pane here |
 | `tab.taken` | the member's tab is open but its pane runs something else (another agent, a copy, the agent view, yazi): nothing is typed into it; fix: ctrl-z or quit it in that pane, then `nimitz open` |
-| `mux.failed` | the mux returned an error |
+| `mux.failed` | the mux returned an error (a pane-making run; a jobs-only `restart` notes it and goes on) |
 | `attach.nested` | `nimitz attach` from inside a Claude Code session: a live Claude Code process above it (its session file, whose `procStart` matches the process: a stale file is no session), fix: a plain terminal or `nimitz start <id> -p`; or `CLAUDECODE` set with none above (a terminal started from one inherits it), fix: `env -u CLAUDECODE nimitz attach <id>` |
 | `comms.denied` | a signal the chain of command or `comms` rule forbids |
 | `config.pending` | a config change is waiting for a relaunch |
@@ -984,7 +984,10 @@ workspaces named `F.*` for no member are `tab.orphan` Info. The `ADMIRALTY`
 workspace is never a target and `ADMIRALTY` is refused as a fleet name.
 Outside Herdr: `mux.none` (fix: inside Herdr, or `--jobs-only`: wakes, no
 tabs). A set recorded in another Herdr session: `mux.other` (fix: run it
-there, or `--here`). Verdict per fleet: `[OK] F: restored N lead(s), M
+there, or `--here`), unless that server is down: a stale record guards
+nothing, a command that takes its server from the record falls back to the
+running default server (else the one running server), and the restore notes
+`mux.stale` (`nimitz_mux::resolve`). A jobs-only `start` asks Herdr nothing. Verdict per fleet: `[OK] F: restored N lead(s), M
 ship(s); K parked` / `[OK] F: nothing to restore (...)` / `[ERROR] F: N
 member(s) not restored`; exit 1 only when a member could not be restored.
 After the run `rc.exposed` of the fleet's members is repeated, and the

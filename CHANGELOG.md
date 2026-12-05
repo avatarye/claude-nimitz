@@ -26,6 +26,42 @@
   kb-guard refuses an Edit or Write there, and `nimitz kb commit` and
   `restore` refuse its paths. Its config and community plugins run code when
   the user opens the KB in Obsidian.
+- **A Herdr server that is gone no longer blocks a start, an open or an
+  Admiralty click.** `active.json` records the Herdr server where the
+  fleet's tabs were built. When that server was stopped or its session
+  deleted, nimitz still spoke to it and refused: `nimitz start` said "the
+  jobs only (no pane)" and then refused `mux.failed` (`server_not_running`),
+  and the user in another session got `mux.other`.
+  - A jobs-only `start` asks Herdr nothing. `restart` reads the shape only
+    to reattach a relaunched member's pane, and Herdr being down is a note
+    there, not a refusal.
+  - When the command takes its server from the record (a member's command,
+    or the user's outside Herdr), nimitz first asks that server one cheap
+    thing by its own name. Only when it does not answer does
+    `herdr session list` tell a server that is down from one that failed
+    otherwise. A down server is stale, and the command uses the running
+    default server instead (else the one running server; with several named
+    ones running, none, so nimitz never guesses).
+  - A stale record guards nothing: the user in a running session gets no
+    `mux.other` refusal, since the fleet's tabs went with the dead server.
+    `muster`, `layout` and `open` find the fleet's workspaces and tabs in the
+    running server, or create them, and record that server. `status` says
+    `mux.stale`; a look moves nothing.
+  - Admiralty (TUI and web) does the same. A running Admiralty checks again
+    when the record changes or every 30 seconds, and the web server checks
+    on each action, so a server that died after Admiralty started is
+    replaced without a restart. Notices typed into panes, and a member's
+    relaunch of itself, use the same check.
+- **herdr is found off PATH, and Admiralty says when Herdr does not
+  answer.** A process started outside Herdr (an `admiralty serve` started
+  over ssh, a service) often has a PATH without `~/.local/bin`, where Herdr
+  installs itself. Every herdr call it made then failed silently: the web
+  GUI knew no pane, so a click or Enter on a ship with crew folded it
+  instead of jumping. nimitz and Admiralty now look for herdr in
+  `NIMITZ_HERDR_BIN`, then `HERDR_BIN_PATH` (Herdr sets it in its panes),
+  then PATH, then `~/.local/bin` (on a Mac also `/opt/homebrew/bin` and
+  `/usr/local/bin`). When the multiplexer still does not answer, Admiralty
+  shows a `mux.unreachable` warning that names the binary it tried.
 
 ## 0.7.23 (2026-11-19)
 

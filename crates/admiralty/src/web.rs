@@ -59,7 +59,9 @@ pub struct Config {
     pub mode: String,
     /// the demo's fixed clock
     pub fixed_now: Option<f64>,
-    /// the vars a multiplexer is detected from, per action (live only)
+    /// the env a multiplexer is resolved from, per action (live only):
+    /// `nimitz_mux::resolve`, so a recorded Herdr server that went down
+    /// gives way to a running one without a restart
     pub mux_vars: HashMap<String, String>,
     /// none: read `nimitz --version` (live only)
     pub nimitz_version: Option<String>,
@@ -617,10 +619,18 @@ fn bundle(sh: &Shared) -> Option<Arc<Bundle>> {
     sh.cur.lock().unwrap_or_else(|p| p.into_inner()).bundle.clone()
 }
 
+/// The multiplexer settings now (`nimitz_mux::resolve` of the env).
+fn mux_vars(sh: &Shared) -> HashMap<String, String> {
+    if sh.mux_vars.is_empty() {
+        return HashMap::new();
+    }
+    nimitz_mux::resolve(&sh.env, &sh.mux_vars, true).vars
+}
+
 /// The Ctx an action runs in: the multiplexer detected now, on this thread
 /// (an adapter never crosses threads); none for demo data.
 fn ctx(sh: &Shared) -> Ctx {
-    let mux: Box<dyn nimitz_mux::Mux> = if sh.live { nimitz_mux::detect(&sh.mux_vars) } else { Box::new(nimitz_mux::none::NoMux) };
+    let mux: Box<dyn nimitz_mux::Mux> = if sh.live { nimitz_mux::detect(&mux_vars(sh)) } else { Box::new(nimitz_mux::none::NoMux) };
     Ctx { env: sh.env.clone(), mux, live: sh.live, exit_after_jump: false }
 }
 
@@ -842,7 +852,7 @@ fn message(sh: &Shared, v: &Value) -> (u16, Value) {
 /// In Acto, the pane that shows Herdr comes forward too (after the Herdr
 /// focus); what to add to the jump's message. No Acto: nothing.
 fn acto_front(sh: &Shared) -> String {
-    match crate::acto::focus_herdr_pane_bounded(crate::acto::herdr_session_of(&sh.mux_vars)) {
+    match crate::acto::focus_herdr_pane_bounded(crate::acto::herdr_session_of(&mux_vars(sh))) {
         Ok(Some(p)) => {
             actions::log(&sh.env, "focus acto", &p);
             format!(" (Acto pane {p})")

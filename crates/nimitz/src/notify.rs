@@ -71,9 +71,11 @@ fn commodore_session(env: &Env, cid: &Id) -> Option<nimitz_core::SessionInfo> {
 /// Herdr, in whatever world its `NIMITZ_HOME` names (acc-D F6). The server
 /// is the one the user's own nimitz commands recorded in `active.json`
 /// (`active::herdr_identity`: a member's command records none), named as
-/// the `--session` of every call; with nothing recorded, no multiplexer.
+/// the `--session` of every call; with nothing recorded, no multiplexer. A
+/// recorded server that is down gives way to a running one
+/// (`nimitz_mux::resolve`).
 fn delivery_mux(env: &Env, vars: &HashMap<String, String>) -> Box<dyn nimitz_mux::Mux> {
-    nimitz_mux::detect(&nimitz_core::active::member_mux_vars(env, vars))
+    nimitz_mux::detect(&nimitz_mux::resolve(env, vars, false).vars)
 }
 
 fn deliver(env: &Env, vars: &HashMap<String, String>, n: &Notice, retry: Duration) -> (&'static str, String) {

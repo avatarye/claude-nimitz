@@ -30,6 +30,8 @@ pub struct Ctx {
     pub vars: HashMap<String, String>,
     pub caller: Caller,
     pub args: Args,
+    /// the Herdr server this command speaks to, checked once (`herdr()`)
+    herdr: std::cell::OnceCell<nimitz_mux::Resolved>,
 }
 
 impl Ctx {
@@ -44,12 +46,28 @@ impl Ctx {
     }
     /// The user's own command detects the multiplexer from its env; a
     /// member's goes by `active::member_mux_vars` (its env may be the
-    /// daemon's, with the user's live `HERDR_*`).
+    /// daemon's, with the user's live `HERDR_*`). Either way a recorded
+    /// Herdr server that is down is replaced by a running one
+    /// (`nimitz_mux::resolve`, which may ask Herdr once).
     pub fn mux(&self) -> Box<dyn nimitz_mux::Mux> {
+        nimitz_mux::detect(&self.herdr().vars)
+    }
+    /// The multiplexer as the env and the record name it, unchecked: never
+    /// asks Herdr anything (what a jobs-only `start` looks at).
+    pub fn mux_unchecked(&self) -> Box<dyn nimitz_mux::Mux> {
         match self.caller {
             nimitz_core::Caller::User => nimitz_mux::detect(&nimitz_core::active::user_mux_vars(&self.env, &self.vars)),
             _ => nimitz_mux::detect(&nimitz_core::active::member_mux_vars(&self.env, &self.vars)),
         }
+    }
+    /// The Herdr server check, made once per command.
+    pub fn herdr(&self) -> &nimitz_mux::Resolved {
+        self.herdr.get_or_init(|| nimitz_mux::resolve(&self.env, &self.vars, matches!(self.caller, nimitz_core::Caller::User)))
+    }
+    /// The Herdr server this command records when it builds the fleet's
+    /// tabs: the running one it fell back to, else the caller's own.
+    pub fn herdr_identity(&self) -> Option<nimitz_core::active::HerdrIdentity> {
+        self.herdr().used.clone().or_else(|| nimitz_core::active::herdr_identity(&self.vars))
     }
     pub fn snap(&self) -> Snapshot {
         nimitz_core::snapshot::snapshot(&self.env, &mut nimitz_core::snapshot::Cache::default())
@@ -145,7 +163,7 @@ fn dispatch(argv: Vec<String>) -> i32 {
     if matches!(&caller, Caller::Member { id, .. } if id.0 == nimitz_core::sessions::UNVERIFIED) {
         eprintln!("[WARN] this process's NIMITZ_ID / NIMITZ_ROLE labels are partial or disagree; nimitz runs it with no member's name");
     }
-    let ctx = Ctx { env: Env::from_vars(&vars), caller, vars, args };
+    let ctx = Ctx { env: Env::from_vars(&vars), caller, vars, args, herdr: Default::default() };
     // a registry too new for this nimitz stops a command at its first read,
     // never reads as an empty one (doctor reports it instead)
     nimitz_core::registry::set_strict(cmd != "doctor");

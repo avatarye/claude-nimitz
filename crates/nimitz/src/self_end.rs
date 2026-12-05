@@ -59,7 +59,8 @@ fn spawn(ctx: &Ctx, id: &Id, job: &str, args: &[String]) -> std::io::Result<()> 
     // the member's Herdr (its recorded server), and nothing of the member's
     // session: no labels (the helper's nimitz runs as yours, so it relaunches
     // or stops the member), no Claude Code session, no pane of its own
-    let mut vars = nimitz_core::active::member_mux_vars(&ctx.env, &ctx.vars);
+    // (a recorded server that is down gives way to a running one: `Ctx::herdr`)
+    let mut vars = ctx.herdr().vars.clone();
     vars.retain(|k, _| !matches!(k.as_str(), "NIMITZ_ID" | "NIMITZ_ROLE" | "NIMITZ_FLEET" | "NIMITZ_SQUADRON" | "NIMITZ_PARENT" | "CLAUDECODE" | "CLAUDE_CODE_SESSION_ID") && !k.starts_with("HERDR_"));
     let mut c = Command::new(exe);
     c.arg("__self-end").arg(&id.0).arg(job).arg("--").args(args);

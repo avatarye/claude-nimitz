@@ -20,8 +20,14 @@
 //!   "resume_agents_on_restore": true, // optional: `__restart` runs `claude --resume <sid>` in each agent pane, as Herdr does
 //!   "agent_after": 3,            // optional: a pane given a `pane run` is no agent to `agent focus` for its next 3 asks
 //!   "plugins": [{"plugin_id": "admiralty", "version": "0.7.21", "manifest_path": "/x/herdr-plugin.toml",
-//!                "plugin_root": "/x", "enabled": true, "source": {"kind": "local"}}]
+//!                "plugin_root": "/x", "enabled": true, "source": {"kind": "local"}}],
 //!                                // optional: `plugin list --json` (`plugin link|unlink` change it)
+//!   "sessions": [{"name": "default", "default": true, "running": true, "socket_path": "/x/herdr.sock"}],
+//!                                // optional: `session list --json` (absent: the call fails, as an older Herdr's)
+//!   "down": ["NIMITZ", "/x/nimitz.sock"]
+//!                                // optional: servers that are not running, by session name or
+//!                                // socket: a call aimed at one (`--session`, else HERDR_SOCKET_PATH)
+//!                                // fails `server_not_running`; the world is the one running server
 //! }
 //! ```
 //! `agent_after` is Herdr's agent detection lag: `pane run` sets the pane's
@@ -146,7 +152,14 @@ pub fn fake_herdr(base: &Path, args: &[String]) -> i32 {
     }
     // `--session <name>` (NIMITZ_HERDR_SESSION) is logged with the call and stripped
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
-    let a: Vec<&str> = if a.len() >= 2 && a[0] == "--session" { a[2..].to_vec() } else { a };
+    let named = (a.len() >= 2 && a[0] == "--session").then(|| a[1].to_string());
+    let a: Vec<&str> = if named.is_some() { a[2..].to_vec() } else { a };
+    // a call aimed at a server that is not running (`down`): Herdr's error
+    let target = named.clone().or_else(|| std::env::var("HERDR_SOCKET_PATH").ok().filter(|k| !k.is_empty()));
+    let down = world.get("down").and_then(Value::as_array).cloned().unwrap_or_default();
+    if a.first() != Some(&"session") && target.as_ref().is_some_and(|t| down.iter().any(|d| d.as_str() == Some(t.as_str()))) {
+        return err("server", "server_not_running", &format!("no herdr server is running at {}", target.unwrap_or_default()));
+    }
     let code = dispatch(&mut world, &a);
     let _ = fs::write(base.join("world.json"), serde_json::to_vec_pretty(&world).unwrap_or_default());
     code
@@ -316,6 +329,15 @@ fn dispatch(world: &mut Value, a: &[&str]) -> i32 {
         }
         // the plugin registry (herdr 0.9.3 `plugin list --json`: InstalledPluginInfo
         // rows; a manifest that is gone keeps its row with a warning)
+        // (no `sessions` in the world: a Herdr that cannot list them, as one
+        // before 0.9; nimitz then changes nothing)
+        ["session", "list", ..] => match world.get("sessions") {
+            Some(sessions) => {
+                println!("{}", json!({ "sessions": sessions }));
+                0
+            }
+            None => err("session list", "unknown_command", "unknown command: session list"),
+        },
         ["plugin", "list", ..] => {
             let mut plugins = arr(world, "plugins");
             for p in plugins.iter_mut() {
