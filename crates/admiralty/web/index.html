@@ -906,7 +906,7 @@ function cardHTML(d){
    <div class="row">${badge}<span class="path">${pathHTML(d)}</span><span class="sst"><i class="dot"></i></span><span class="sr sl"></span>
     ${com?'<span class="rib"><span class="beads"></span><span class="rl"></span></span>':''}<span class="sp"></span><span class="iss"></span>
     <span class="cap mage"><i class="rg dial"></i><span class="av"></span></span><span class="cap mctx"><i class="ring"></i></span><span class="mdl"></span>
-    <button class="ib pane info" data-act="open" title="Details" aria-label="Show details">${ico('g-info')}</button></div>
+    <button class="ib pane ibi" data-act="open" title="Details" aria-label="Show details">${ico('g-info')}</button></div>
    <div class="fold f-said"><div><div class="saidw"><p class="said"></p></div></div></div>
    <div class="fold f-ask"><div class="askw"></div></div>
    <div class="fold f-det"><div class="detw"></div></div>
@@ -918,7 +918,7 @@ function fleetHTML(d){
    <div class="row"><button class="bdg" data-act="fold" aria-expanded="true" aria-label="Fold fleet ${esc(d.name)}">${bx('fleet')}</button><span class="path"><span class="nm">${esc(d.name)}</span></span><span class="sst"><i class="dot"></i></span>
     <span class="rib"><span class="beads"></span><span class="rl"></span></span><span class="sp"></span><span class="iss"></span>
     <span class="cap mage"><span class="av"></span></span><span class="cap mctx" hidden><i class="ring"></i></span><span class="mdl"></span>
-    <button class="ib pane info" data-act="open" title="Details" aria-label="Show details of fleet ${esc(d.name)}">${ico('g-info')}</button></div>
+    <button class="ib pane ibi" data-act="open" title="Details" aria-label="Show details of fleet ${esc(d.name)}">${ico('g-info')}</button></div>
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
 }
@@ -931,7 +931,7 @@ function buildNode(d,parent,fleet){
   else if(n.member)inner=cardHTML(d);
   else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
   else inner=`<div class="cbox"><div class="crew"><button class="cb" data-act="open" aria-expanded="false" aria-label="${RANKNAME[d.rank]||d.rank} ${esc(d.name)}: show details">${bx(d.rank)}</button><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="sp"></span><span class="iss"></span>
-    <span class="cap mage"><span class="av"></span></span><span class="cap mctx"><i class="ring"></i></span><span class="mdl"></span><button class="ib pane info" data-act="open" title="Details" aria-expanded="false" aria-label="Show details">${ico('g-info')}</button></div>
+    <span class="cap mage"><span class="av"></span></span><span class="cap mctx"><i class="ring"></i></span><span class="mdl"></span><button class="ib pane ibi" data-act="open" title="Details" aria-expanded="false" aria-label="Show details">${ico('g-info')}</button></div>
     <div class="fold f-det"><div class="detw"></div></div></div>`;
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
   if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),age:$('.mage',li),pane:$('.pane',li),bdg:$('.bdg',li),row:$('.row',li),
