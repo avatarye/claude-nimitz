@@ -1335,8 +1335,8 @@ fresh worktree from `dev`:
 A failure before the merge changes nothing; one after it leaves `dev` merged and
 pushed.
 
-`--check` validates a feature branch before its merge: the checkout must be clean,
-on any branch; every stage runs on its HEAD, whatever the tested max, and a pass
+`--check` validates a feature branch before its merge, in the worktree it is run
+from (a linked one too): the checkout must be clean, on any branch; every stage runs on its HEAD, whatever the tested max, and a pass
 changes nothing (no bump, merge, push or install). The release still runs the
 plain `cc-validate` on `dev`, which bumps the tested max. Exit 0 pass, 1 failed, 2 checkout not ready, 130 ctrl-c. Report:
 `~/.cache/nimitz-ci/<version>/report.md`.

@@ -155,6 +155,13 @@ class Check(Base):
         self.assertEqual(code, 0, out)
         self.assertTrue(sh.ran("--test e2e"), sh.calls)
 
+    def test_check_plans_no_merge(self):
+        sh = FakeSh(self.rules(branch="fix/x"))
+        code, out = self.run_it(sh, check=True, plan=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn("--check: no bump, no merge, no push, no install", out)
+        self.assertNotIn("push origin dev", out)
+
     def test_check_still_wants_a_clean_checkout(self):
         sh = FakeSh(self.rules(branch="fix/x", porcelain=" M README.md\n"))
         code, out = self.run_it(sh, check=True)

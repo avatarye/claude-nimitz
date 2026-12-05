@@ -58,9 +58,9 @@ MARKERS = [
     ("copy text", "the 'started a copy as' notes", b"started a copy", rb"[\x20-\x7e]{0,40}started a copy[\x20-\x7e]{0,30}"),
     ("peer frame", "the cross-session message frame", b"<cross-session-message from=", rb"<cross-session-message from=[\x20-\x7e]{0,40}"),
     ("agents re-exec", "the attach client re-execs as `claude agents`", b'"cli_bg_attach",',
-     rb'"cli_bg_attach",[\x20-\x7e]{0,80}?args:\["agents"'),
+     rb'"cli_bg_attach",[\x20-\x7e]{0,160}?args:\["agents"'),
     ("messaging socket", "the inbox socket exported to hooks (CLAUDE_CODE_MESSAGING_SOCKET)",
-     b"process.env.CLAUDE_CODE_MESSAGING_SOCKET=", rb"process\.env\.CLAUDE_CODE_MESSAGING_SOCKET=[\w$]+"),
+     b"CLAUDE_CODE_MESSAGING_SOCKET", rb"process\.env\.CLAUDE_CODE_MESSAGING_SOCKET=[\w$]+|[\w$]+\.set\(\"CLAUDE_CODE_MESSAGING_SOCKET\",[\w$]+\)"),
     ("session socket", "the inbox socket a session file names (messagingSocketPath)", b"messagingSocketPath",
      rb"messagingSocketPath:[\w$.]{0,40}"),
 ]
@@ -71,6 +71,10 @@ MARKERS = [
 REVIEWED = {
     ("session socket", "2.1.328"): "written only once the inbox's auth key is published (or none is used): "
     "a session file without it names no inbox that listens; nimitz falls back to the hook's record and cc-socks",
+    ("agents re-exec", "2.1.337"): "still re-execs as `claude agents`, now through relaunchWithResume "
+    "(the code between the two grew past the old 80-character window)",
+    ("messaging socket", "2.1.337"): "exported through Claude Code's env setter (`.set(...)`) instead of `process.env`: "
+    "the hook still gets it (e2e_inbox_signal_reaches_an_idle_lead_without_a_pane asserts the hook's record, passed on 2.1.337)",
 }
 
 # Hook payload fields nimitz reads (crates/nimitz-core/src/hook.rs), per event.
@@ -872,10 +876,11 @@ class Run:
     def plan_lines(self, issue):
         h, v, t = self.cfg.home, self.version, self.tested
         prev = self.previous_binary() or "(no older binary)"
+        check = self.cfg.check
         rows = [
-            ("checkout", f"{tilde(self.cfg.repo, h)}: " + (f"{issue[0]}" if issue else "dev, clean, level with origin/dev (as of the last fetch)")),
+            ("checkout", f"{tilde(self.cfg.repo, h)}: " + (f"{issue[0]}" if issue else ("clean (--check: any branch)" if check else "dev, clean, level with origin/dev (as of the last fetch)"))),
             ("guard", "snapshot the live fleets (nimitz status --json)"),
-            ("worktree", f"ci/cc-{v} from dev at {tilde(self.cfg.cache / ('wt-' + v), h)}"),
+            ("worktree", f"ci/cc-{v} from {'its HEAD' if check else 'dev'} at {tilde(self.cfg.cache / ('wt-' + v), h)}"),
             ("build", "cargo build --workspace --all-targets"),
             ("unit", "cargo test --workspace" + (f" ({len(KNOWN_FAILURES)} known failure allowed)" if KNOWN_FAILURES else "")),
             ("e2e", f"NIMITZ_E2E=1 cargo test -p nimitz --test e2e, real Claude Code, {self.cheap_model()}"),
@@ -884,6 +889,8 @@ class Run:
             ("internals", f"{len(MARKERS)} markers vs {prev}"),
             ("guard", "compare with the snapshot"),
         ]
+        if check:
+            return rows, [("nothing", "--check: no bump, no merge, no push, no install")]
         bump = (f"compat.toml max, README range, 2 pinned tests: {t} -> {v}" if newer(v, t)
                 else f"nothing to bump: {v} is " + ("the tested max" if v == t else f"below the tested max {t}"))
         after = [("bump", bump)]
@@ -1020,6 +1027,14 @@ class Run:
         return 1
 
 
+def this_checkout(start):
+    """The worktree `start` is in (a linked one too): what `--check` validates."""
+    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"[ERROR] {start} is not in a git checkout")
+    return Path(r.stdout.strip())
+
+
 def main_checkout(start):
     r = subprocess.run(["git", "-C", str(start), "rev-parse", "--path-format=absolute", "--git-common-dir"],
                        capture_output=True, text=True)
@@ -1035,7 +1050,8 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true", help="validate the current branch's HEAD; a pass changes nothing")
     a = ap.parse_args(argv)
     home = Path(os.environ["HOME"])
-    cfg = Cfg(repo=main_checkout(Path(__file__).resolve().parent), home=home,
+    here = Path(__file__).resolve().parent
+    cfg = Cfg(repo=this_checkout(here) if a.check else main_checkout(here), home=home,
               cache=Path(os.environ.get("NIMITZ_CI_CACHE") or home / ".cache" / "nimitz-ci"),
               versions=home / ".local" / "share" / "claude" / "versions", claude_home=home / ".claude",
               e2e_base=home / ".cache" / "nimitz-e2e", force=a.force, plan=a.plan, check=a.check)
