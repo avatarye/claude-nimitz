@@ -640,29 +640,29 @@ const ASK_INGEST={kind:'Question',q:'214 rows in the October batch are malformed
 const FLEETS={
  MAIN:{root:{id:'admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'40m',topic:'1 crew busy',model:'opus',ctx:61,tin:912,tout:88,cost:14.2,folder:'~/fleets/main',sid:'a71c0e52',pane:'w1:p1',kids:[
    {id:'scribe',rank:'crew',name:'minutes-scribe',state:'busy',age:'40s',topic:'Take the minutes of the fleet review'},
-   {id:'argos',rank:'commodore',name:'ARGOS',squad:'ARGOS',state:'busy',age:'30m',topic:"Reviewing BOLT's importer plan against the squadron brief",model:'opus',ctx:44,tin:640,tout:71,cost:9.85,folder:'~/TechDepot/Github/argos',sid:'c0de44aa',pane:'w2:p1',kids:[
-     {id:'bolt',rank:'ship',name:'BOLT',squad:'ARGOS',state:'busy',age:'50m',topic:'2 crew busy, 1 failed',err:true,model:'sonnet',ctx:88,tin:1840,tout:212,cost:6.42,folder:'~/TechDepot/Github/argos/bolt',sid:'3f9a2c1e',pane:'w2:p2',kids:[
+   {id:'argos',rank:'commodore',name:'ARGOS',squad:'ARGOS',state:'busy',age:'30m',topic:"Reviewing BOLT's importer plan against the squadron brief",model:'opus',ctx:44,tin:640,tout:71,cost:9.85,folder:'~/Github/argos',sid:'c0de44aa',pane:'w2:p1',kids:[
+     {id:'bolt',rank:'ship',name:'BOLT',squad:'ARGOS',state:'busy',age:'50m',topic:'2 crew busy, 1 failed',err:true,model:'sonnet',ctx:88,tin:1840,tout:212,cost:6.42,folder:'~/Github/argos/bolt',sid:'3f9a2c1e',pane:'w2:p2',kids:[
        {id:'bolt-cr',rank:'crew',name:'code-reviewer',state:'failed',age:'4m',topic:'review the importer diff'},
        {id:'bolt-gp',rank:'crew',name:'general-purpose',state:'busy',age:'1m',topic:'fix layout bug'},
        {id:'bolt-j7',rank:'job',name:'#7',state:'pending',age:'',topic:'importer: parser edge cases'}]},
-     {id:'boom',rank:'ship',name:'BOOM',squad:'ARGOS',state:'idle',age:'1h',topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass',model:'sonnet',ctx:35,tin:702,tout:96,cost:2.31,folder:'~/TechDepot/Github/argos/boom',sid:'77b1e0d4',pane:'w2:p3',kids:[
+     {id:'boom',rank:'ship',name:'BOOM',squad:'ARGOS',state:'idle',age:'1h',topic:'Committed 3f9a2c1: probe logs rotate daily; 48/48 tests pass',model:'sonnet',ctx:35,tin:702,tout:96,cost:2.31,folder:'~/Github/argos/boom',sid:'77b1e0d4',pane:'w2:p3',kids:[
        {id:'boom-tr',rank:'crew',name:'test-runner',state:'done',age:'42m',topic:'ran the probe log suite, 48 passed'}]},
-     {id:'ingest',rank:'ship',name:'INGEST',squad:'ARGOS',state:'busy',age:'3m',topic:'Indexing the October log batch',model:'haiku',ctx:23,tin:388,tout:41,cost:.37,folder:'~/TechDepot/Github/argos/ingest',sid:'1ab94f20',pane:'w2:p4',kids:[
+     {id:'ingest',rank:'ship',name:'INGEST',squad:'ARGOS',state:'busy',age:'3m',topic:'Indexing the October log batch',model:'haiku',ctx:23,tin:388,tout:41,cost:.37,folder:'~/Github/argos/ingest',sid:'1ab94f20',pane:'w2:p4',kids:[
        {id:'ingest-sp',rank:'crew',name:'general-purpose',state:'done',age:'1h',topic:'split the October batch into shards'}]}]},
-   {id:'kits',rank:'commodore',name:'KITS',squad:'KITS',state:'needs',age:'16m',topic:'permission prompt: run <code>nimitz rm ef22ef22</code>?',ask:ASK_KITS,model:'opus',ctx:52,tin:590,tout:64,cost:8.9,folder:'~/TechDepot/Github/kits',sid:'9e31b7c2',pane:'w3:p1',kids:[
-     {id:'docs',rank:'ship',name:'DOCS',squad:'KITS',state:'stopped',age:'1h',topic:'Stopped after the docs build finished',model:'sonnet',ctx:12,tin:96,tout:14,cost:.42,folder:'~/TechDepot/Github/kits/docs',sid:'5d02aa61',pane:'none'},
-     {id:'pipeline',rank:'ship',name:'PIPELINE',squad:'KITS',state:'needs',age:'13m',topic:'question: ship the flaky test fix now or after the release?',ask:ASK_PIPE,model:'fable',ctx:37,tin:455,tout:58,cost:1.96,folder:'~/TechDepot/Github/kits/pipeline',sid:'e8f4410b',pane:'w3:p3'}]}]},
+   {id:'kits',rank:'commodore',name:'KITS',squad:'KITS',state:'needs',age:'16m',topic:'permission prompt: run <code>nimitz rm ef22ef22</code>?',ask:ASK_KITS,model:'opus',ctx:52,tin:590,tout:64,cost:8.9,folder:'~/Github/kits',sid:'9e31b7c2',pane:'w3:p1',kids:[
+     {id:'docs',rank:'ship',name:'DOCS',squad:'KITS',state:'stopped',age:'1h',topic:'Stopped after the docs build finished',model:'sonnet',ctx:12,tin:96,tout:14,cost:.42,folder:'~/Github/kits/docs',sid:'5d02aa61',pane:'none'},
+     {id:'pipeline',rank:'ship',name:'PIPELINE',squad:'KITS',state:'needs',age:'13m',topic:'question: ship the flaky test fix now or after the release?',ask:ASK_PIPE,model:'fable',ctx:37,tin:455,tout:58,cost:1.96,folder:'~/Github/kits/pipeline',sid:'e8f4410b',pane:'w3:p3'}]}]},
   stow:[
    {id:'probe',rank:'stow',name:'one-off probe',state:'dead',age:'1d',fix:'nimitz rm ef22ef22',err:true,folder:'/tmp/probe',sid:'ef22ef22',pane:'none'},
-   {id:'lead',rank:'stow',name:'[KITS]-LEAD',state:'legacy',age:'8h',fix:'nimitz adopt ab99ab9',folder:'~/TechDepot/Github/kits',sid:'ab99ab90',pane:'w3:p5'}]},
+   {id:'lead',rank:'stow',name:'[KITS]-LEAD',state:'legacy',age:'8h',fix:'nimitz adopt ab99ab9',folder:'~/Github/kits',sid:'ab99ab90',pane:'w3:p5'}]},
  FORGE:{root:{id:'f-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'3h',topic:'Nothing queued',model:'opus',ctx:18,tin:120,tout:12,cost:1.9,folder:'~/fleets/forge',sid:'f0a11c3e',pane:'w4:p1',kids:[
-   {id:'smithy',rank:'commodore',name:'SMITHY',squad:'SMITHY',state:'idle',age:'3h',topic:'Squadron brief is up to date',model:'sonnet',ctx:22,tin:140,tout:16,cost:.61,folder:'~/TechDepot/Github/forge',sid:'f1b22d4f',pane:'w5:p1',kids:[
-     {id:'anvil',rank:'ship',name:'ANVIL',squad:'SMITHY',state:'idle',age:'2h',topic:'Merged the mesh exporter cleanup',model:'sonnet',ctx:41,tin:520,tout:60,cost:1.74,folder:'~/TechDepot/Github/forge/anvil',sid:'f2c33e50',pane:'w5:p2'},
-     {id:'tongs',rank:'ship',name:'TONGS',squad:'SMITHY',state:'idle',age:'5h',topic:'Waiting for the next job',model:'haiku',ctx:9,tin:60,tout:7,cost:.08,folder:'~/TechDepot/Github/forge/tongs',sid:'f3d44f61',pane:'w5:p3'}]}]},stow:[]},
+   {id:'smithy',rank:'commodore',name:'SMITHY',squad:'SMITHY',state:'idle',age:'3h',topic:'Squadron brief is up to date',model:'sonnet',ctx:22,tin:140,tout:16,cost:.61,folder:'~/Github/forge',sid:'f1b22d4f',pane:'w5:p1',kids:[
+     {id:'anvil',rank:'ship',name:'ANVIL',squad:'SMITHY',state:'idle',age:'2h',topic:'Merged the mesh exporter cleanup',model:'sonnet',ctx:41,tin:520,tout:60,cost:1.74,folder:'~/Github/forge/anvil',sid:'f2c33e50',pane:'w5:p2'},
+     {id:'tongs',rank:'ship',name:'TONGS',squad:'SMITHY',state:'idle',age:'5h',topic:'Waiting for the next job',model:'haiku',ctx:9,tin:60,tout:7,cost:.08,folder:'~/Github/forge/tongs',sid:'f3d44f61',pane:'w5:p3'}]}]},stow:[]},
  LAB:{root:{id:'l-admiral',rank:'admiral',name:'ADMIRAL',state:'idle',age:'1h',topic:'1 ship busy',model:'opus',ctx:27,tin:210,tout:25,cost:3.1,folder:'~/fleets/lab',sid:'1ab0c0de',pane:'w6:p1',kids:[
-   {id:'bench',rank:'commodore',name:'BENCH',squad:'BENCH',state:'idle',age:'50m',topic:'Handed the sweep to ASSAY',model:'sonnet',ctx:31,tin:240,tout:22,cost:.84,folder:'~/TechDepot/Github/lab',sid:'1ab1d1ef',pane:'w7:p1',kids:[
-     {id:'assay',rank:'ship',name:'ASSAY',squad:'BENCH',state:'busy',age:'12m',topic:'Running the shader permutation sweep, 212 of 600',model:'fable',ctx:58,tin:910,tout:120,cost:2.2,folder:'~/TechDepot/Github/lab/assay',sid:'1ab2e2f0',pane:'w7:p2'},
-     {id:'flask',rank:'ship',name:'FLASK',squad:'BENCH',state:'idle',age:'4h',topic:'Notes filed to the knowledge base',model:'haiku',ctx:14,tin:80,tout:9,cost:.11,folder:'~/TechDepot/Github/lab/flask',sid:'1ab3f301',pane:'w7:p3'}]}]},stow:[]}
+   {id:'bench',rank:'commodore',name:'BENCH',squad:'BENCH',state:'idle',age:'50m',topic:'Handed the sweep to ASSAY',model:'sonnet',ctx:31,tin:240,tout:22,cost:.84,folder:'~/Github/lab',sid:'1ab1d1ef',pane:'w7:p1',kids:[
+     {id:'assay',rank:'ship',name:'ASSAY',squad:'BENCH',state:'busy',age:'12m',topic:'Running the shader permutation sweep, 212 of 600',model:'fable',ctx:58,tin:910,tout:120,cost:2.2,folder:'~/Github/lab/assay',sid:'1ab2e2f0',pane:'w7:p2'},
+     {id:'flask',rank:'ship',name:'FLASK',squad:'BENCH',state:'idle',age:'4h',topic:'Notes filed to the knowledge base',model:'haiku',ctx:14,tin:80,tout:9,cost:.11,folder:'~/Github/lab/flask',sid:'1ab3f301',pane:'w7:p3'}]}]},stow:[]}
 };
 const ST={needs:['needs','needs you'],busy:['busy','busy'],idle:['idle','idle'],stopped:['stopped','stopped'],dead:['error','dead'],legacy:['warn','legacy, live'],failed:['error','failed'],pending:['warn','pending'],done:['idle','done']};
 const ICON={admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stowaway',grp:'stowaway'};
