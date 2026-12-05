@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cc-validate: validate nimitz against the installed Claude Code, on demand.
 
-    tools/cc-validate [--plan] [--force]
+    tools/cc-validate [--plan] [--force] [--check]
 
 Reads `claude --version` and docs/compat.toml's `max`. Equal (or older): the
 version is already tested, exit 0. Newer (or `--force`): checks the main
@@ -13,6 +13,11 @@ binary. On a pass it bumps the tested max, commits, merges into dev
 (--no-ff), pushes origin dev, installs nimitz and admiralty, updates the
 plugin if plugin/ changed and checks doctor. On a fail it changes nothing and
 writes a report under ~/.cache/nimitz-ci/<version>/.
+
+`--check` validates the current branch instead (a feature branch before
+its merge): the checkout must be clean, on any branch; every stage runs on
+its HEAD, whatever the tested max, and a pass changes nothing: no bump, no
+merge, no push, no install.
 
 Stdlib Python on purpose: it drives git, cargo and claude and must still run
 when the workspace does not build (a cargo xtask would be built by the very
@@ -313,6 +318,7 @@ class Cfg:
     e2e_base: Path
     force: bool = False
     plan: bool = False
+    check: bool = False
 
 
 @dataclass
@@ -409,6 +415,9 @@ class Run:
         if g("status", "--porcelain").out.strip():
             return ("has uncommitted changes", f"commit or stash them in {repo}, then run cc-validate again")
         br = g("symbolic-ref", "--short", "-q", "HEAD").out.strip()
+        if self.cfg.check:
+            # (any branch: its HEAD is what is validated, nothing is merged)
+            return None if br else ("is on a detached HEAD", f"git -C {repo} switch <branch>")
         if br != "dev":
             return (f"is on {br or 'a detached HEAD'}, not dev", f"git -C {repo} switch dev")
         if fetch:
@@ -495,13 +504,15 @@ class Run:
             shutil.rmtree(self.wt)
         g("worktree", "prune")
         g("branch", "-D", self.branch)
-        self.dev_sha = g("rev-parse", "dev").out.strip()
+        base = "HEAD" if self.cfg.check else "dev"
+        name = g("symbolic-ref", "--short", "-q", "HEAD").out.strip() if self.cfg.check else "dev"
+        self.dev_sha = g("rev-parse", base).out.strip()
         if not re.fullmatch(r"[0-9a-f]{40}", self.dev_sha):
-            return False, "cannot read dev", self.dev_sha
+            return False, f"cannot read {name}", self.dev_sha
         r = g("worktree", "add", "-q", "-b", self.branch, str(self.wt), self.dev_sha)
         if r.code != 0:
             return False, "git worktree add failed", r.out
-        return True, f"{self.branch} at dev {self.dev_sha[:7]}"
+        return True, f"{self.branch} at {name} {self.dev_sha[:7]}"
 
     def st_build(self):
         r = self.sh.run(["cargo", "build", "--workspace", "--all-targets"], cwd=self.wt,
@@ -894,7 +905,7 @@ class Run:
         head = f"cc-validate  \u00b7  Claude Code {self.version} installed  \u00b7  tested up to {self.tested}"
         self.say(head)
         self.say()
-        if not newer(self.version, self.tested) and not cfg.force:
+        if not newer(self.version, self.tested) and not cfg.force and not cfg.check:
             low = self.compat_max(key="min")
             if newer(low, self.version):
                 self.say(f"[OK] nothing to validate: {self.version} is below the supported min {low} (nimitz refuses it; update Claude Code)")
@@ -927,7 +938,7 @@ class Run:
         if not self.lock:
             self.say(self.paint(f"[ERROR] another cc-validate is running ({tilde(cfg.cache / '.lock', cfg.home)})", False))
             return 1
-        self.stages.append(Stage("checkout", True, "dev, clean, level with origin/dev"))
+        self.stages.append(Stage("checkout", True, "clean; --check: its HEAD, nothing merged" if cfg.check else "dev, clean, level with origin/dev"))
         self.line(self.stages[-1])
         if self.report_dir.exists():
             for p in self.report_dir.iterdir():
@@ -961,6 +972,8 @@ class Run:
                 any(s.name == n and s.ok for s in self.stages) for n in ("unit", "e2e", "hooks", "formats", "internals"))
             if not passed:
                 return self.finish(False, "nothing changed")
+            if cfg.check:
+                return self.finish(True, f"Claude Code {self.version} passes on {self.dev_sha[:7]} (--check: nothing bumped, merged or pushed)")
             if newer(self.version, self.tested):
                 for name, fn in (("bump", self.st_bump), ("merge", self.st_merge), ("install", self.st_install), ("plugin", self.st_plugin)):
                     if self.stage(name, fn) is False:
@@ -1019,12 +1032,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="cc-validate", description=__doc__.split("\n\n")[0])
     ap.add_argument("--plan", action="store_true", help="show what it will do; change nothing")
     ap.add_argument("--force", action="store_true", help="validate a version already tested")
+    ap.add_argument("--check", action="store_true", help="validate the current branch's HEAD; a pass changes nothing")
     a = ap.parse_args(argv)
     home = Path(os.environ["HOME"])
     cfg = Cfg(repo=main_checkout(Path(__file__).resolve().parent), home=home,
               cache=Path(os.environ.get("NIMITZ_CI_CACHE") or home / ".cache" / "nimitz-ci"),
               versions=home / ".local" / "share" / "claude" / "versions", claude_home=home / ".claude",
-              e2e_base=home / ".cache" / "nimitz-e2e", force=a.force, plan=a.plan)
+              e2e_base=home / ".cache" / "nimitz-e2e", force=a.force, plan=a.plan, check=a.check)
     return Run(cfg, Sh(scrubbed_env(home))).main()
 
 

@@ -96,6 +96,7 @@ class Base(unittest.TestCase):
             ("worktree add", add_worktree),
             ("rev-parse --short", ccv.Res(0, "abc1234\n")),
             ("rev-parse dev", ccv.Res(0, SHA + "\n")),
+            ("rev-parse HEAD", ccv.Res(0, SHA + "\n")),
             ("--test e2e", ccv.Res(0 if "FAILED" not in e2e else 101, e2e)),
             ("test --workspace", ccv.Res(0 if "FAILED" not in unit else 101, unit)),
             ("test -q -p nimitz-core", ccv.Res(0, "test result: ok. 300 passed\n")),
@@ -136,6 +137,29 @@ class AlreadyTested(Base):
         self.assertFalse(sh.ran("merge") or sh.ran("push") or sh.ran("cargo install") or sh.ran("commit"), sh.calls)
         self.assertTrue(sh.ran("--test e2e"))
         self.assertIn('max = "2.1.296"', (self.repo / "docs/compat.toml").read_text())
+
+
+class Check(Base):
+    def test_check_validates_a_feature_branch_and_changes_nothing(self):
+        sh = FakeSh(self.rules(version="2.1.297", branch="fix/x", counts="3\t0"))
+        code, out = self.run_it(sh, check=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn("--check: nothing bumped, merged or pushed", out)
+        self.assertTrue(sh.ran("--test e2e") and sh.ran("worktree add"), sh.calls)
+        self.assertFalse(sh.ran("merge") or sh.ran("push") or sh.ran("cargo install") or sh.ran("commit") or sh.ran("fetch"), sh.calls)
+        self.assertIn('max = "2.1.296"', (self.repo / "docs/compat.toml").read_text())
+
+    def test_check_runs_on_a_version_already_tested(self):
+        sh = FakeSh(self.rules(version="2.1.296", branch="fix/x"))
+        code, out = self.run_it(sh, check=True)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(sh.ran("--test e2e"), sh.calls)
+
+    def test_check_still_wants_a_clean_checkout(self):
+        sh = FakeSh(self.rules(branch="fix/x", porcelain=" M README.md\n"))
+        code, out = self.run_it(sh, check=True)
+        self.assertEqual(code, 2, out)
+        self.assertIn("commit or stash them", out)
 
 
 class Checkout(Base):
