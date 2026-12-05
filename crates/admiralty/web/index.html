@@ -119,13 +119,17 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .pop button:hover{background:var(--hover)} .pop button[aria-selected=true]{background:var(--sel)}
 .pop b{width:45px;font-size:11.5px}
 .pop .w{margin-left:auto;color:var(--fg3);font-size:10px}
-/* usage: one ring button; the arc is the limit used, inside the percentage over the time left */
-.usage{flex:none;border-radius:50%;transition:box-shadow 100ms var(--ease)}
+/* usage: one button, two rings. The first: the limit used (its arc and its percentage). The second: the time left
+   until it resets (its arc the share of the window still to run, 7 days or 5 hours; inside, the time) */
+.usage{flex:none;display:flex;align-items:center;gap:3px;padding:2px;border-radius:17px;transition:box-shadow 100ms var(--ease)}
 .usage:hover,.usage[aria-expanded=true]{box-shadow:0 0 0 2px var(--stroke1)}
+.gg{--p:0;--gc:var(--fg1);position:relative;flex:none;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.gg::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gc) calc(var(--p) * 1%),rgba(248,248,242,.16) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.6px)),#000 calc(100% - var(--rt,2.6px) + .5px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--rt,2.6px)),#000 calc(100% - var(--rt,2.6px) + .5px))}
 .usage .gg{width:30px;height:30px;--rt:2.6px}
-.usage .uv{display:flex;flex-direction:column;align-items:center;line-height:1}
-.usage .uv b{font:600 9.5px/10px var(--sans);color:var(--fg1)}
-.usage .uv i{font:400 7.5px/9px var(--sans);font-style:normal;color:var(--fg2)}
+.usage .gg b{position:relative;font:600 9.5px/10px var(--sans);color:var(--fg1)}
+.usage .gg.time{--gc:var(--brand)}
+.usage .gg.time b{font-weight:400;color:var(--fg2)}
 .usage .gg.hot{--gc:var(--error)} .usage .gg.hot b{color:var(--error)}
 .usage .gg.crit{--gc:var(--needs)} .usage .gg.crit b{color:var(--needs)}
 .usage .gg.empty b{color:var(--fg3);font-size:11px}
@@ -144,6 +148,12 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .tsearch .tg-ic:hover{background:var(--hover);color:var(--fg1)}
 .tsearch .tg-ic svg{width:13px;height:13px}
 .tsearch .tg-ic[aria-pressed=true]{background:none;color:var(--brand)}
+/* the all-fleet view toggle, beside the search: every fleet at once, each a row above its admiral */
+.allbtn{flex:none;width:26px;height:26px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--fg2)}
+.allbtn:hover{background:var(--hover);color:var(--fg1)}
+.allbtn svg{width:14px;height:14px}
+.allbtn[aria-pressed=true]{color:var(--brand);background:color-mix(in srgb,var(--brand) 14%,transparent)}
+.tabs.all .ftab{opacity:.6}
 .tsearch input{width:0;min-width:0;height:26px;padding:0;border:0;border-radius:13px;background:#1F201B;font-size:11.5px;outline:0;opacity:0;transition:width var(--dur) var(--ease),padding var(--dur) var(--ease),opacity var(--dur) var(--ease)}
 .tsearch.on input{width:106px;padding:0 10px;border:1px solid var(--stroke1);opacity:1}
 .tsearch.on input:focus{border-color:var(--brand)}
@@ -592,6 +602,7 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
     <symbol id="g-tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></symbol>
     <symbol id="g-send" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></symbol>
     <symbol id="g-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3h11.6L9.4 8.4v4.1l-2.8 1.3V8.4z"/></symbol>
+    <symbol id="g-fleets" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 14V2.2"/><path d="M5 2.8l8.2 1.9-3 1.7 3 1.7L5 10z"/></symbol>
     <symbol id="g-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 13.5 13.5"/></symbol>
     <symbol id="g-menu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
     <symbol id="g-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.4h4.4v4.4M13.6 2.4 7.6 8.4M11.6 9.6v2.6a1.4 1.4 0 0 1-1.4 1.4H3.8a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4h2.6"/></symbol>
@@ -625,7 +636,7 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
      <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
      <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button>
      <span class="sp"></span>
-     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg" id="uPct"><span class="uv"><b id="uP"></b><i id="uL"></i></span></span></button>
+     <button class="usage" id="usage" data-act="usage" aria-expanded="false"><span class="gg" id="uPct"><b id="uP"></b></span><span class="gg time" id="uTime"><b id="uL"></b></span></button>
     </div>
    </header>
 
@@ -785,13 +796,15 @@ const MOCK_FLEETS=()=>({
 /* status keys: the design's, plus the TUI statuses it did not draw (parked, not started, unknown) and a live stowaway */
 const ST={needs:['needs','needs you'],busy:['busy','busy'],idle:['idle','idle'],stopped:['stopped','stopped'],parked:['stopped','parked'],notstarted:['stopped','not started'],unknown:['idle','unknown'],
   dead:['error','dead'],legacy:['warn','legacy, live'],live:['idle','live'],failed:['error','failed'],pending:['warn','pending'],done:['idle','done']};
-const ICON={admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stowaway',grp:'stowaway'};
+const ICON={fleet:'fleet',admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stowaway',grp:'stowaway'};
 /* 20-strand rope rim, glyphs and colours copied from set 3 of badges-v2.html. Everything is a literal attribute, so each badge is plain SVG. */
 const STR=[[44.19,21.09,46.67,27.27],[44.10,27.47,44.55,34.11],[42.05,33.51,40.42,39.97],[38.22,38.62,34.68,44.26],[33.01,42.30,27.90,46.57],[26.91,44.19,20.73,46.67],[20.53,44.10,13.89,44.55],[14.49,42.05,8.03,40.42],[9.38,38.22,3.74,34.68],[5.70,33.01,1.43,27.90],[3.81,26.91,1.33,20.73],[3.90,20.53,3.45,13.89],[5.95,14.49,7.58,8.03],[9.78,9.38,13.32,3.74],[14.99,5.70,20.10,1.43],[21.09,3.81,27.27,1.33],[27.47,3.90,34.11,3.45],[33.51,5.95,39.97,7.58],[38.62,9.78,44.26,13.32],[42.30,14.99,46.57,20.10]];
-const METAL={admiral:['#F3F6F8','#B2B7B9'],commodore:['#DEC682','#A18744'],ship:['#B6BDC2','#787F83'],crew:['#C79D79','#8C6645'],job:['#C79D79','#8C6645'],stowaway:['#7D8286','#525658']};   /* [glyph, rope] */
+const METAL={fleet:['#A9BEDB','#66799A'],admiral:['#F3F6F8','#B2B7B9'],commodore:['#DEC682','#A18744'],ship:['#B6BDC2','#787F83'],crew:['#C79D79','#8C6645'],job:['#C79D79','#8C6645'],stowaway:['#7D8286','#525658']};   /* [glyph, rope] */
 const STC={needs:'#F92672',busy:'#A6E22E',idle:'#A19D86',stopped:'#55544A',error:'#FD971F',warn:'#E6DB74'};
 const RC='stroke-linecap="round" stroke-linejoin="round"';
 const GLYPH={
+  /* the fleet: its flag, a swallowtail pennant (Figma: Admiralty-UI-UX, page L · Fleet badge) */
+  fleet:c=>`<g ${RC}><line x1="16" y1="11" x2="16" y2="37.5" stroke="${c}" stroke-width="3.4"/><path d="M17 12.5L35.5 16.8L28.6 21L35.5 25.2L17 29.5Z" fill="${c}" stroke="${c}" stroke-width="2"/></g>`,
   admiral:c=>`<g fill="none" stroke="${c}" ${RC} stroke-width="3.6"><circle cx="24" cy="11" r="3"/><path d="M24 14.5V36.5M17 19.5H31M11 26.5Q12.5 36 24 36.5Q35.5 36 37 26.5"/></g>`,
   commodore:c=>`<polygon points="24.00,12.00 27.44,20.27 36.36,20.98 29.56,26.81 31.64,35.52 24.00,30.85 16.36,35.52 18.44,26.81 11.64,20.98 20.56,20.27" fill="${c}" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/>`,
   ship:c=>`<g fill="none" stroke="${c}" ${RC} stroke-width="3"><circle cx="24" cy="24" r="8.2"/><line x1="33.50" y1="24.00" x2="39.60" y2="24.00"/><line x1="30.72" y1="30.72" x2="35.03" y2="35.03"/><line x1="24.00" y1="33.50" x2="24.00" y2="39.60"/><line x1="17.28" y1="30.72" x2="12.97" y2="35.03"/><line x1="14.50" y1="24.00" x2="8.40" y2="24.00"/><line x1="17.28" y1="17.28" x2="12.97" y2="12.97"/><line x1="24.00" y1="14.50" x2="24.00" y2="8.40"/><line x1="30.72" y1="17.28" x2="35.03" y2="12.97"/></g><circle cx="24" cy="24" r="2.6" fill="${c}"/>`,
@@ -804,7 +817,7 @@ const bx=(rank,label,st)=>{const r=ICON[rank],m=METAL[r];
     :`<g stroke="${m[1]}" stroke-width="2.1" stroke-linecap="round">`+STR.filter((_,i)=>r!=='stowaway'||i%2===0).map(l=>`<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}"/>`).join('')+'</g>';
   return `<svg class="bx" viewBox="0 0 48 48" ${label?'role="img" aria-label="'+label+'"':'aria-hidden="true"'}><circle cx="24" cy="24" r="24" fill="#1A1B17"/>${rim}<g class="gl">${GLYPH[r](m[0])}</g></svg>`;};
 const mins=a=>{const m=/^(\d+)([smhd])$/.exec(a||'');return m?+m[1]*({s:1/60,m:1,h:60,d:1440})[m[2]]:0};
-const RANKNAME={admiral:'Admiral',commodore:'Commodore',ship:'Ship',stow:'Stowaway'};
+const RANKNAME={fleet:'Fleet',admiral:'Admiral',commodore:'Commodore',ship:'Ship',stow:'Stowaway'};
 
 /* ---------------- server data -> the design's node shape ---------------- */
 let FLEETS=MOCK?MOCK_FLEETS():{}, FL=Object.keys(FLEETS), M=null;   /* M: the last model from the server */
@@ -854,7 +867,7 @@ const sigOf=fl=>Object.keys(fl).map(f=>{const w=d=>d.id+'|'+d.rank+(d.kids?'('+d
 const HIDE0=['done'];   /* the filter kinds hidden on a fresh page (see KINDS) */
 const S={fleets:new Set(FL.slice(0,1)),view:'fleet',open:new Set(),folded:new Set(),peek:new Set(),
   f:{hide:new Set(HIDE0),excl:null,saved:null,q:''},search:false,live:!STATIC};
-const shownFleets=()=>S.f.q?FL:FL.filter(f=>S.fleets.has(f));   /* search looks in every fleet */
+const shownFleets=()=>S.f.q||S.all?FL:FL.filter(f=>S.fleets.has(f));   /* search looks in every fleet */
 let N={},roots=[];
 const ico=(id,cls)=>`<svg class="${cls||''}" aria-hidden="true"><use href="#${id}"/></svg>`;
 const fmtK=k=>k>=1000?(k/1000).toFixed(2)+'M':Math.round(k)+'k';
@@ -889,12 +902,23 @@ function cardHTML(d){
    <div class="fold f-det"><div class="detw"></div></div>
   </article>`;
 }
+/* a fleet's row: the ship row's capsule; its badge folds the fleet, a folded fleet shows its admiral and squadrons as beads */
+function fleetHTML(d){
+  return `<article class="card fcard">
+   <div class="row"><button class="bdg" data-act="fold" aria-expanded="true" aria-label="Fold fleet ${esc(d.name)}">${bx('fleet')}</button><span class="path"><span class="nm">${esc(d.name)}</span></span><span class="sst"><i class="dot"></i></span>
+    <span class="rib"><span class="beads"></span><span class="rl"></span></span><span class="sp"></span><span class="iss"></span>
+    <span class="cap mage"><span class="av"></span></span><span class="cap mctx" hidden><i class="ring"></i></span><span class="mdl"></span>
+    <button class="ib pane info" data-act="open" title="Details" aria-label="Show details of fleet ${esc(d.name)}">${ico('g-info')}</button></div>
+   <div class="fold f-det"><div class="detw"></div></div>
+  </article>`;
+}
 function buildNode(d,parent,fleet){
   d.fleet=fleet;const li=document.createElement('li');
   li.className='node rk-'+d.rank; li.dataset.id=d.id; li.dataset.mode='card';
   const n={d,el:li,parent,kids:[],member:isMember(d),group:d.rank==='grp',mode:'card'};
   let inner;
-  if(n.member)inner=cardHTML(d);
+  if(d.rank==='fleet'){n.fleetNode=true;inner=fleetHTML(d);}
+  else if(n.member)inner=cardHTML(d);
   else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
   else inner=`<div class="cbox"><div class="crew"><button class="cb" data-act="open" aria-expanded="false" aria-label="${RANKNAME[d.rank]||d.rank} ${esc(d.name)}: show details">${bx(d.rank)}</button><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="sp"></span><span class="iss"></span>
     <span class="cap mage"><span class="av"></span></span><span class="cap mctx"><i class="ring"></i></span><span class="mdl"></span><button class="ib pane info" data-act="open" title="Details" aria-expanded="false" aria-label="Show details">${ico('g-info')}</button></div>
@@ -902,7 +926,8 @@ function buildNode(d,parent,fleet){
   li.innerHTML=`<div class="node-in">${inner}${d.kids&&d.kids.length?'<ul class="kids"></ul>':''}</div>`;
   if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),age:$('.mage',li),pane:$('.pane',li),bdg:$('.bdg',li),row:$('.row',li),
     said:$('.said',li),fsaid:$('.f-said',li),iss:$('.iss',li),mdl:$('.mdl',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
-  if(!n.member&&!n.group){n.crewish=true;n.q={card:$('.cbox',li),cb:$('.cb',li),sst:$('.sst',li),age:$('.mage',li),ctx:$('.mctx',li),mdl:$('.mdl',li),pane:$('.pane',li),det:$('.f-det',li),detw:$('.detw',li)};}
+  if(n.fleetNode)n.q={card:$('.card',li),row:$('.row',li),bdg:$('.bdg',li),sst:$('.sst',li),rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),pane:$('.pane',li),det:$('.f-det',li),detw:$('.detw',li)};
+  if(!n.member&&!n.group&&!n.fleetNode){n.crewish=true;n.q={card:$('.cbox',li),cb:$('.cb',li),sst:$('.sst',li),age:$('.mage',li),ctx:$('.mctx',li),mdl:$('.mdl',li),pane:$('.pane',li),det:$('.f-det',li),detw:$('.detw',li)};}
   N[d.id]=n;
   if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n,fleet);n.kids.push(c);ul.appendChild(c.el)});}
   return n;
@@ -910,8 +935,11 @@ function buildNode(d,parent,fleet){
 function buildFleet(){   /* every fleet is built once; a fleet that is switched off is folded to nothing */
   N={};roots=[];const tree=$('#tree');tree.innerHTML='';
   FL.forEach(f=>{const fl=FLEETS[f];
+    const grp=fl.stow.length?{id:'stowgrp-'+f,rank:'grp',name:'Stowaways',kids:fl.stow}:null;
+    /* the all-fleet view: one more level, the fleet, holding its admiral's tree and its stowaways */
+    if(S.all){const r=buildNode({id:'fleet:'+f,rank:'fleet',name:f,kids:[fl.root].concat(grp?[grp]:[])},null,f);r.fleet=f;roots.push(r);return;}
     const r=buildNode(fl.root,null,f);r.fleet=f;roots.push(r);
-    if(fl.stow.length){const g=buildNode({id:'stowgrp-'+f,rank:'grp',name:'Stowaways',kids:fl.stow},null,f);g.fleet=f;roots.push(g);}});
+    if(grp){const g=buildNode(grp,null,f);g.fleet=f;roots.push(g);}});
   roots.forEach(r=>tree.appendChild(r.el));
   Object.values(N).forEach(sync);
 }
@@ -927,12 +955,31 @@ function modelIcon(m){if(!m)return null;const s=String(m).toLowerCase(),tk=s.spl
   const g=/claude|opus|sonnet|haiku|fable/.test(s)?'m-claude':'m-gen';
   const w=tk.find(x=>!['claude','anthropic'].includes(x)&&/^[a-z]/.test(x))||tk[0]||'?';
   return{g,t:w[0].toUpperCase()};}
+/* a fleet row: its worst state, its counts in the panel, its admiral and squadrons as beads when folded */
+function fleetSync(n){
+  const f=n.fleet,q=n.q,c=fleetSum(f),all=allMembers(f),stw=(FLEETS[f].stow||[]).length;
+  const k=c.need?'needs':c.err?'error':c.busy?'busy':c.live?'idle':'stopped',st=ST[k]||[k,k];
+  n.d.state=k;n.el.dataset.st=st[0];q.sst.className='sst st-'+st[0];
+  q.sst.title=c.need?c.need+' need you':c.err?c.err+' with errors':c.busy?c.busy+' busy':c.live?'all idle':'nothing live';
+  const sq=(FLEETS[f].root.kids||[]).filter(x=>x.rank==='commodore');
+  const heads=[FLEETS[f].root].concat(sq);
+  const sig=heads.map(x=>x.id+x.state).join('|');
+  if(q.beadSig!==sig){q.beadSig=sig;
+    q.beads.innerHTML=heads.map(x=>{const s=ST[x.state]||ST.idle,t=esc(x.rank==='commodore'?x.squad||x.name:x.name)+', '+s[1];
+      return `<span class="bead st-${s[0]}" title="${t}" aria-label="${t}">${bx(x.rank,null,s[0])}</span>`}).join('')+'<button class="bmore" data-act="fold" hidden></button>';}
+  q.rl.textContent=c.live+' of '+all.length+' live';
+  const info=`<dt>Fleet</dt><dd class="w">${esc(f)}</dd><dt>Live</dt><dd class="w">${c.live} of ${all.length} members</dd>`
+    +`<dt>Needs you</dt><dd>${c.need}</dd><dt>Busy</dt><dd>${c.busy}</dd><dt>Idle</dt><dd>${c.idle}</dd><dt>Errors</dt><dd>${c.err}</dd>`
+    +`<dt>Squadrons</dt><dd>${sq.length}</dd><dt>Stowaways</dt><dd>${stw}</dd>`;
+  if(q.detKey!==info){q.detKey=info;q.detw.innerHTML=`<div class="det"><dl class="info">${info}</dl></div>`;}
+}
 /* the context ring and the model mark, on a member's row and a crew row alike */
 function ctxSet(el,d){const on=d.ctx!=null;el.hidden=!on;if(on){el.classList.toggle('hot',d.ctx>=80);el.style.setProperty('--p',Math.min(100,Math.max(0,d.ctx)));el.title='Context window: '+Math.round(d.ctx)+'% used'+(d.cused!=null?' ('+fmtTok(d.cused)+' of '+fmtTok(d.cwin)+')':'')+(d.model?', '+modelName(d.model):'');}}
 function mdlSet(el,d){const mi=modelIcon(d.model),mk=mi?mi.g+mi.t:'';
   if(el.dataset.k!==mk){el.dataset.k=mk;el.innerHTML=mi?`<svg class="mi" aria-hidden="true"><use href="#${mi.g}"/></svg><b aria-hidden="true">${esc(mi.t)}</b>`:'';}
   el.title=d.model?modelName(d.model):'';if(d.model)el.setAttribute('aria-label','Model: '+modelName(d.model));else el.removeAttribute('aria-label');}
 function sync(n){
+  if(n.fleetNode)return fleetSync(n);
   const d=n.d,st=ST[d.state]||ST.idle;
   if(!n.member){
     if(n.group)return;
@@ -1013,23 +1060,26 @@ function usageOf(u,now){
   const left=t=>{if(t==null)return'';const s=Math.max(0,t-now),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+'d':h?h+'h'+String(m).padStart(2,'0'):m+'m';};
   const inTxt=t=>{if(t==null)return'unknown';const s=Math.max(0,t-now),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return 'in '+(d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m');};
   const at=t=>{if(t==null)return'';const x=new Date(t*1000);return x.toLocaleDateString(undefined,{weekday:'short'})+' '+String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')+', ';};
+  /* the share of the window still to run, in percent */
+  const share=(t,win)=>t==null?null:Math.round(Math.min(100,Math.max(0,(t-now)/win*100)));
   if(!u||!(u.five_hour||u.seven_day))return{empty:true,state:u?u.state:'absent',note:u?u.note:''};
   const f=u.five_hour,w=u.seven_day,r=v=>Math.round(v);
   return{state:u.state,age:u.captured_at!=null?Math.max(0,now-u.captured_at):null,
-    h5:f?r(f.used_percentage):null,h5Left:f?left(f.resets_at):'',h5Reset:f?inTxt(f.resets_at):'',
-    wk:w?r(w.used_percentage):null,wkLeft:w?left(w.resets_at):'',wkReset:w?at(w.resets_at)+inTxt(w.resets_at):''};
+    h5:f?r(f.used_percentage):null,h5Left:f?left(f.resets_at):'',h5Reset:f?inTxt(f.resets_at):'',h5LeftP:f?share(f.resets_at,5*3600):null,
+    wk:w?r(w.used_percentage):null,wkLeft:w?left(w.resets_at):'',wkReset:w?at(w.resets_at)+inTxt(w.resets_at):'',wkLeftP:w?share(w.resets_at,7*86400):null};
 }
 const NO_USAGE='No usage data yet. A status-line hook can write it: see README.';
 function paintUsage(){
   const pc=$('#uPct'),btn=$('#usage');btn.hidden=false;
   if(U.empty){
-    pc.className='gg empty';pc.style.setProperty('--p',0);$('#uP').textContent='\u2014';$('#uL').textContent='';
+    pc.className='gg empty';pc.style.setProperty('--p',0);$('#uP').textContent='\u2014';$('#uL').textContent='';$('#uTime').style.setProperty('--p',0);
     btn.title='Claude Code usage: '+NO_USAGE;btn.setAttribute('aria-label',btn.title);
     $('#upop').innerHTML=`<span class="note first">${NO_USAGE}</span>`+(U.state==='bad'?`<span class="note">usage.json could not be read: ${esc(U.note)}</span>`:'');
     return;
   }
   const five=U.h5!=null&&(U.h5>=80||U.wk==null),v=five?U.h5:U.wk;
   pc.className='gg '+lvl(v)+(U.state==='stale'?' stale':'');pc.style.setProperty('--p',v);$('#uP').textContent=v+'%';$('#uL').textContent=five?U.h5Left:U.wkLeft;
+  {const lp=five?U.h5LeftP:U.wkLeftP;$('#uTime').style.setProperty('--p',lp==null?0:lp);}
   const t=(five?'5-hour':'Weekly')+' limit: '+v+'% used, resets '+(five?U.h5Reset:U.wkReset);
   btn.title=t+'. Click for both limits.';btn.setAttribute('aria-label','Claude Code usage. '+t);
   const row=(name,p,reset)=>p==null?'':`<p class="${lvl(p)}"><b>${name}</b><i>${p}%</i><span>resets ${reset}</span></p>`;
@@ -1039,7 +1089,8 @@ function paintUsage(){
     +`<span class="note">${five?'The ring shows the 5-hour limit: it is at '+U.h5+'% and will bite first.':'The ring shows the weekly limit. It switches to the 5-hour limit when that reaches 80%.'}</span>`;
 }
 function paintTabs(){
-  const F=S.f.q?null:[...S.fleets][0],cur=[...S.fleets][0]||'';
+  const F=S.f.q||S.all?null:[...S.fleets][0],cur=[...S.fleets][0]||'';
+  $('#tabs').classList.toggle('all',!!S.all);{const b=$('#allbtn');if(b)b.setAttribute('aria-pressed',!!S.all);}
   const discs=f=>{const c=fleetSum(f);return '<span class="fcs">'+[['needs',c.need],['busy',c.busy],['idle',c.idle],['error',c.err]].filter(x=>x[1]).map(x=>`<i class="fc fc-${x[0]}">${x[1]}</i>`).join('')+'</span>'};
   const words=f=>{const c=fleetSum(f);return [c.need&&c.need+' need you',c.busy&&c.busy+' busy',c.idle&&c.idle+' idle',c.err&&c.err+' with errors'].filter(Boolean).join(', ')||'nothing live'};
   const col=f=>`<span class="fcol"><b>${esc(f)}</b>${discs(f)}</span>`;
@@ -1132,10 +1183,11 @@ function compute(){
   const fo=filterOn(),shown=new Set(shownFleets());let hidden=0,want=0;
   const walk=(n,fa,off)=>{   /* off: the whole fleet is switched off, so nothing in it counts */
     const d=n.d;
-    if(!n.group){n.match=matches(d);if(!off&&!n.match)hidden++;n.want=!off&&n.match;if(n.want&&n.member)want++;}
+    if(!n.group&&!n.fleetNode){n.match=matches(d);if(!off&&!n.match)hidden++;n.want=!off&&n.match;if(n.want&&n.member)want++;}
     const f=fa||(S.view==='fleet'&&S.folded.has(d.id));
     let desc=false;n.kids.forEach(k=>{if(walk(k,f,off))desc=true});n.desc=desc;
-    return (!n.group&&n.want&&!fa)||desc;
+    n.any=n.kids.some(k=>k.any||(k.want&&!k.group&&!k.fleetNode));   /* something in it matches, folded or not */
+    return (!n.group&&!n.fleetNode&&n.want&&!fa)||desc;
   };
   roots.forEach(r=>{const off=!shown.has(r.fleet);walk(r,off,off)});
   const setMode=(n,pm,fa)=>{
@@ -1144,7 +1196,8 @@ function compute(){
       if(fa)m='gone';
       else m=n.want?(S.f.excl==='needs'&&n.d.state==='needs'?'ask':'card'):n.desc?'way':'gone';   /* only Needs you: each question shows open */
       if(n.d.rank==='commodore'&&m!=='gone'&&n.kids.some(k=>k.d.rank==='ship'))n.rib=S.folded.has(n.d.id);
-    }else if(n.group)m='way';
+    }else if(n.fleetNode){m=fa||!n.any?'gone':'card';n.rib=m!=='gone'&&(S.view==='fleet'?S.folded:S.peek).has(n.d.id);}
+    else if(n.group)m='way';
     else m=(pm!=='gone'&&!fa&&n.want)?'card':'gone';
     n.cf=n.d.rank==='ship'&&S.view==='fleet'&&S.folded.has(n.d.id);   /* a ship's crew folded away */
     n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib||n.cf));
@@ -1213,6 +1266,9 @@ function paint(){
     el.dataset.mode=n.mode;el.classList.toggle('last',!!n.last);
     $('.node-in',el).inert=n.mode==='gone';
     const kid=n.kids.find(k=>k.mode!=='gone');el.classList.toggle('kv',!!kid);
+    if(n.fleetNode){const open=n.mode==='card'&&S.open.has(d.id);el.classList.toggle('open',open);el.classList.toggle('ext',open);el.classList.toggle('ribbed',!!n.rib);
+      setFold(n.q.det,open);n.q.pane.setAttribute('aria-expanded',open);
+      foldBadge(n.q.bdg,true,!n.rib,(n.rib?'Show fleet ':'Fold fleet ')+d.name,n.rib?'Show the fleet':'Fold the fleet');return;}
     if(n.crewish){const open=n.mode!=='gone'&&n.mode!=='stub'&&S.open.has(d.id);el.classList.toggle('open',open);el.classList.toggle('ext',open);
       setFold(n.q.det,open);n.q.pane.setAttribute('aria-expanded',open);n.q.cb.setAttribute('aria-expanded',open);return;}
     if(!n.member)return;
@@ -1263,7 +1319,9 @@ async function api(path,body){
 /* ---------------- actions ---------------- */
 function setView(v){if(S.view===v)return;$('#body').scrollTop=0;change(()=>{S.view=v;S.peek.clear();});}
 function clearFilters(){const f=S.f;f.hide=new Set(HIDE0);f.excl=null;f.saved=null;f.q='';S.search=false;$('#q').value='';paint();}
-function switchFleet(f){closeMenu();if(!FLEETS[f])return;if(S.fleets.has(f)&&!S.f.q)return;S.fleets=new Set([f]);S.peek.clear();if(S.f.q){S.f.q='';S.search=false;$('#q').value='';}$('#body').scrollTop=0;paint();paintSheet();}
+/* the all-fleet view on or off: the tree is rebuilt with or without the fleet level */
+function setAll(on){S.all=on;store.set('allFleets',on);closeMenu();buildFleet();paint();paintSheet();}
+function switchFleet(f){closeMenu();if(!FLEETS[f])return;if(S.all){S.all=false;store.set('allFleets',false);S.fleets=new Set([f]);buildFleet();paint();paintSheet();return;}if(S.fleets.has(f)&&!S.f.q)return;S.fleets=new Set([f]);S.peek.clear();if(S.f.q){S.f.q='';S.search=false;$('#q').value='';}$('#body').scrollTop=0;paint();paintSheet();}
 let barT;
 function toast(msg,bad){const b=$('#barb');b.className='bar-b on';b.removeAttribute('role');b.setAttribute('role','status');b.onclick=null;b.innerHTML=`<div class="toast${bad?' bad':''}">${ico(bad?'g-x':'g-tick')}<span>${esc(msg)}</span></div>`;clearTimeout(barT);barT=setTimeout(()=>b.classList.remove('on'),bad?5200:2400);}
 /* bodyHTML is markup the caller escaped */
@@ -1440,6 +1498,7 @@ app.addEventListener('click',e=>{
     case'menu':return $('#sheet').classList.contains('on')?closeMenu():openMenu();
     case'fleets':return $('#pop').classList.contains('on')?closeMenu():openFleets();
     case'usage':return $('#upop').classList.contains('on')?closeMenu():openUsage();
+    case'allfleets':return setAll(!S.all);
     case'pane':if(n)jumpTo(n.d);return;
     case'clear':return clearFilters();
     case'filters':return setFilters(!filtersOpen);
@@ -1514,7 +1573,7 @@ function rows(){
   return out;
 }
 const curRow=()=>{const r=rows();return r.find(x=>x.id===CUR)||null;};
-const rowEl=r=>r.bead?beadOf(r.n.d.id,r.host.el):($('.card',r.n.el)&&r.n.member?$('.card',r.n.el):$('.crew',r.n.el)||r.n.el);
+const rowEl=r=>r.bead?beadOf(r.n.d.id,r.host.el):r.n.fleetNode?r.n.q.card:($('.card',r.n.el)&&r.n.member?$('.card',r.n.el):$('.crew',r.n.el)||r.n.el);
 function markCur(scroll){
   $$('.node.cur').forEach(e=>e.classList.remove('cur'));$$('.bead.kcur').forEach(e=>e.classList.remove('kcur'));
   const r=rows();if(!r.length){CUR=null;placeRing();return;}
@@ -1534,6 +1593,7 @@ function ringTarget(){
   const r=curRow();if(!r)return null;
   if(r.bead){const b=rowEl(r);if(!b||b.hidden)return null;const q=b.getBoundingClientRect(),h=q.height/2;return{q,rad:[h,h,h,h]};}
   const n=r.n;if(n.mode==='gone')return null;
+  if(n.fleetNode){const q=n.q.row.getBoundingClientRect(),h=q.height/2;return{q,rad:[h,h,h,h]};}
   if(!n.member){const c=$('.crew',n.el);if(!c)return null;const q=c.getBoundingClientRect(),cs=getComputedStyle(c);return{q,rad:RADII.map(k=>parseFloat(cs[k])||0)};}
   const q=n.q.row.getBoundingClientRect(),h=q.height/2;   /* the row is a capsule */
   return{q,rad:[h,h,h,h]};
@@ -1865,6 +1925,9 @@ if(MOCK){if(P.get('u5'))U.h5=+P.get('u5');if(P.get('wk'))U.wk=+P.get('wk');}
 buildToggles();if(S.f.q)$('#q').value=S.f.q;
 /* the header keeps the logo, the fleet tabs, usage and the name search; the filter toggles sit above the status bar */
 $('.hd1').appendChild($('#tsearch'));
+{const b=document.createElement('button');b.className='allbtn';b.id='allbtn';b.dataset.act='allfleets';b.title='All fleets: every fleet at once, each a level above its admiral';
+ b.setAttribute('aria-label','All fleets');b.innerHTML=ico('g-fleets');$('.hd1').appendChild(b);}
+S.all=P.get('all')?P.get('all')==='1':store.get('allFleets',false);
 $('#trow').appendChild($('#hid'));   /* 'N hidden' is the last chip, in the same flow */
 setFilters(P.get('filters')?P.get('filters')!=='closed':store.get('filters',true));
 setQuick(P.get('quick')?P.get('quick')!=='closed':store.get('quickOpen',true));
