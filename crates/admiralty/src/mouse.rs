@@ -266,9 +266,10 @@ impl App {
         if !self.double(spot, now) {
             return None;
         }
-        // a member: go to it (its pane, else `nimitz open` gives it one),
-        // never a fold, which stays on the marker; a band: as enter
-        if matches!(self.rows[row].node.kind, crate::view::Kind::Member(_)) {
+        // a member or a stowaway: go to it (its pane, else `nimitz open`
+        // gives a member one), never a fold, which stays on the marker; a
+        // band: as enter
+        if matches!(self.rows[row].node.kind, crate::view::Kind::Member(_) | crate::view::Kind::Stowaway) {
             return self.jump();
         }
         self.on_key(key(KeyCode::Enter))
