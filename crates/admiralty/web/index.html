@@ -16,7 +16,9 @@
    chips and capsules are pills, small buttons and count badges are round.
    ------------------------------------------------------------------ */
 :root{color-scheme:dark;
-  --page:#0D1117; --bar:rgba(22,27,34,.92); --panel:rgba(33,38,45,.94); --panel-2:#161B22; --hover:#3E3F36; --sel:#45463B;
+  /* solid, in Acto's pane colours: the list on Acto's pane background, the header on its chrome, the quick and
+     filter bars a shade between, the status bar on its gutter */
+  --page:#272822; --hd:#1F201B; --bar:#23241E; --sb-bg:#1B1C18; --panel:rgba(31,32,27,.97); --panel-2:#1F201B; --hover:#3E3F36; --sel:#45463B;
   --stroke1:#5C5D50; --stroke2:#45463B; --stroke3:#3A3B32;
   --fg1:#F8F8F2; --fg2:#CFCFC2; --fg3:#A8A698; --fg-dis:#6B6A5E;
   --brand:#66D9EF; --brand-hover:#8BE4F4; --on-brand:#1A1B17;
@@ -54,7 +56,7 @@ b,strong{font-weight:600}
 ::placeholder{color:var(--fg3);opacity:1}
 
 /* ---------- demo harness (outside the app, ?demo=1 only) ---------- */
-.harness{position:fixed;inset:0 0 auto 0;height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#161B22;border-bottom:1px solid var(--stroke3);z-index:50;font-size:11.5px;color:var(--fg2)}
+.harness{position:fixed;inset:0 0 auto 0;height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--hd);border-bottom:1px solid var(--stroke3);z-index:50;font-size:11.5px;color:var(--fg2)}
 .harness b{color:var(--fg1);margin-right:8px}
 .harness button{white-space:nowrap;flex:none;height:24px;padding:0 9px;border-radius:12px;border:1px solid var(--stroke2);color:var(--fg2)}
 .harness button[aria-pressed=true]{background:var(--fg1);color:#272822;border-color:var(--fg1);font-weight:600}
@@ -71,18 +73,14 @@ body.full .frame{width:100%;height:100%;border-radius:0;box-shadow:none;transiti
 
 /* ---------- the app and its page: a sea chart (grain and a 38 px grid that drifts in 1 px steps) ---------- */
 .app{container:app/inline-size;width:100%;height:100%;position:relative;display:flex;flex-direction:column;background:var(--page);overflow:hidden;isolation:isolate}
-.app::before{content:"";position:absolute;left:-190px;top:-190px;right:0;bottom:0;z-index:-1;pointer-events:none;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='190'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .97 0 0 0 0 .97 0 0 0 0 .95 .16 0 0 0 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
-    repeating-linear-gradient(0deg,rgba(248,248,242,.028) 0 1px,transparent 1px 38px),repeating-linear-gradient(90deg,rgba(248,248,242,.028) 0 1px,transparent 1px 38px);
-  animation:drift 90s steps(190) infinite;will-change:transform}
-@keyframes drift{to{transform:translate(190px,190px)}}
+
 svg.ic,.ib svg,.btn svg{fill:none}
 .fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 220ms var(--ease),opacity 220ms var(--ease)}
 .fold>div{min-height:0;overflow:hidden}
 .fold.on{grid-template-rows:1fr;opacity:1}
 
 /* ---------- header: one 38 px row; the logo (the menu) hangs a third below it; fleet tabs; usage; search ---------- */
-.hd{flex:none;background:rgba(22,27,34,.94);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:inset 0 calc(-1 * var(--s1,1px)) 0 var(--stroke3);padding:0 10px var(--s1,1px);position:relative;z-index:8}
+.hd{flex:none;background:var(--hd);box-shadow:inset 0 calc(-1 * var(--s1,1px)) 0 var(--stroke3);padding:0 10px var(--s1,1px);position:relative;z-index:8}
 .hd1{display:flex;align-items:center;gap:10px;height:var(--s38,38px);padding-left:44px}
 .logobtn{position:absolute;left:8px;top:11px;width:42px;height:42px;z-index:9;border-radius:50%;
   box-shadow:0 0 0 2px var(--page),0 0 0 3px rgba(248,248,242,.10),0 5px 12px rgba(0,0,0,.55),0 2px 4px rgba(0,0,0,.5);transition:transform 220ms var(--ease-in),box-shadow 220ms var(--ease)}
@@ -301,7 +299,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .crew .mdl{display:inline-block}
 /* the open panel under a crew row: as a member's (the topic, kind, model, context) */
 .node.ext>.node-in>.cbox>.crew{border-radius:calc(var(--live-h) / 2) calc(var(--live-h) / 2) 0 0;border-bottom-color:transparent}
-.node.ext>.node-in>.cbox .f-det>div{background:linear-gradient(var(--sb),var(--sb)),rgba(22,27,34,.72);border:0 solid var(--sk);border-width:0 1px 1px;border-radius:0 0 calc(var(--live-h) / 2) calc(var(--live-h) / 2);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.node.ext>.node-in>.cbox .f-det>div{background:linear-gradient(var(--sb),var(--sb)),rgba(31,32,27,.72);border:0 solid var(--sk);border-width:0 1px 1px;border-radius:0 0 calc(var(--live-h) / 2) calc(var(--live-h) / 2);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .node.open>.node-in>.cbox .det{padding-bottom:12px}
 /* stowaways: a heading, then their rows */
 .grp{display:flex;align-items:center;gap:6px;margin:var(--s10,10px) 0 var(--s4,4px)}
@@ -317,7 +315,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .f-said,.f-ask,.f-det{margin:0}
 .node.ext>.node-in>.card>.row{border-radius:calc(var(--live-h) / 2) calc(var(--live-h) / 2) 0 0;border-bottom-color:transparent}
 .node.ext>.node-in>.card>.row:hover{transform:none}
-.node.ext>.node-in>.card :is(.f-said,.f-ask,.f-det)>div{background:linear-gradient(var(--sb),var(--sb)),rgba(22,27,34,.72);border:0 solid var(--sk);border-width:0 1px;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.node.ext>.node-in>.card :is(.f-said,.f-ask,.f-det)>div{background:linear-gradient(var(--sb),var(--sb)),rgba(31,32,27,.72);border:0 solid var(--sk);border-width:0 1px;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .node.ext>.node-in>.card .f-said.on>div{border-top:1px solid color-mix(in srgb,var(--sk) 60%,transparent)}
 .node.ext:not(.open)>.node-in>.card .f-ask.on>div{border-top:1px solid color-mix(in srgb,var(--sk) 60%,transparent)}
 .node.open>.node-in>.card .f-det>div,.node.ext:not(.open)>.node-in>.card .f-ask>div{border-bottom-width:1px;border-radius:0 0 calc(var(--live-h) / 2) calc(var(--live-h) / 2)}
@@ -376,7 +374,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .empty .fix{font-size:10px}
 
 /* ---------- filters: a collapsible bar above the status bar; pill toggles that flow as text ---------- */
-.fbar{flex:none;position:relative;z-index:5;background:var(--bar);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--stroke3)}
+.fbar{flex:none;position:relative;z-index:5;background:var(--bar);border-top:1px solid var(--stroke3)}
 .fchips{display:block;padding:5px 6px 2px 10px}
 .fchips::before{content:"";float:right;width:22px;height:22px}
 .fchips .trow{display:block;margin-right:-3px}
@@ -418,7 +416,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .fbar:not(.shut) .ftog{top:7px}
 
 /* ---------- the quick switch: above the filters, collapsible; one capsule row per filled slot ---------- */
-.qbar{flex:none;position:relative;z-index:5;background:var(--bar);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--stroke3)}
+.qbar{flex:none;position:relative;z-index:5;background:var(--bar);border-top:1px solid var(--stroke3)}
 .qsum{display:flex;align-items:center;gap:5px;width:100%;height:26px;padding:0 35px 0 10px;font:400 10px/13px var(--sans);color:var(--fg2);white-space:nowrap;overflow:hidden;text-align:left}
 .qsum .fsl{font-weight:600;color:var(--fg1)}
 .qsum:hover{color:var(--fg1)}
@@ -442,7 +440,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .qrm:hover,.qrm:focus-visible{opacity:1;color:var(--fg1);background:rgba(248,248,242,.12)}
 
 /* ---------- the status bar ---------- */
-.sbar{flex:none;display:flex;align-items:center;gap:8px;height:19px;padding:0 10px;background:var(--bar);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--stroke3);font:400 10px/13px var(--sans);color:var(--fg3);white-space:nowrap;position:relative;z-index:5}
+.sbar{flex:none;display:flex;align-items:center;gap:8px;height:19px;padding:0 10px;background:var(--sb-bg);border-top:1px solid var(--stroke3);font:400 10px/13px var(--sans);color:var(--fg3);white-space:nowrap;position:relative;z-index:5}
 .sscroll{flex:1;min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 13px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 13px),transparent)}
 .sbar span,.sbar button{flex:none;display:inline-flex;align-items:center;gap:3px}
 .sbar b{font-weight:600;color:var(--fg2)}
@@ -536,7 +534,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .body .card,.body .crew,.body .bead{scroll-margin:8px}
 body.still *,body.still *::before,body.still *::after{animation:none!important;transition:none!important}
 body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
-@media (prefers-reduced-motion:reduce){.logobtn::after,.app::before,.sst .dot,.node[data-st=needs]>.node-in>.card>.row::before{animation:none!important}.node[data-st=needs]>.node-in>.card>.row::before{opacity:1}}
+@media (prefers-reduced-motion:reduce){.logobtn::after,.sst .dot,.node[data-st=needs]>.node-in>.card>.row::before{animation:none!important}.node[data-st=needs]>.node-in>.card>.row::before{opacity:1}}
 </style>
 </head>
 <body>
