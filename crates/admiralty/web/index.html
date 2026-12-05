@@ -81,8 +81,13 @@ svg.ic,.ib svg,.btn svg{fill:none}
 
 /* ---------- header: one 38 px row; the logo (the menu) hangs a third below it; fleet tabs; usage; search ---------- */
 .hd{flex:none;background:var(--hd);box-shadow:inset 0 calc(-1 * var(--s1,1px)) 0 var(--stroke3);padding:0 10px var(--s1,1px);position:relative;z-index:8}
-.hd1{display:flex;align-items:center;gap:10px;height:var(--s38,38px);padding-left:44px}
-.logobtn{position:absolute;left:8px;top:11px;width:42px;height:42px;z-index:9;border-radius:50%;
+/* two rows beside the logo, which spans both: the machine, the all-fleet toggle and the search; then the fleet list and
+   the usage rings, a little taller */
+.hd1,.hd2{display:flex;align-items:center;gap:8px;padding-left:58px}
+.hd1{height:26px}
+.hd2{height:34px}
+.mname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 10px/13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--fg3)}
+.logobtn{position:absolute;left:8px;top:6px;width:48px;height:48px;z-index:9;border-radius:50%;
   box-shadow:0 0 0 2px var(--page),0 0 0 3px rgba(248,248,242,.10),0 5px 12px rgba(0,0,0,.55),0 2px 4px rgba(0,0,0,.5);transition:transform 220ms var(--ease-in),box-shadow 220ms var(--ease)}
 .logobtn svg{display:block;width:100%;height:100%}
 .logobtn::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;
@@ -94,9 +99,9 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .logobtn[aria-expanded=true]{box-shadow:0 0 0 2px var(--page),0 0 0 3px var(--brand),0 5px 12px rgba(0,0,0,.55)}
 .logobtn:active{transform:translateY(0) scale(.97)}
 .logobtn:focus-visible{outline-offset:3px;border-radius:50%}
-.hd1 .sp{flex:1}
+.hd1 .sp,.hd2 .sp{flex:1}
 .tabs{display:flex;align-items:stretch;gap:0;height:var(--s38,38px);min-width:0;overflow:hidden}
-.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:6px;height:var(--s38,38px);padding:0 8px;white-space:nowrap;flex:none}
+.ftab,.fdrop{position:relative;display:flex;align-items:center;gap:6px;height:34px;padding:0 8px;white-space:nowrap;flex:none}
 .ftab:hover{background:rgba(248,248,242,.05)}
 .fcol{display:flex;align-items:center;gap:6px}
 .ftab b,.fdrop b{font:400 11.5px/16px var(--sans);color:var(--fg2)}
@@ -106,13 +111,17 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .fcs{display:flex;gap:2px}
 .fc{min-width:14px;height:14px;padding:0 4px;border-radius:7px;font:600 9.5px/14px var(--sans);font-style:normal;font-variant-numeric:tabular-nums;text-align:center;color:#1A1B17}
 .fc-needs{background:var(--needs);color:var(--on-needs)} .fc-busy{background:var(--busy)} .fc-idle{background:var(--idle)} .fc-error{background:var(--error)}
-.fdrop{display:none}
+/* the fleets as a drop-down list (the tabs stay built for the keys, never shown) */
+.tabs{display:none!important}
+.fdrop{flex:0 1 auto;min-width:0;overflow:hidden;margin-left:-8px;border-radius:17px}
+.fdrop:hover{background:rgba(248,248,242,.05)}
+.fdrop .fcol{min-width:0;overflow:hidden}
 .fdrop .cv{width:10px;height:10px;color:var(--fg2)}
-@container app (max-width:339.98px){.tabs{display:none}.fdrop{display:flex;flex:0 1 auto;min-width:0;overflow:hidden}.fdrop .fcol{min-width:0;overflow:hidden}.hd1{gap:6px}.usage{gap:2px}}
+@container app (max-width:339.98px){.hd1,.hd2{gap:6px}.usage{gap:2px}}
 .pop,.upop{position:absolute;background:var(--panel);border:1px solid var(--stroke2);border-radius:var(--r);padding:3px;z-index:9;box-shadow:var(--shadow16);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
   opacity:0;visibility:hidden;transform:translateY(-3px);transition:transform var(--dur) var(--ease-in),opacity var(--dur) var(--ease),visibility 0s var(--dur)}
 .pop.on,.upop.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
-.pop{left:56px;top:36px;width:min(192px,calc(100% - 64px))}
+.pop{left:58px;top:58px;width:min(192px,calc(100% - 64px))}
 .pop button{display:flex;width:100%;align-items:center;gap:6px;padding:5px 6px;border-radius:calc(var(--r) - 3px);text-align:left}
 .pop button:hover{background:var(--hover)} .pop button[aria-selected=true]{background:var(--sel)}
 .pop b{width:45px;font-size:11.5px}
@@ -132,7 +141,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .usage .gg.crit{--gc:var(--needs)} .usage .gg.crit b{color:var(--needs)}
 .usage .gg.empty b{color:var(--fg3);font-size:11px}
 .usage .gg.stale{opacity:.6}
-.upop{right:8px;top:36px;width:min(240px,calc(100% - 16px));padding:8px 10px;font-size:10px;line-height:13px;color:var(--fg2)}
+.upop{right:8px;top:58px;width:min(240px,calc(100% - 16px));padding:8px 10px;font-size:10px;line-height:13px;color:var(--fg2)}
 .upop p{margin:0;display:flex;gap:8px;align-items:baseline;padding:2px 0}
 .upop p b{color:var(--fg1);width:45px;flex:none;font-size:11.5px}
 .upop p i{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;width:30px;flex:none;color:var(--fg1)}
@@ -631,8 +640,9 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
   <div class="app" id="app">
 
    <header class="hd" id="hd">
-    <div class="hd1">
-     <button class="logobtn" data-act="menu" aria-expanded="false" aria-label="Admiralty commands" title="Commands"><svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg></button>
+    <button class="logobtn" data-act="menu" aria-expanded="false" aria-label="Admiralty commands" title="Commands"><svg viewBox="0 0 464 464" aria-hidden="true"><use href="#logo"/></svg></button>
+    <div class="hd1"><span class="mname" id="mname"></span><span class="sp"></span></div>
+    <div class="hd2">
      <div class="tabs" id="tabs" role="tablist" aria-label="Fleet"></div>
      <button class="fdrop" id="fdrop" data-act="fleets" aria-haspopup="listbox" aria-expanded="false"></button>
      <span class="sp"></span>
@@ -1095,7 +1105,7 @@ function paintTabs(){
   const words=f=>{const c=fleetSum(f);return [c.need&&c.need+' need you',c.busy&&c.busy+' busy',c.idle&&c.idle+' idle',c.err&&c.err+' with errors'].filter(Boolean).join(', ')||'nothing live'};
   const col=f=>`<span class="fcol"><b>${esc(f)}</b>${discs(f)}</span>`;
   $('#tabs').innerHTML=FL.map((f,i)=>`<button class="ftab" role="tab" data-fleet="${esc(f)}" aria-selected="${f===F}" aria-label="Fleet ${esc(f)}: ${words(f)}" title="Fleet ${esc(f)}: ${words(f)}${i<9?' (key '+(i+1)+')':''}">${col(f)}</button>`).join('');
-  $('#fdrop').innerHTML=cur?col(cur)+ico('g-chev','cv'):'';$('#fdrop').setAttribute('aria-label','Fleet '+cur+': '+(cur?words(cur):'')+'. Switch fleet');
+  $('#fdrop').innerHTML=S.all?'<span class="fcol"><b>All fleets</b></span>'+ico('g-chev','cv'):cur?col(cur)+ico('g-chev','cv'):'';$('#fdrop').setAttribute('aria-label','Fleet '+cur+': '+(cur?words(cur):'')+'. Switch fleet');
   $('#pop').innerHTML=FL.map(f=>`<button role="option" data-fleet="${esc(f)}" aria-selected="${f===cur}"><b>${esc(f)}</b>${discs(f)}<span class="w">${fleetSum(f).live} live</span></button>`).join('');
 }
 /* the TUI's FleetState scale (crates/admiralty/src/view.rs), applied to a squadron with its commodore standing in for the admiral.
@@ -1434,6 +1444,7 @@ function paintSheet(){
 }
 /* the status bar: the TUI's ADMIRALTY and status rows as one slim line */
 function paintStatus(){
+  {const m=$('#mname');if(m){m.textContent=M&&M.machine?M.machine:'';m.title=M&&M.machine?'Machine '+M.machine:'';}}
   if(MOCK)return;
   const t=M?M.totals:{fleets:0,live:0,needs_you:0,errors:0,warnings:0},tag=online?(M?M.mode.toUpperCase():'...'):'OFFLINE';
   $('#sscroll').innerHTML=`<span>mux <b>${esc(M?M.mux:'?')}</b></span><span class="tag" id="sbMode"${online?'':' style="background:var(--error);color:#2a1500"'}>${esc(tag)}</span>`
@@ -1924,9 +1935,9 @@ if(P.get('q')){S.f.q=P.get('q');S.search=true;}
 if(MOCK){if(P.get('u5'))U.h5=+P.get('u5');if(P.get('wk'))U.wk=+P.get('wk');}
 buildToggles();if(S.f.q)$('#q').value=S.f.q;
 /* the header keeps the logo, the fleet tabs, usage and the name search; the filter toggles sit above the status bar */
-$('.hd1').appendChild($('#tsearch'));
 {const b=document.createElement('button');b.className='allbtn';b.id='allbtn';b.dataset.act='allfleets';b.title='All fleets: every fleet at once, each a level above its admiral';
  b.setAttribute('aria-label','All fleets');b.innerHTML=ico('g-fleets');$('.hd1').appendChild(b);}
+$('.hd1').appendChild($('#tsearch'));
 S.all=P.get('all')?P.get('all')==='1':store.get('allFleets',false);
 $('#trow').appendChild($('#hid'));   /* 'N hidden' is the last chip, in the same flow */
 setFilters(P.get('filters')?P.get('filters')!=='closed':store.get('filters',true));
