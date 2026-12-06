@@ -1698,9 +1698,7 @@ function goMember(d){
   if(hasPane(d))return jumpTo(d);
   if(has(d,'open'))return runAct(d.target,'open','Open '+d.name);
   toast(d.name+': no pane to jump to, and it cannot be opened now',true);}
-/* Enter on a member does what a click on its box does (its pane, else `nimitz open`); folding is z and the badge.
-   On a bead: its ship. On anything else that folds (a fleet, a stowaway group): the fold. */
-function keyEnter(){const r=curRow();if(!r)return;const d=r.n.d;
+function keyEnter(){   /* a member (a bead: its ship): as a click on its box; a fleet row: its badge's action */const r=curRow();if(!r)return;const d=r.n.d;
   if(r.n.member)return goMember(d);
   if(!r.bead&&canFold(r.n))return foldToggle(r.n);}
 function keyMessage(){const d=needMember('message');if(!d)return;
