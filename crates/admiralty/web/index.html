@@ -1698,11 +1698,11 @@ function goMember(d){
   if(hasPane(d))return jumpTo(d);
   if(has(d,'open'))return runAct(d.target,'open','Open '+d.name);
   toast(d.name+': no pane to jump to, and it cannot be opened now',true);}
+/* Enter on a member does what a click on its box does (its pane, else `nimitz open`); folding is z and the badge.
+   On a bead: its ship. On anything else that folds (a fleet, a stowaway group): the fold. */
 function keyEnter(){const r=curRow();if(!r)return;const d=r.n.d;
-  if(r.n.member&&hasPane(d))return jumpTo(d);
-  if(!r.bead&&canFold(r.n))return foldToggle(r.n);
-  if(r.n.member&&has(d,'open'))return runAct(d.target,'open','Open '+d.name);
-  if(r.n.member)toast(d.name+': no pane to jump to, and it cannot be opened now',true);}
+  if(r.n.member)return goMember(d);
+  if(!r.bead&&canFold(r.n))return foldToggle(r.n);}
 function keyMessage(){const d=needMember('message');if(!d)return;
   if(d.rank==='stow')return toast('A stowaway is no fleet member: adopt it as a ship first (x then d)',true);
   const n=N[d.id];if(!S.open.has(d.id)){S.open.add(d.id);paint();}
@@ -1838,7 +1838,7 @@ const KEYS=[
   {label:'z',help:'fold / unfold; on a member with crew done over 30 min ago: show / hide them (in every fleet)',keys:{z:keyZ}},
   {label:'v',help:()=>'status motion on / off (saved; off at first when the system asks for reduced motion); now '+(document.body.classList.contains('still')?'off':'on'),keys:{v:()=>{const on=document.body.classList.contains('still');setMotion(on);toast('Motion '+(on?'on':'off'));}}},
   {label:'/  n / N',help:'filter by name, in every fleet; next / previous match',keys:{'/':()=>{if(!(S.search||S.f.q))$('[data-t=search]').click();else $('#q').focus();},n:()=>matchStep(1),N:()=>matchStep(-1)}},
-  {label:'enter',help:'jump to the row’s pane; a member with none: a pane for it (nimitz open <id>, confirms); else fold / unfold',keys:{Enter:keyEnter}},
+  {label:'enter',help:'a member: jump to its pane, or give it one (nimitz open <id>, confirms), as a click does; a fleet: fold / unfold (z folds a member)',keys:{Enter:keyEnter}},
   {label:'J / K',help:'next / previous row with a pane',keys:{J:()=>paneStep(1),K:()=>paneStep(-1)}},
   {label:'!',help:'everything waiting on you (enter: its row; ctrl-o: its pane)',keys:{'!':openNeeds}},
   {label:'i',help:'every issue, with its fix command (enter: its row; ctrl-o: its pane; y: copy the fix)',keys:{i:openIssues}},
