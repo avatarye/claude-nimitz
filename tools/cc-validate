@@ -71,6 +71,9 @@ MARKERS = [
 REVIEWED = {
     ("session socket", "2.1.328"): "written only once the inbox's auth key is published (or none is used): "
     "a session file without it names no inbox that listens; nimitz falls back to the hook's record and cc-socks",
+    ("messaging socket", "2.1.330"): "no `process.env.CLAUDE_CODE_MESSAGING_SOCKET=` assignment any more: the variable now goes in "
+    "the environment Claude Code builds for the processes it starts (listed beside CLAUDE_CODE_MESSAGING_TOKEN), so hooks "
+    "and tools still get it (seen live under 2.1.332); nimitz reads the variable, never the assignment",
 }
 
 # Hook payload fields nimitz reads (crates/nimitz-core/src/hook.rs), per event.
