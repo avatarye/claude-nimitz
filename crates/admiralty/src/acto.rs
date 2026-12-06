@@ -8,7 +8,8 @@
 //! JSON-RPC after an `auth` with the token in `~/.acto/token`. The pane is
 //! `ADMIRALTY_ACTO_PANE` (`pane` or `pane/tab`) when it is set, else every
 //! tab that shows the Herdr session: a Herdr tab for it, or a shell tab whose
-//! running command (Acto's `resume`) is `herdr` for it.
+//! running command (Acto's `resume`) is `herdr` for it; for the default
+//! session, failing those, a shell tab running a bare `herdr`.
 //! No Acto running, or no pane showing Herdr: nothing happens.
 
 use std::io::{BufRead, BufReader, Write};
@@ -57,7 +58,7 @@ pub fn targets(layout: &Value, herdr: &str, explicit: Option<&str>) -> Vec<(Stri
         };
         return panes.filter(|ps| ps.contains_key(pane)).map(|_| vec![(pane.to_string(), tab)]).unwrap_or_default();
     }
-    let mut out = vec![];
+    let (mut out, mut bare) = (vec![], vec![]);
     for (pane, p) in panes.into_iter().flatten() {
         for t in p["tabs"].as_array().into_iter().flatten() {
             let shows = match t["source"]["kind"].as_str() {
@@ -76,8 +77,17 @@ pub fn targets(layout: &Value, herdr: &str, explicit: Option<&str>) -> Vec<(Stri
                 if let Some(tab) = t["name"].as_str() {
                     out.push((pane.clone(), Some(tab.to_string())));
                 }
+            } else if t["source"]["kind"] == "shell" && t["resume"].as_str().is_some_and(|r| herdr_command_session(r).is_some() && r.split_whitespace().count() == 1) {
+                // a bare `herdr` (all Acto keeps of the command on macOS and Linux) runs the default session
+                if let Some(tab) = t["name"].as_str() {
+                    bare.push((pane.clone(), Some(tab.to_string())));
+                }
             }
         }
+    }
+    // no tab names the session: for the default one, a bare `herdr` tab is it
+    if out.is_empty() && herdr == "default" {
+        return bare;
     }
     out
 }
@@ -292,8 +302,15 @@ mod tests {
             "herdr": {"tabs": [{"name": "HERDR", "source": {"kind": "shell"}, "resume": "herdr"}]},
             "logs": {"tabs": [{"name": "l1", "source": {"kind": "shell"}, "resume": "tail -f x.log"}]},
         }});
-        assert_eq!(targets(&shell, "default", None), if cfg!(windows) { vec![("herdr".to_string(), Some("HERDR".to_string()))] } else { vec![] });
+        // a bare `herdr` runs the default session: its tab comes forward for it, never for a named one
+        assert_eq!(targets(&shell, "default", None), vec![("herdr".to_string(), Some("HERDR".to_string()))]);
         assert!(targets(&shell, "work", None).is_empty());
+        // a tab that names the default session wins over a bare one
+        let both = json!({"panes": {
+            "herdr": {"tabs": [{"name": "HERDR", "source": {"kind": "shell"}, "resume": "herdr"}]},
+            "term": {"tabs": [{"name": "t1", "source": {"kind": "herdr", "session": "default"}}]},
+        }});
+        assert_eq!(targets(&both, "default", None), vec![("term".to_string(), Some("t1".to_string()))]);
         let ws = json!({"workspaces": {
             "nimitz": {"root": {"type": "split", "children": [{"type": "pane", "pane": "web"}, {"type": "pane", "pane": "herdr"}]}},
             "other": {"root": {"type": "pane", "pane": "kado"}},
