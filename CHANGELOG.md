@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.7.24 (unreleased)
+## 0.7.24 (2026-12-06)
+
+Tested with Claude Code 2.1.288 - 2.1.337.
 
 ### Added
 
@@ -94,8 +96,8 @@
   installs itself. Every herdr call it made then failed silently: the web
   GUI knew no pane, so a click or Enter on a ship with crew folded it
   instead of jumping. nimitz and Admiralty now look for herdr in
-  `NIMITZ_HERDR_BIN`, then `HERDR_BIN_PATH` (Herdr sets it in its panes),
-  then PATH, then `~/.local/bin` (on a Mac also `/opt/homebrew/bin` and
+  `NIMITZ_HERDR_BIN`, then PATH, then `HERDR_BIN_PATH` (Herdr sets it in its
+  panes), then `~/.local/bin` (on a Mac also `/opt/homebrew/bin` and
   `/usr/local/bin`). When the multiplexer still does not answer, Admiralty
   shows a `mux.unreachable` warning that names the binary it tried.
 - **A click on a member in Admiralty goes to it, and never folds.** In the
@@ -104,6 +106,22 @@
   it one. Before, both did what Enter does, which folds a commodore or a
   ship with crew when no pane is known. Folding stays on the badge (web) and
   the fold marker (TUI); Enter is unchanged.
+- **A compacted 1M session no longer reads as a nearly full 200K window.**
+  Without a context file from the status line, Admiralty took 1M only from a
+  `[1m]` model id or more than 200K used, so after a compaction a 1M session
+  showed as 200K. Claude models from the 4.6 generation on now count as 1M;
+  Haiku 4.5, Opus and Sonnet 4.5 and older, and models that are not Claude
+  stay 200K.
+
+### Upgrading
+
+- Restart a running Admiralty and `admiralty serve` to get the fixes above.
+  A restarted `admiralty serve` has a new token unless it was given
+  `--token`: open the URL it prints.
+- In each live member, run `/reload-plugins` for the 0.7.24 plugin.
+- If `nimitz status` shows `mux.stale` (the Herdr server where the fleet's
+  tabs were built is gone), run `nimitz muster` once where Herdr runs; it
+  builds the tabs in the running server and records it.
 
 ## 0.7.23 (2026-11-19)
 
