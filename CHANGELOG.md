@@ -18,9 +18,42 @@
   from `$NIMITZ_HOME/usage.json`, which a status-line command writes (the
   admiralty README has the format and a two-line example); with no file
   the ring is empty. `--demo` serves the fixture world, where nothing runs.
+- **The web page's all-fleet view.** A toggle beside the search shows every
+  fleet at once, each as a row above its admiral with its own badge (a
+  pennant in blue steel). A fleet row folds into its admiral's and squadrons'
+  beads and opens a summary of its members.
+- **Crew rows as ship rows, with their own context.** A crew member's row
+  has a ship row's layout: its model, a context ring read from its own log,
+  and a details panel with its task, kind and workflow.
+- **The context window as Claude Code reports it.** A status-line command can
+  save each session's window and use to `$NIMITZ_HOME/ctx/<session>.json`
+  (the admiralty README has the format). The web page prefers it to the
+  transcript's figures, so a 1M session reads as 1M after a compaction too.
+- **`tools/cc-validate --claude VERSION`** validates another installed Claude
+  Code build without repointing the machine's `claude`.
+
+### Changed
+
+- **The web page's header is a title bar.** The logo; the machine's name
+  over the fleet list; the usage rings, stacked (a click brings the one
+  behind to the front, a right click shows both limits); the all-fleet
+  toggle and the search. A row names only its own level.
+- **The web page uses Acto's pane colours.** A solid background, with shades
+  of it for the header, the bars and the status bar.
 
 ### Fixed
 
+- **A busy session that went quiet reads as idle.** Claude Code can leave a
+  session file at `busy` after a turn ends. When it has said busy for 20
+  minutes, and neither its transcript nor a crew member's log was written in
+  that time, the member is idle, and its reasons say so.
+- **macOS reads a process's parent and start time.** The provider gate and
+  the hook's parent walk now work on macOS (`proc_pidinfo`, and `sysctl` for
+  the start time, which also reads processes of other users).
+- **The TUI draws fast again with stowaways around.** The fleet tabs were
+  worked out on every draw, resolving each stowaway's folder on disk; they
+  are now worked out once per refresh (a draw took 0.65 s on macOS with
+  folders that do not exist).
 - **kb-scribe never writes an Obsidian vault's config.** `.obsidian/`, at
   any depth and in any case, is now off limits in the KB like `.claude/`: the
   kb-guard refuses an Edit or Write there, and `nimitz kb commit` and
