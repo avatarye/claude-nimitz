@@ -57,7 +57,11 @@ impl HerdrIdentity {
     /// know and that differ. One side's unknown field never counts.
     pub fn other_than(&self, rec: &HerdrIdentity) -> bool {
         let differ = |a: &Option<String>, b: &Option<String>| a.is_some() && b.is_some() && a != b;
-        differ(&self.session, &rec.session) || differ(&self.socket, &rec.socket)
+        let socket_differs = match (&self.socket, &rec.socket) {
+            (Some(a), Some(b)) => !same_socket(a, b),
+            _ => false,
+        };
+        differ(&self.session, &rec.session) || socket_differs
     }
 
     /// How a message names `rec` (the recorded server) and `self` (the
@@ -73,6 +77,114 @@ impl HerdrIdentity {
         let by_session = self.session.is_some() && rec.session.is_some() && self.session != rec.session;
         (label(rec, by_session), label(self, by_session))
     }
+
+    /// The servers of `servers` this identity may name: its socket (as the
+    /// same file, whatever the spelling), its session name, and for a record
+    /// with a socket and no session name (a pane of the default server has
+    /// no `HERDR_SESSION`) the default server. Empty: not listed (a deleted
+    /// session), or the identity names nothing.
+    pub fn servers_in<'a>(&self, servers: &'a [Server]) -> Vec<&'a Server> {
+        servers
+            .iter()
+            .filter(|s| {
+                let by_socket = matches!((&self.socket, &s.socket), (Some(a), Some(b)) if same_socket(a, b));
+                let by_name = self.session.as_ref() == Some(&s.name);
+                let default = self.session.is_none() && self.socket.is_some() && s.default;
+                by_socket || by_name || default
+            })
+            .collect()
+    }
+
+    /// How a message names it: its session, else its socket.
+    pub fn label(&self) -> String {
+        match (&self.session, &self.socket) {
+            (Some(s), _) => format!("session {s}"),
+            (None, Some(k)) => format!("the server at {k}"),
+            (None, None) => "an unnamed server".to_string(),
+        }
+    }
+}
+
+/// A Herdr server as `herdr session list --json` reports it (Herdr 0.9).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Server {
+    pub name: String,
+    /// the default server (no `--session`)
+    pub default: bool,
+    pub running: bool,
+    pub socket: Option<String>,
+}
+
+impl Server {
+    /// The identity nimitz records for it: a named session by its name and
+    /// socket, the default server by its socket alone (as its panes' env).
+    pub fn identity(&self) -> HerdrIdentity {
+        HerdrIdentity { session: (!self.default).then(|| self.name.clone()), socket: self.socket.clone() }
+    }
+}
+
+/// Is the recorded server known to be down: listed and not running, or not
+/// listed at all (its session was deleted)? A record that names nothing is
+/// never down: nothing tells it apart.
+pub fn down(rec: &HerdrIdentity, servers: &[Server]) -> bool {
+    if rec.session.is_none() && rec.socket.is_none() {
+        return false;
+    }
+    // (down only when nothing it may name runs: a doubt keeps the guard)
+    !rec.servers_in(servers).iter().any(|s| s.running)
+}
+
+/// Two socket paths that name one file: equal as written, or once both
+/// resolve (a symlinked runtime dir, `..` in one of them). A path that does
+/// not resolve (its server is gone) compares as written.
+pub fn same_socket(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
+}
+
+/// The server a command falls back to when the recorded one is down: the
+/// running default server, else the one running server; None when none or
+/// several named ones run (nimitz cannot pick for the user).
+pub fn fallback(servers: &[Server]) -> Option<&Server> {
+    let running: Vec<&Server> = servers.iter().filter(|s| s.running).collect();
+    running.iter().find(|s| s.default).copied().or_else(|| (running.len() == 1).then(|| running[0]))
+}
+
+/// Does the caller's command take its Herdr server from the record (a
+/// member's command without an explicit choice, or the user's outside
+/// Herdr)? Then a record whose server is down needs a fallback.
+pub fn takes_record(vars: &HashMap<String, String>, user: bool) -> bool {
+    let explicit = vars.get("NIMITZ_MUX").is_some_and(|m| !m.is_empty() && m != "auto") || vars.get("NIMITZ_HERDR_SESSION").is_some_and(|v| !v.is_empty());
+    !explicit && (!user || from_record(vars))
+}
+
+/// `vars` (as `member_mux_vars` / `user_mux_vars` made them) pointed at
+/// `server` instead of the recorded one; with none, no multiplexer.
+pub fn mux_vars_for(vars: &HashMap<String, String>, server: Option<&Server>) -> HashMap<String, String> {
+    let mut v = vars.clone();
+    for k in ["NIMITZ_HERDR_SESSION", "NIMITZ_HERDR_SOCKET", "HERDR_SOCKET_PATH"] {
+        v.remove(k);
+    }
+    match server {
+        Some(s) => {
+            v.insert("NIMITZ_MUX".into(), "herdr".into());
+            if !s.default {
+                v.insert("NIMITZ_HERDR_SESSION".into(), s.name.clone());
+            }
+            if let Some(k) = &s.socket {
+                v.insert("NIMITZ_HERDR_SOCKET".into(), k.clone());
+            }
+        }
+        None => {
+            v.insert("NIMITZ_MUX".into(), "none".into());
+        }
+    }
+    v
 }
 
 /// The recorded Herdr server, when `now` (the caller's: `herdr_identity`) is
@@ -689,5 +801,60 @@ mod tests {
         // messages name what tells them apart
         assert_eq!(id(Some("work"), Some("/s/b.sock")).told_apart(&rec), ("session NIMITZ".to_string(), "session work".to_string()));
         assert_eq!(id(Some("NIMITZ"), Some("/s/b.sock")).told_apart(&rec), ("the server at /s/a.sock".to_string(), "the server at /s/b.sock".to_string()), "one name, two servers");
+    }
+
+    /// A recorded server Herdr lists as stopped, or no longer lists, is
+    /// down; the fallback is the running default, else the one running
+    /// server, never a guess among several.
+    #[test]
+    fn a_recorded_server_herdr_lists_stopped_or_not_at_all_is_down() {
+        let id = |s: Option<&str>, k: Option<&str>| HerdrIdentity { session: s.map(Into::into), socket: k.map(Into::into) };
+        let srv = |n: &str, d: bool, r: bool, k: &str| Server { name: n.into(), default: d, running: r, socket: Some(k.into()) };
+        let servers = vec![srv("default", true, true, "/h/herdr.sock"), srv("work", false, true, "/h/sessions/work/herdr.sock"), srv("old", false, false, "/h/sessions/old/herdr.sock")];
+        assert!(!down(&id(Some("work"), Some("/h/sessions/work/herdr.sock")), &servers));
+        assert!(!down(&id(None, Some("/h/herdr.sock")), &servers), "the default server, by its socket");
+        assert!(!down(&id(Some("work"), None), &servers), "by name alone");
+        assert!(down(&id(Some("old"), None), &servers), "listed, stopped");
+        assert!(down(&id(Some("NIMITZ"), Some("/h/sessions/NIMITZ/herdr.sock")), &servers), "deleted: not listed");
+        assert!(!down(&id(None, None), &servers), "a record that names nothing");
+        // a doubt keeps the guard: a running entry by any field it names
+        assert!(!down(&id(Some("work"), Some("/h/sessions/old/herdr.sock")), &servers), "its name runs, though its socket is a stopped one's");
+        assert!(!down(&id(None, Some("/elsewhere/herdr.sock")), &servers), "a socket-only record is the default server, which runs");
+        // one socket, two spellings (a symlinked runtime dir)
+        let td = tempfile::tempdir().unwrap();
+        let real = td.path().join("real");
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("herdr.sock"), "").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&real, td.path().join("link")).unwrap();
+            let (r, l) = (real.join("herdr.sock").to_string_lossy().into_owned(), td.path().join("link").join("herdr.sock").to_string_lossy().into_owned());
+            assert!(same_socket(&r, &l));
+            assert!(!id(Some("work"), Some(&l)).other_than(&id(Some("work"), Some(&r))), "the same file is the same server");
+            let listed = vec![srv("work", false, true, &r)];
+            assert!(!down(&id(None, Some(&l)), &listed), "by its socket's file");
+            assert!(!down(&id(Some("x"), Some(&l)), &listed), "matched by the socket's file, though the name differs");
+        }
+        assert_eq!(fallback(&servers).map(|s| s.name.as_str()), Some("default"));
+        let named = vec![srv("work", false, true, "/w"), srv("old", false, false, "/o")];
+        assert_eq!(fallback(&named).map(|s| s.name.as_str()), Some("work"), "the one running server");
+        let two = vec![srv("a", false, true, "/a"), srv("b", false, true, "/b")];
+        assert_eq!(fallback(&two), None, "two named servers: no guess");
+        assert_eq!(servers[0].identity(), id(None, Some("/h/herdr.sock")));
+        assert_eq!(servers[1].identity(), id(Some("work"), Some("/h/sessions/work/herdr.sock")));
+        // the settings for a fallback: the recorded server's go
+        let v = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
+        let rec = v(&[("NIMITZ_MUX", "herdr"), ("NIMITZ_HERDR_SESSION", "NIMITZ"), ("NIMITZ_HERDR_SOCKET", "/h/sessions/NIMITZ/herdr.sock"), ("PATH", "/bin")]);
+        let to_default = mux_vars_for(&rec, Some(&servers[0]));
+        assert_eq!(to_default.get("NIMITZ_HERDR_SESSION"), None);
+        assert_eq!(to_default.get("NIMITZ_HERDR_SOCKET").map(String::as_str), Some("/h/herdr.sock"));
+        assert_eq!(to_default.get("PATH").map(String::as_str), Some("/bin"));
+        assert_eq!(mux_vars_for(&rec, Some(&servers[1])).get("NIMITZ_HERDR_SESSION").map(String::as_str), Some("work"));
+        assert_eq!(mux_vars_for(&rec, None).get("NIMITZ_MUX").map(String::as_str), Some("none"));
+        // who takes the server from the record
+        assert!(takes_record(&v(&[]), false), "a member without an explicit choice");
+        assert!(!takes_record(&v(&[("NIMITZ_MUX", "herdr")]), false), "an explicit one");
+        assert!(takes_record(&v(&[]), true), "the user outside Herdr");
+        assert!(!takes_record(&v(&[("HERDR_ENV", "1")]), true), "the user inside Herdr: the pane's own");
     }
 }

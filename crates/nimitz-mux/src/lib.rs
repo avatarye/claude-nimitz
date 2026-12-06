@@ -158,6 +158,12 @@ pub trait Mux {
     fn type_text(&self, pane: &PaneRef, text: &str) -> Result<(), MuxError>;
     fn layout(&self, plan: &LayoutPlan) -> Result<Vec<PaneRef>, MuxError>;
 
+    /// Does its server answer (one cheap read-only call)? None: this
+    /// adapter cannot say.
+    fn reachable(&self) -> Option<bool> {
+        None
+    }
+
     /// The pane of the tab `place` names (a `Place::Tab`, by its label in its
     /// workspace, loosely), if that tab is open: its shell pane (the first
     /// pane whose foreground is a shell), else its first pane. A tab can hold
@@ -526,19 +532,125 @@ pub fn herdr_session(vars: &std::collections::HashMap<String, String>) -> Option
 }
 
 /// `NIMITZ_HERDR_BIN` (checked as a path when it has a `/`, else searched on
-/// PATH under that name), else `herdr` on PATH.
+/// PATH under that name); else `herdr` on PATH; else the binary Herdr names
+/// in its own panes (`HERDR_BIN_PATH`); else where Herdr installs itself
+/// (`~/.local/bin`; on a Mac also Homebrew's `/opt/homebrew/bin` and
+/// `/usr/local/bin`). A process started outside Herdr (over ssh, by a
+/// service) often has a PATH without `~/.local/bin`: without the last step
+/// every herdr call failed there, and Admiralty's web GUI knew no pane.
 pub fn resolve_herdr_bin(vars: &std::collections::HashMap<String, String>) -> Option<String> {
-    let name = vars.get("NIMITZ_HERDR_BIN").map(String::as_str).unwrap_or("herdr");
+    let explicit = vars.get("NIMITZ_HERDR_BIN").filter(|n| !n.is_empty());
+    let name = explicit.map(String::as_str).unwrap_or("herdr");
     if name.contains('/') || name.contains(std::path::MAIN_SEPARATOR) {
         return executable(std::path::Path::new(name)).then(|| name.to_string());
     }
     let path = vars.get("PATH").map(String::as_str).unwrap_or("");
     let file = nimitz_core::os::exe_name(name);
-    std::env::split_paths(path)
-        .filter(|d| !d.as_os_str().is_empty())
-        .map(|d| d.join(&file))
-        .find(|p| executable(p))
-        .map(|p| p.to_string_lossy().into_owned())
+    let on_path = std::env::split_paths(path).filter(|d| !d.as_os_str().is_empty()).map(|d| d.join(&file)).find(|p| executable(p));
+    // (after PATH: an inherited HERDR_BIN_PATH may name an older herdr)
+    let herdrs_own = || vars.get("HERDR_BIN_PATH").filter(|b| !b.is_empty()).map(std::path::PathBuf::from).filter(|b| executable(b));
+    let installed = || {
+        let home = vars.get("HOME").filter(|h| !h.is_empty()).map(|h| std::path::Path::new(h).join(".local").join("bin"));
+        let mac = cfg!(target_os = "macos").then(|| [std::path::PathBuf::from("/opt/homebrew/bin"), std::path::PathBuf::from("/usr/local/bin")]).into_iter().flatten();
+        home.into_iter().chain(mac).map(|d| d.join(&file)).find(|p| executable(p))
+    };
+    on_path.or_else(|| explicit.is_none().then(|| herdrs_own().or_else(installed)).flatten()).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Herdr's servers (`herdr session list --json`, Herdr 0.9), or None when
+/// no herdr binary resolves or it cannot say (an older Herdr): unknown.
+pub fn herdr_servers(vars: &std::collections::HashMap<String, String>) -> Option<Vec<nimitz_core::active::Server>> {
+    let bin = resolve_herdr_bin(vars)?;
+    // (it speaks to no server: none of an inherited pane env goes with it)
+    let out = std::process::Command::new(&bin)
+        .args(["session", "list", "--json"])
+        .env_remove("HERDR_SESSION")
+        .env_remove("HERDR_SOCKET_PATH")
+        .env_remove("HERDR_CLIENT_SOCKET_PATH")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_servers(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_servers(text: &str) -> Option<Vec<nimitz_core::active::Server>> {
+    let v: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
+    let list = v.get("sessions")?.as_array()?;
+    Some(
+        list.iter()
+            .filter_map(|s| {
+                Some(nimitz_core::active::Server {
+                    name: s.get("name")?.as_str()?.to_string(),
+                    default: s.get("default").and_then(serde_json::Value::as_bool).unwrap_or(false),
+                    running: s.get("running").and_then(serde_json::Value::as_bool).unwrap_or(false),
+                    socket: s.get("socket_path").and_then(serde_json::Value::as_str).filter(|k| !k.is_empty()).map(String::from),
+                })
+            })
+            .collect(),
+    )
+}
+
+/// The Herdr server a command speaks to, with the record checked.
+#[derive(Clone, Debug, Default)]
+pub struct Resolved {
+    /// the multiplexer settings to `detect` with
+    pub vars: std::collections::HashMap<String, String>,
+    /// the server `active.json` records, when Herdr says it is down (stopped,
+    /// or its session deleted): the fleet's tabs died with it, so it is
+    /// no guard (R-29) and a pane-making restore rebuilds elsewhere
+    pub stale: Option<nimitz_core::active::HerdrIdentity>,
+    /// the running server used instead of a down recorded one, for a command
+    /// that takes its server from the record (a member's, or the user's
+    /// outside Herdr)
+    pub used: Option<nimitz_core::active::HerdrIdentity>,
+    /// one line that says so, when a fallback was taken or none was found
+    pub note: Option<String>,
+}
+
+/// The multiplexer settings for a command (`user`: the user's own, else a
+/// member's), as `active::user_mux_vars` / `member_mux_vars` make them,
+/// with the recorded Herdr server checked when it matters: only when the
+/// command takes its server from the record, or the caller runs in another
+/// Herdr session than the recorded one (where the R-29 guard would refuse).
+/// Then the recorded server is asked one cheap thing, by its own name
+/// (`Mux::reachable`); only when it does not answer does Herdr list its
+/// servers (`herdr_servers`), to tell a server that is down (stopped, or
+/// its session deleted) from one that failed otherwise. A recorded server
+/// that is down is stale: a command that took it from the record uses the
+/// running default server instead (else the one running server; else
+/// none). A record whose server answers, or a Herdr that cannot say,
+/// changes nothing.
+pub fn resolve(env: &nimitz_core::env::Env, vars: &std::collections::HashMap<String, String>, user: bool) -> Resolved {
+    use nimitz_core::active;
+    let base = if user { active::user_mux_vars(env, vars) } else { active::member_mux_vars(env, vars) };
+    let plain = Resolved { vars: base.clone(), ..Default::default() };
+    let Some(rec) = active::load(env).and_then(|a| a.herdr).filter(|h| h.session.is_some() || h.socket.is_some()) else { return plain };
+    let from_record = active::takes_record(vars, user);
+    let elsewhere = active::herdr_identity(vars).is_some_and(|now| now.other_than(&rec));
+    if !from_record && !elsewhere {
+        return plain;
+    }
+    let probe = active::mux_vars_for(vars, Some(&active::Server { name: rec.session.clone().unwrap_or_default(), default: rec.session.is_none(), running: true, socket: rec.socket.clone() }));
+    if detect(&probe).reachable() != Some(false) {
+        return plain;
+    }
+    let Some(servers) = herdr_servers(vars) else { return plain };
+    if !active::down(&rec, &servers) {
+        return plain;
+    }
+    if !from_record {
+        // the caller's own session runs; the recorded one is gone
+        return Resolved { stale: Some(rec), ..plain };
+    }
+    let fb = active::fallback(&servers);
+    let note = match fb {
+        Some(s) => format!("the Herdr server active.json records ({}) is not running; this uses {}", rec.label(), s.identity().label()),
+        None => format!("the Herdr server active.json records ({}) is not running, and no other Herdr server runs that nimitz can pick: no panes", rec.label()),
+    };
+    Resolved { vars: active::mux_vars_for(&base, fb), stale: Some(rec), used: fb.map(|s| s.identity()), note: Some(note) }
 }
 
 fn executable(p: &std::path::Path) -> bool {
@@ -555,6 +667,46 @@ fn executable(p: &std::path::Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// Off PATH (a process started over ssh), herdr is still found: the
+    /// binary Herdr names in its panes, else where Herdr installs itself.
+    #[cfg(unix)]
+    #[test]
+    fn herdr_is_found_off_path_where_herdr_installs_itself() {
+        use std::os::unix::fs::PermissionsExt;
+        let td = std::env::temp_dir().join(format!("nimitz-mux-herdr-bin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&td);
+        let home = td.join("home");
+        let bin = home.join(".local").join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let herdr = bin.join("herdr");
+        std::fs::write(&herdr, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&herdr, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let v = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<std::collections::HashMap<_, _>>();
+        let h = home.to_string_lossy().into_owned();
+        let want = Some(herdr.to_string_lossy().into_owned());
+        assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin"), ("HOME", &h)])), want, "~/.local/bin");
+        assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin"), ("HERDR_BIN_PATH", want.as_deref().unwrap())])), want, "Herdr's own pane names it");
+        // (a Mac with Homebrew's herdr finds that one)
+        if !cfg!(target_os = "macos") {
+            assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin")])), None, "no home, nothing on PATH");
+        }
+        // an explicit name stays the user's choice: no guessing past it
+        assert_eq!(super::resolve_herdr_bin(&v(&[("PATH", "/usr/bin:/bin"), ("HOME", &h), ("NIMITZ_HERDR_BIN", "herdr-dev")])), None);
+        let _ = std::fs::remove_dir_all(&td);
+    }
+
+    #[test]
+    fn herdr_session_list_reads_as_servers() {
+        // herdr 0.9.3 `session list --json`
+        let text = r#"{"sessions":[{"default":true,"name":"default","running":true,"session_dir":"/h","socket_path":"/h/herdr.sock"},{"default":false,"name":"old","running":false,"session_dir":"/h/sessions/old","socket_path":"/h/sessions/old/herdr.sock"}]}"#;
+        let s = super::parse_servers(text).unwrap();
+        assert_eq!(s.len(), 2);
+        assert!(s[0].default && s[0].running && s[0].socket.as_deref() == Some("/h/herdr.sock"));
+        assert!(!s[1].default && !s[1].running && s[1].name == "old");
+        assert_eq!(super::parse_servers("not json"), None);
+        assert_eq!(super::parse_servers(r#"{"other":1}"#), None);
+    }
+
     #[test]
     fn the_claude_version_is_read_from_either_install_path() {
         assert_eq!(claude_version_in("/home/u/.local/share/claude/versions/2.1.293").as_deref(), Some("2.1.293"));

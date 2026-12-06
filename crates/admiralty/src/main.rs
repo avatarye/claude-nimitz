@@ -139,7 +139,8 @@ fn main() -> ExitCode {
             let state = vars.get("ADMIRALTY_STATE").map(PathBuf::from).unwrap_or_else(|| env.state.join("admiralty-ui.json"));
             let v2 = vars.clone();
             // outside a Herdr pane, the Herdr server the user's commands recorded
-            let mux_vars = nimitz_core::active::user_mux_vars(&env, &vars);
+            // (a running one when that one is down: `nimitz_mux::resolve`)
+            let mux_vars = nimitz_mux::resolve(&env, &vars, true).vars;
             let ctx = Ctx { env, mux: nimitz_mux::detect(&mux_vars), live: true, exit_after_jump };
             (ctx, Some(state), Box::new(move || Box::new(CoreSource { first: true, ..CoreSource::detect(&v2) }) as Box<dyn DataSource>), None)
         }
@@ -149,6 +150,10 @@ fn main() -> ExitCode {
         }
     };
     let mut app = App::new(ctx, state_path, ascii);
+    // (live: actions follow the Herdr server the panes come from)
+    if app.ctx.live {
+        app.follow_herdr(vars.clone());
+    }
     // rows,cols the terminal never shows (0,0 in Herdr's overlay since 0.7.9)
     if let Some((r, c)) = vars.get("ADMIRALTY_INSET").and_then(|v| v.split_once(',')) {
         app.inset = (r.trim().parse().unwrap_or(0), c.trim().parse().unwrap_or(0));
@@ -235,7 +240,8 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
         live,
         mode: mode.to_string(),
         fixed_now,
-        mux_vars: nimitz_core::active::user_mux_vars(&user_env, vars),
+        // (resolved per action: `web::Config::mux_vars`)
+        mux_vars: vars.clone(),
         nimitz_version: version,
         usage_file: live.then(|| admiralty::usage::usage_path(&user_env)),
         transcripts: live,

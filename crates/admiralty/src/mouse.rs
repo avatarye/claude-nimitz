@@ -1,7 +1,8 @@
 //! The mouse. Drawing records what it put where (`Hits`, one per frame), and an
 //! event is read against that: no terminal here, and no behaviour of its own.
-//! A wheel notch and a double click are keys (`App::on_key`), a click on an
-//! entry sets what the arrow keys set; only the list's wheel, which keys cannot
+//! A wheel notch and a double click are keys (`App::on_key`; a double click
+//! on a member is a jump, never a fold), a click on an entry sets what the
+//! arrow keys set; only the list's wheel, which keys cannot
 //! do (the view moves, not the cursor), is new. A click never runs a plan:
 //! nothing on the confirm panel is hit-testable, and only `y` or `enter` run.
 
@@ -262,7 +263,16 @@ impl App {
             return None;
         }
         let spot = Spot::Row(self.rows[row].node.id.clone());
-        self.double(spot, now).then(|| self.on_key(key(KeyCode::Enter))).flatten()
+        if !self.double(spot, now) {
+            return None;
+        }
+        // a member or a stowaway: go to it (its pane, else `nimitz open`
+        // gives a member one), never a fold, which stays on the marker; a
+        // band: as enter
+        if matches!(self.rows[row].node.kind, crate::view::Kind::Member(_) | crate::view::Kind::Stowaway) {
+            return self.jump();
+        }
+        self.on_key(key(KeyCode::Enter))
     }
 
     fn click_popup(&mut self, at: Position, now: Instant) -> Option<Effect> {

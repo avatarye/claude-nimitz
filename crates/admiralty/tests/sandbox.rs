@@ -844,3 +844,56 @@ fn a_kb_look_that_hangs_never_holds_up_a_load() {
     }
     assert!(matches!(src.load().kb.get(&fleet), Some(Err(Miss::Absent(_)))));
 }
+
+/// A running Admiralty follows the Herdr server: when the record moves (a
+/// `muster --here` elsewhere, or a fallback build), the next refresh moves
+/// the multiplexer its actions use too, so a jump goes to the server the
+/// panes were read from.
+#[test]
+fn a_running_admiralty_follows_the_recorded_herdr_server_for_its_actions() {
+    let dir = tempfile::tempdir().unwrap();
+    let sb = dir.path().join("sb");
+    let bin = env!("CARGO_BIN_EXE_admiralty");
+    let ok = std::process::Command::new(bin).args(["sandbox", "create", "--herdr"]).arg(&sb).output().unwrap();
+    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+    let env = String::from_utf8_lossy(&std::process::Command::new(bin).args(["sandbox", "env"]).arg(&sb).output().unwrap().stdout).into_owned();
+    let mut vars: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for l in env.lines() {
+        let (k, v) = l.trim_start_matches("export ").split_once('=').unwrap();
+        vars.insert(k.into(), v.into());
+    }
+    let b = CoreSource::detect(&vars).load();
+    let (id, job) = b.snap.fleets.iter().flat_map(|f| std::iter::once(&f.admiral).chain(f.squadrons.iter().map(|q| &q.commodore))).find_map(|m| m.session.as_ref().and_then(|s| s.short_id.clone().map(|j| (m.id.clone(), j)))).expect("a lead with a job");
+    let world = sb.join("herdr").join("world.json");
+    let mut w: serde_json::Value = serde_json::from_slice(&std::fs::read(&world).unwrap()).unwrap();
+    let p = &mut w["panes"][0];
+    p.as_object_mut().unwrap().remove("agent_session");
+    p["agent"] = serde_json::json!("claude");
+    p["foreground"] = serde_json::json!(["/home/u/.local/share/claude/versions/2.1.293", "attach", job]);
+    let pane = p["pane_id"].as_str().unwrap().to_string();
+    std::fs::write(&world, serde_json::to_vec(&w).unwrap()).unwrap();
+    let state = std::path::PathBuf::from(&vars["NIMITZ_STATE"]);
+    std::fs::create_dir_all(&state).unwrap();
+    let record = |sock: &str| std::fs::write(state.join("active.json"), format!(r#"{{"version": 1, "at": 1.0, "herdr": {{"socket": "{sock}"}}, "members": {{}}}}"#)).unwrap();
+    record("/s/a.sock");
+    let mut outside = vars.clone();
+    outside.remove("NIMITZ_MUX");
+    outside.remove("HERDR_ENV");
+    // as main.rs builds it
+    let e = nimitz_core::env::Env::from_vars(&outside);
+    let mux = nimitz_mux::detect(&nimitz_mux::resolve(&e, &outside, true).vars);
+    let mut app = App::new(Ctx { env: e, mux, live: true, exit_after_jump: false }, None, true);
+    app.follow_herdr(outside.clone());
+    app.apply(CoreSource::detect(&outside).load());
+    // the record moves to another server
+    record("/s/b.sock");
+    app.apply(CoreSource::detect(&outside).load());
+    tab(&mut app, id.fleet());
+    goto(&mut app, &format!("M:{}", id.0));
+    let calls_file = sb.join("herdr").join("calls.jsonl");
+    let from = std::fs::read_to_string(&calls_file).unwrap_or_default().lines().count();
+    press(&mut app, KeyCode::Enter);
+    let calls: Vec<String> = std::fs::read_to_string(&calls_file).unwrap().lines().skip(from).map(String::from).collect();
+    assert!(calls.iter().any(|c| c.contains("focus") && c.contains(&pane)), "{}: {calls:?}", toast(&app));
+    assert!(calls.iter().filter(|c| c.contains("focus")).all(|c| c.contains("/s/b.sock")), "the jump went to the server the record names now: {calls:?}");
+}

@@ -140,16 +140,65 @@ pub struct CoreSource {
     /// each fleet's KB and when it was looked at (`KB_EVERY`), filled by
     /// one thread per look so a git that hangs never holds up a load
     pub kb: std::sync::Arc<std::sync::Mutex<KbLooks>>,
+    /// the env the multiplexer is resolved from, the recorded Herdr server
+    /// it was resolved against, and when (`recheck`)
+    pub herdr: Option<(HashMap<String, String>, Option<nimitz_core::active::HerdrIdentity>, std::time::Instant)>,
+    /// the multiplexer does not answer (`unreachable`): said on the
+    /// machine, else a jump or a click finds no pane and nothing says why
+    pub unreachable: Option<nimitz_core::Issue>,
 }
+
+/// How often a running Admiralty checks the Herdr server again: one that
+/// went down since, or a record a `muster` moved, is seen within this.
+pub const HERDR_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 impl CoreSource {
     pub fn detect(vars: &HashMap<String, String>) -> CoreSource {
         let env = nimitz_core::env::Env::from_vars(vars);
         // outside a Herdr pane, the Herdr server the user's commands recorded
-        // (`active::user_mux_vars`): Admiralty sees the leads' panes wherever it runs
-        let mux = nimitz_mux::detect(&nimitz_core::active::user_mux_vars(&env, vars));
-        CoreSource { env, cache: nimitz_core::snapshot::Cache::default(), mux, first: false, kb: Default::default() }
+        // (`active::user_mux_vars`; a running one when that one is down,
+        // `nimitz_mux::resolve`): Admiralty sees the leads' panes wherever it runs
+        let resolved = nimitz_mux::resolve(&env, vars, true);
+        let mux = nimitz_mux::detect(&resolved.vars);
+        let rec = nimitz_core::active::load(&env).and_then(|a| a.herdr);
+        let unreachable = unreachable(mux.as_ref(), &resolved);
+        CoreSource { env, cache: nimitz_core::snapshot::Cache::default(), mux, first: false, kb: Default::default(), herdr: Some((vars.clone(), rec, std::time::Instant::now())), unreachable }
     }
+
+    /// Resolve the Herdr server again when the record changed (a `muster`
+    /// moved it) or `HERDR_EVERY` passed (its server may have gone down):
+    /// Admiralty runs for days, and a server picked at its start can die.
+    fn recheck(&mut self) {
+        let Some((vars, rec, at)) = self.herdr.as_mut() else { return };
+        let now = nimitz_core::active::load(&self.env).and_then(|a| a.herdr);
+        if now == *rec && at.elapsed() < HERDR_EVERY {
+            return;
+        }
+        let resolved = nimitz_mux::resolve(&self.env, vars, true);
+        self.mux = nimitz_mux::detect(&resolved.vars);
+        *rec = now;
+        *at = std::time::Instant::now();
+        self.unreachable = unreachable(self.mux.as_ref(), &resolved);
+    }
+}
+
+/// The issue to show about the Herdr server: the recorded one is down
+/// (the resolver's note: which one Admiralty uses instead, or that none
+/// runs), else the one it uses does not answer (which herdr binary it
+/// tried, or that none was found), with what to do.
+fn unreachable(mux: &dyn Mux, resolved: &nimitz_mux::Resolved) -> Option<nimitz_core::Issue> {
+    if let Some(note) = &resolved.note {
+        return Some(nimitz_core::Issue { code: "mux.stale".into(), severity: nimitz_core::Severity::Warn, message: note.clone(), fix: Some("nimitz muster  # rebuilds the fleet's tabs where Herdr runs, and records that server".into()), id: None });
+    }
+    if mux.reachable() != Some(false) {
+        return None;
+    }
+    let vars = &resolved.vars;
+    let message = match nimitz_mux::resolve_herdr_bin(vars) {
+        Some(bin) => format!("Herdr does not answer ({bin}): no pane is known, so a jump or a click finds none"),
+        None => "no herdr binary was found (not on PATH, nor in ~/.local/bin): no pane is known, so a jump or a click finds none".to_string(),
+    };
+    Some(nimitz_core::Issue { code: "mux.unreachable".into(), severity: nimitz_core::Severity::Warn, message, fix: Some("start Herdr, or start Admiralty with herdr on PATH (or NIMITZ_HERDR_BIN=<path to herdr>)".into()), id: None })
 }
 
 /// Fold core's integrity check into the snapshot: each finding goes on the
@@ -193,6 +242,7 @@ impl DataSource for CoreSource {
             snap.compat_ok = true; // not known yet: no warning until it is
             return Bundle { snap, panes: self.mux.panes(), mux_name: self.mux.name().to_string(), mux_caps: self.mux.caps(), partial: true, kb: BTreeMap::new() };
         }
+        self.recheck();
         let mut snap = nimitz_core::snapshot::snapshot(&self.env, &mut self.cache);
         let mut found = nimitz_core::check::check(&self.env, &snap, None);
         for f in &snap.fleets {
@@ -201,6 +251,7 @@ impl DataSource for CoreSource {
             }
         }
         merge_check(&mut snap, found);
+        snap.issues.extend(self.unreachable.clone());
         let kb = self.kb_looks(&snap);
         Bundle {
             snap,

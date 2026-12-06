@@ -17,7 +17,7 @@ use crate::theme;
 use crate::view::{self, FleetState, Work};
 
 /// Bumped when a field changes meaning or goes away (the page checks it).
-pub const SCHEMA: u32 = 1;
+pub const MODEL_VERSION: u32 = 1;
 
 /// What the page needs besides the refresh.
 #[derive(Clone, Debug, Default)]
@@ -300,7 +300,7 @@ pub fn build(b: &Bundle, now: f64, meta: &Meta) -> Model {
     let fleets: Vec<FleetView> = snap.fleets.iter().map(|f| fleet_view(b, f, now, meta)).collect();
     let unassigned = snap.stowaways.iter().filter(|s| view::stowaway_tab(snap, s) == view::UNASSIGNED).map(|s| stow_view(b, s, now)).collect();
     Model {
-        schema: SCHEMA,
+        schema: MODEL_VERSION,
         taken_at: snap.taken_at,
         now,
         machine: snap.machine.clone(),
@@ -562,7 +562,7 @@ mod tests {
     #[test]
     fn every_fleet_rank_and_status_of_the_demo_is_there() {
         let m = demo_model();
-        assert_eq!(m.schema, SCHEMA);
+        assert_eq!(m.schema, MODEL_VERSION);
         assert_eq!(m.fleets.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), ["MAIN", "FORGE", "LAB"]);
         let all = members(&m);
         for rank in ["admiral", "commodore", "ship"] {

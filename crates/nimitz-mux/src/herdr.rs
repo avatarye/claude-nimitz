@@ -735,6 +735,10 @@ impl Mux for Herdr {
         Caps { open: true, focus: true, type_text: true, layout: true }
     }
 
+    fn reachable(&self) -> Option<bool> {
+        Some(self.run(&["workspace", "list"]).is_ok())
+    }
+
     /// Agent panes Herdr knows about; empty on any error (same as not inside Herdr).
     fn panes(&self) -> Vec<Pane> {
         let mut panes = self.run(&["agent", "list"]).map(|v| parse_panes(&v)).unwrap_or_default();

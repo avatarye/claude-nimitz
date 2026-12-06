@@ -1317,7 +1317,7 @@ fleet commands while testing.
 
 ### `tools/cc-validate`
 
-`tools/cc-validate [--plan] [--force]`, Unix only. Validates a new Claude Code in a
+`tools/cc-validate [--plan] [--force] [--check]`, Unix only. Validates a new Claude Code in a
 fresh worktree from `dev`:
 
 1. Compare `claude --version` with compat's `max`; not newer: done.
@@ -1333,7 +1333,12 @@ fresh worktree from `dev`:
    **push origin dev**, install, update the plugin, run `doctor`.
 
 A failure before the merge changes nothing; one after it leaves `dev` merged and
-pushed. Exit 0 pass, 1 failed, 2 checkout not ready, 130 ctrl-c. Report:
+pushed.
+
+`--check` validates a feature branch before its merge, in the worktree it is run
+from (a linked one too): the checkout must be clean, on any branch; every stage runs on its HEAD, whatever the tested max, and a pass
+changes nothing (no bump, merge, push or install). The release still runs the
+plain `cc-validate` on `dev`, which bumps the tested max. Exit 0 pass, 1 failed, 2 checkout not ready, 130 ctrl-c. Report:
 `~/.cache/nimitz-ci/<version>/report.md`.
 
 `bump` rewrites exactly four places, and each regex must match exactly once:

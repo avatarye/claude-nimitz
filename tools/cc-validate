@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cc-validate: validate nimitz against the installed Claude Code, on demand.
 
-    tools/cc-validate [--plan] [--force] [--claude VERSION]
+    tools/cc-validate [--plan] [--force] [--check] [--claude VERSION]
 
 Reads `claude --version` and docs/compat.toml's `max`. Equal (or older): the
 version is already tested, exit 0. Newer (or `--force`): checks the main
@@ -13,6 +13,11 @@ binary. On a pass it bumps the tested max, commits, merges into dev
 (--no-ff), pushes origin dev, installs nimitz and admiralty, updates the
 plugin if plugin/ changed and checks doctor. On a fail it changes nothing and
 writes a report under ~/.cache/nimitz-ci/<version>/.
+
+`--check` validates the current branch instead (a feature branch before
+its merge): the checkout must be clean, on any branch; every stage runs on
+its HEAD, whatever the tested max, and a pass changes nothing: no bump, no
+merge, no push, no install.
 
 `--claude VERSION` validates another installed build
 (~/.local/share/claude/versions/VERSION) without repointing the machine's
@@ -61,9 +66,9 @@ MARKERS = [
     ("copy text", "the 'started a copy as' notes", b"started a copy", rb"[\x20-\x7e]{0,40}started a copy[\x20-\x7e]{0,30}"),
     ("peer frame", "the cross-session message frame", b"<cross-session-message from=", rb"<cross-session-message from=[\x20-\x7e]{0,40}"),
     ("agents re-exec", "the attach client re-execs as `claude agents`", b'"cli_bg_attach",',
-     rb'"cli_bg_attach",[\x20-\x7e]{0,80}?args:\["agents"'),
+     rb'"cli_bg_attach",[\x20-\x7e]{0,160}?args:\["agents"'),
     ("messaging socket", "the inbox socket exported to hooks (CLAUDE_CODE_MESSAGING_SOCKET)",
-     b"process.env.CLAUDE_CODE_MESSAGING_SOCKET=", rb"process\.env\.CLAUDE_CODE_MESSAGING_SOCKET=[\w$]+"),
+     b"CLAUDE_CODE_MESSAGING_SOCKET", rb"process\.env\.CLAUDE_CODE_MESSAGING_SOCKET=[\w$]+|[\w$]+\.set\(\"CLAUDE_CODE_MESSAGING_SOCKET\",[\w$]+\)"),
     ("session socket", "the inbox socket a session file names (messagingSocketPath)", b"messagingSocketPath",
      rb"messagingSocketPath:[\w$.]{0,40}"),
 ]
@@ -74,13 +79,16 @@ MARKERS = [
 REVIEWED = {
     ("session socket", "2.1.328"): "written only once the inbox's auth key is published (or none is used): "
     "a session file without it names no inbox that listens; nimitz falls back to the hook's record and cc-socks",
+    ("agents re-exec", "2.1.337"): "still re-execs as `claude agents`, now through relaunchWithResume "
+    "(the code between the two grew past the old 80-character window)",
 }
 # Claude Code 2.1.330 dropped the `process.env.CLAUDE_CODE_MESSAGING_SOCKET=` assignment: the variable still
 # reaches the processes it starts (seen live under 2.1.332; e2e "inbox signal reaches an idle lead without a
 # pane" passed under 2.1.337), and nimitz reads the variable, never the assignment.
 for _v in ("2.1.330", "2.1.331", "2.1.332", "2.1.333", "2.1.337"):
-    REVIEWED[("messaging socket", _v)] = ("the assignment is gone; the variable still reaches hooks and tools "
-                                          "(seen under 2.1.332; the inbox e2e passes under 2.1.337)")
+    REVIEWED[("messaging socket", _v)] = ("the `process.env` assignment is gone (2.1.337 sets it through Claude Code's env "
+                                          "setter); the variable still reaches hooks and tools (seen under 2.1.332; the inbox "
+                                          "e2e, which asserts the hook's record, passes under 2.1.337)")
 
 # Hook payload fields nimitz reads (crates/nimitz-core/src/hook.rs), per event.
 PAYLOAD_FIELDS = {
@@ -327,6 +335,7 @@ class Cfg:
     e2e_base: Path
     force: bool = False
     plan: bool = False
+    check: bool = False
 
 
 @dataclass
@@ -423,6 +432,9 @@ class Run:
         if g("status", "--porcelain").out.strip():
             return ("has uncommitted changes", f"commit or stash them in {repo}, then run cc-validate again")
         br = g("symbolic-ref", "--short", "-q", "HEAD").out.strip()
+        if self.cfg.check:
+            # (any branch: its HEAD is what is validated, nothing is merged)
+            return None if br else ("is on a detached HEAD", f"git -C {repo} switch <branch>")
         if br != "dev":
             return (f"is on {br or 'a detached HEAD'}, not dev", f"git -C {repo} switch dev")
         if fetch:
@@ -509,13 +521,15 @@ class Run:
             shutil.rmtree(self.wt)
         g("worktree", "prune")
         g("branch", "-D", self.branch)
-        self.dev_sha = g("rev-parse", "dev").out.strip()
+        base = "HEAD" if self.cfg.check else "dev"
+        name = g("symbolic-ref", "--short", "-q", "HEAD").out.strip() if self.cfg.check else "dev"
+        self.dev_sha = g("rev-parse", base).out.strip()
         if not re.fullmatch(r"[0-9a-f]{40}", self.dev_sha):
-            return False, "cannot read dev", self.dev_sha
+            return False, f"cannot read {name}", self.dev_sha
         r = g("worktree", "add", "-q", "-b", self.branch, str(self.wt), self.dev_sha)
         if r.code != 0:
             return False, "git worktree add failed", r.out
-        return True, f"{self.branch} at dev {self.dev_sha[:7]}"
+        return True, f"{self.branch} at {name} {self.dev_sha[:7]}"
 
     def st_build(self):
         r = self.sh.run(["cargo", "build", "--workspace", "--all-targets"], cwd=self.wt,
@@ -881,10 +895,11 @@ class Run:
     def plan_lines(self, issue):
         h, v, t = self.cfg.home, self.version, self.tested
         prev = self.previous_binary() or "(no older binary)"
+        check = self.cfg.check
         rows = [
-            ("checkout", f"{tilde(self.cfg.repo, h)}: " + (f"{issue[0]}" if issue else "dev, clean, level with origin/dev (as of the last fetch)")),
+            ("checkout", f"{tilde(self.cfg.repo, h)}: " + (f"{issue[0]}" if issue else ("clean (--check: any branch)" if check else "dev, clean, level with origin/dev (as of the last fetch)"))),
             ("guard", "snapshot the live fleets (nimitz status --json)"),
-            ("worktree", f"ci/cc-{v} from dev at {tilde(self.cfg.cache / ('wt-' + v), h)}"),
+            ("worktree", f"ci/cc-{v} from {'its HEAD' if check else 'dev'} at {tilde(self.cfg.cache / ('wt-' + v), h)}"),
             ("build", "cargo build --workspace --all-targets"),
             ("unit", "cargo test --workspace" + (f" ({len(KNOWN_FAILURES)} known failure allowed)" if KNOWN_FAILURES else "")),
             ("e2e", f"NIMITZ_E2E=1 cargo test -p nimitz --test e2e, real Claude Code, {self.cheap_model()}"),
@@ -893,6 +908,8 @@ class Run:
             ("internals", f"{len(MARKERS)} markers vs {prev}"),
             ("guard", "compare with the snapshot"),
         ]
+        if check:
+            return rows, [("nothing", "--check: no bump, no merge, no push, no install")]
         bump = (f"compat.toml max, README range, 2 pinned tests: {t} -> {v}" if newer(v, t)
                 else f"nothing to bump: {v} is " + ("the tested max" if v == t else f"below the tested max {t}"))
         after = [("bump", bump)]
@@ -914,7 +931,7 @@ class Run:
         head = f"cc-validate  \u00b7  Claude Code {self.version} installed  \u00b7  tested up to {self.tested}"
         self.say(head)
         self.say()
-        if not newer(self.version, self.tested) and not cfg.force:
+        if not newer(self.version, self.tested) and not cfg.force and not cfg.check:
             low = self.compat_max(key="min")
             if newer(low, self.version):
                 self.say(f"[OK] nothing to validate: {self.version} is below the supported min {low} (nimitz refuses it; update Claude Code)")
@@ -947,7 +964,7 @@ class Run:
         if not self.lock:
             self.say(self.paint(f"[ERROR] another cc-validate is running ({tilde(cfg.cache / '.lock', cfg.home)})", False))
             return 1
-        self.stages.append(Stage("checkout", True, "dev, clean, level with origin/dev"))
+        self.stages.append(Stage("checkout", True, "clean; --check: its HEAD, nothing merged" if cfg.check else "dev, clean, level with origin/dev"))
         self.line(self.stages[-1])
         if self.report_dir.exists():
             for p in self.report_dir.iterdir():
@@ -981,6 +998,8 @@ class Run:
                 any(s.name == n and s.ok for s in self.stages) for n in ("unit", "e2e", "hooks", "formats", "internals"))
             if not passed:
                 return self.finish(False, "nothing changed")
+            if cfg.check:
+                return self.finish(True, f"Claude Code {self.version} passes on {self.dev_sha[:7]} (--check: nothing bumped, merged or pushed)")
             if newer(self.version, self.tested):
                 for name, fn in (("bump", self.st_bump), ("merge", self.st_merge), ("install", self.st_install), ("plugin", self.st_plugin)):
                     if self.stage(name, fn) is False:
@@ -1027,6 +1046,14 @@ class Run:
         return 1
 
 
+def this_checkout(start):
+    """The worktree `start` is in (a linked one too): what `--check` validates."""
+    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"[ERROR] {start} is not in a git checkout")
+    return Path(r.stdout.strip())
+
+
 def main_checkout(start):
     r = subprocess.run(["git", "-C", str(start), "rev-parse", "--path-format=absolute", "--git-common-dir"],
                        capture_output=True, text=True)
@@ -1039,6 +1066,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="cc-validate", description=__doc__.split("\n\n")[0])
     ap.add_argument("--plan", action="store_true", help="show what it will do; change nothing")
     ap.add_argument("--force", action="store_true", help="validate a version already tested")
+    ap.add_argument("--check", action="store_true", help="validate the current branch's HEAD; a pass changes nothing")
     ap.add_argument("--claude", metavar="VERSION", help="validate this installed build (~/.local/share/claude/versions/VERSION) instead of the `claude` on PATH")
     a = ap.parse_args(argv)
     home = Path(os.environ["HOME"])
@@ -1056,10 +1084,11 @@ def main(argv=None):
             link.unlink()
         link.symlink_to(build)
         env["PATH"] = f"{bindir}:{env['PATH']}"
-    cfg = Cfg(repo=main_checkout(Path(__file__).resolve().parent), home=home,
+    here = Path(__file__).resolve().parent
+    cfg = Cfg(repo=this_checkout(here) if a.check else main_checkout(here), home=home,
               cache=Path(os.environ.get("NIMITZ_CI_CACHE") or home / ".cache" / "nimitz-ci"),
               versions=home / ".local" / "share" / "claude" / "versions", claude_home=home / ".claude",
-              e2e_base=home / ".cache" / "nimitz-e2e", force=a.force, plan=a.plan)
+              e2e_base=home / ".cache" / "nimitz-e2e", force=a.force, plan=a.plan, check=a.check)
     return Run(cfg, Sh(env)).main()
 
 

@@ -1864,6 +1864,103 @@ fn r29b_a_look_from_another_herdr_session_keeps_the_record_and_the_guard() {
     assert_eq!(sb.active().unwrap()["herdr"]["session"], "work", "re-recorded here");
 }
 
+/// A jobs-only `start` asks Herdr nothing: with the recorded server down it
+/// plans and wakes, and Herdr's call log gets no line. A `restart` reads
+/// the shape only to reattach a relaunched member's pane; with Herdr down it
+/// relaunches and says the pane was not reattached, never a refusal.
+#[test]
+fn r29c_a_jobs_only_start_never_touches_herdr() {
+    let sb = Sb::new(true);
+    lay(&sb);
+    sb.herdr_world(|w| w["down"] = json!(["NIMITZ"]));
+    let dead = [("NIMITZ_HERDR_SESSION", "NIMITZ")];
+    let calls = || sb.calls().lines().count();
+    let before = calls();
+    let r = raw(&sb.vars, &["start", "MAIN/ARGOS/STOPPED", "--plan"], &dead);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(!r.out.contains("mux.failed"), "{}", r.out);
+    let r = raw(&sb.vars, &["start", "MAIN/ARGOS/STOPPED", "--yes"], &dead);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert_eq!(calls(), before, "no herdr call:\n{}", sb.calls().lines().skip(before).collect::<Vec<_>>().join("\n"));
+    assert!(sb.live("MAIN/ARGOS/STOPPED"));
+    // a member's start (its server from the record, which is down): nothing asked either
+    sb.write_active(|a| a["herdr"] = json!({"session": "NIMITZ", "socket": "/s/nimitz.sock"}));
+    sb.herdr_world(|w| w["sessions"] = json!([{"name": "default", "default": true, "running": true, "socket_path": "/s/default.sock"}]));
+    let mut member = sb.vars.clone();
+    member.remove("NIMITZ_MUX");
+    sb.ok(&["stop", "MAIN/ARGOS/STOPPED", "--yes"]);
+    let before = calls();
+    let r = raw(&member, &["start", "MAIN/ARGOS/STOPPED", "--yes"], &[("NIMITZ_ID", "MAIN"), ("NIMITZ_ROLE", "admiral")]);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert_eq!(calls(), before, "a member's start asks Herdr nothing:\n{}", sb.calls().lines().skip(before).collect::<Vec<_>>().join("\n"));
+    // a relaunch wants the shape for its pane; Herdr down is a note
+    let r = raw(&sb.vars, &["restart", "MAIN/ARGOS/CLEAN", "--yes"], &dead);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("(mux.failed)") && r.out.contains("not reattached"), "{}", r.out);
+}
+
+/// The recorded Herdr server is gone (its session deleted, as the user's
+/// `NIMITZ` was). A member's command (it takes the server from the record)
+/// falls back to the running default server: `status` says so and moves
+/// nothing; `muster` rebuilds the fleet's tabs there, creating the
+/// workspaces and tabs, and records that server. The user inside a running
+/// session gets no `mux.other` refusal for a record whose server is down.
+#[test]
+fn r29d_a_stale_herdr_record_falls_back_to_a_running_server() {
+    let sb = Sb::new(true);
+    lay(&sb);
+    sb.write_active(|a| a["herdr"] = json!({"session": "NIMITZ", "socket": "/s/nimitz.sock"}));
+    sb.herdr_world(|w| {
+        w["down"] = json!(["NIMITZ", "/s/nimitz.sock"]);
+        w["sessions"] = json!([{"name": "default", "default": true, "running": true, "socket_path": "/s/default.sock"},
+                               {"name": "work", "default": false, "running": true, "socket_path": "/s/work.sock"}]);
+        // the running server shows nothing of the fleet
+        for k in ["workspaces", "tabs", "panes"] {
+            w[k] = json!([]);
+        }
+    });
+    // a member's command: no explicit multiplexer, so the server comes from the record
+    let mut member = sb.vars.clone();
+    member.remove("NIMITZ_MUX");
+    let as_admiral = [("NIMITZ_ID", "MAIN"), ("NIMITZ_ROLE", "admiral")];
+    let r = raw(&member, &["status"], &as_admiral);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("(mux.stale)") && r.out.contains("session NIMITZ") && r.out.contains("is not running"), "{}", r.out);
+    assert_eq!(sb.active().unwrap()["herdr"]["session"], "NIMITZ", "a look moves nothing");
+    let r = raw(&member, &["muster", "MAIN/...", "--plan"], &as_admiral);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(!r.out.contains("mux.failed") && r.out.contains("(mux.stale)"), "{}", r.out);
+    let mark = sb.calls().lines().count();
+    let r = raw(&member, &["muster", "MAIN/...", "--yes"], &as_admiral);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(!sb.workspaces("MAIN").is_empty(), "the fleet's workspace is made in the running server: {}", sb.world());
+    let calls = sb.calls();
+    let creates: Vec<&str> = calls.lines().skip(mark).filter(|l| l.contains("\"create\"")).collect();
+    assert!(!creates.is_empty() && creates.iter().all(|l| l.contains("/s/default.sock") && !l.contains("NIMITZ")), "{creates:?}");
+    let herdr = sb.active().unwrap()["herdr"].clone();
+    assert_eq!(herdr, json!({"socket": "/s/default.sock"}), "the build records the server it used");
+    // the user in another running session: a record whose server is down guards nothing
+    sb.write_active(|a| a["herdr"] = json!({"session": "NIMITZ", "socket": "/s/nimitz.sock"}));
+    let r = raw(&sb.vars, &["muster", "MAIN/...", "--plan"], &[("HERDR_SESSION", "work"), ("HERDR_SOCKET_PATH", "/s/work.sock")]);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(!r.out.contains("(mux.other)") && r.out.contains("(mux.stale)"), "{}", r.out);
+    // no Herdr server runs at all: a member's muster runs the jobs alone and says so
+    sb.herdr_world(|w| w["sessions"] = json!([{"name": "default", "default": true, "running": false, "socket_path": "/s/default.sock"}]));
+    let r = raw(&member, &["muster", "MAIN/...", "--plan"], &as_admiral);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("(mux.none)") && r.out.contains("(mux.stale)") && r.out.contains("no other Herdr server runs"), "{}", r.out);
+    sb.herdr_world(|w| w["sessions"] = json!([{"name": "default", "default": true, "running": true, "socket_path": "/s/default.sock"},
+                                              {"name": "work", "default": false, "running": true, "socket_path": "/s/work.sock"}]));
+    // while the recorded server runs, the guard stands
+    sb.herdr_world(|w| {
+        w["down"] = json!([]);
+        w["sessions"].as_array_mut().unwrap().push(json!({"name": "NIMITZ", "default": false, "running": true, "socket_path": "/s/nimitz.sock"}));
+    });
+    let r = raw(&sb.vars, &["muster", "MAIN/...", "--plan"], &[("HERDR_SESSION", "work"), ("HERDR_SOCKET_PATH", "/s/work.sock")]);
+    assert_eq!(r.code, 1, "{}", r.out);
+    assert!(r.out.contains("(mux.other)"), "{}", r.out);
+}
+
 #[test]
 fn r30_a_missing_folder_refuses_the_member_with_the_fix() {
     let sb = Sb::new(true);

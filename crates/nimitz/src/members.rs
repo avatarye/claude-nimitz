@@ -120,7 +120,11 @@ pub fn status(ctx: &Ctx) -> Result<i32, String> {
     }
     // run from another Herdr session than the recorded one: the panes shown
     // are this session's, and the record stays (`record_active`, issue #6)
-    let away = {
+    // a recorded server that is down (`Ctx::herdr`): its tabs went with it
+    let away = if let Some(rec) = ctx.herdr().stale.as_ref() {
+        let msg = ctx.herdr().note.clone().unwrap_or_else(|| format!("the Herdr server active.json records ({}) is not running: the fleet's tabs went with it", rec.label()));
+        Some(Issue { code: "mux.stale".into(), severity: Severity::Info, message: msg, fix: Some("nimitz muster  # rebuilds the fleet's tabs where Herdr runs, and records that server".into()), id: None })
+    } else {
         let now = nimitz_core::active::herdr_identity(&ctx.vars);
         let set = nimitz_core::active::load(&ctx.env);
         nimitz_core::active::elsewhere(set.as_ref(), now.as_ref()).map(|rec| {
@@ -129,7 +133,7 @@ pub fn status(ctx: &Ctx) -> Result<i32, String> {
             Issue { code: "mux.other".into(), severity: Severity::Warn, message: msg, fix: None, id: None }
         })
     };
-    crate::restore::record_active(ctx, &snap, mux.as_ref(), shape.as_ref(), false);
+    crate::restore::record_active(ctx, &snap, mux.as_ref(), shape.as_ref().map(crate::restore::Look::Shape).unwrap_or(crate::restore::Look::Skip), false);
     let shown = |id: &Id| all || nimitz_core::paths::covered(&paths, id);
     if !all {
         // (a fleet keeps its admiral, a squadron its commodore: the shape's own;
@@ -1111,7 +1115,7 @@ pub fn close(ctx: &Ctx) -> Result<i32, String> {
                     }
                 }
             }
-            crate::restore::record_active(ctx, &ctx.snap(), mux.as_ref(), None, false);
+            crate::restore::record_active(ctx, &ctx.snap(), mux.as_ref(), crate::restore::Look::Read, false);
             Ok(code)
         }
     }

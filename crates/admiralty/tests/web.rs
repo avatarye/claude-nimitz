@@ -195,3 +195,144 @@ fn quick_slots_written_for_the_page_keep_the_rest_of_the_tui_state() {
     assert_eq!(admiralty::app::read_quick(&p).unwrap().get("0").map(String::as_str), Some("MAIN/ARGOS/BOLT"));
     assert!(admiralty::app::write_quick(&p, 'x', None).is_err());
 }
+
+/// The page's script, as the browser runs it (the one `<script>` block).
+fn page_script() -> &'static str {
+    let page = web::INDEX_HTML;
+    let start = page.find("<script>").expect("a script") + "<script>".len();
+    &page[start..start + page[start..].find("</script>").expect("its end")]
+}
+
+/// A function's body in the page's script, up to the next top-level `function`.
+fn js_fn<'a>(js: &'a str, name: &str) -> &'a str {
+    let at = js.find(&format!("function {name}(")).unwrap_or_else(|| panic!("no function {name}"));
+    let rest = &js[at..];
+    &rest[..rest[1..].find("\nfunction ").map(|i| i + 1).unwrap_or(rest.len())]
+}
+
+/// A click on a member's box goes to the member, as the TUI's double click
+/// does: its pane, else `nimitz open`; it never folds (only the badge does).
+/// A web Admiralty that knew no pane folded every crewed ship it was
+/// clicked on.
+#[test]
+fn a_click_on_a_members_box_goes_to_it_and_never_folds() {
+    let js = page_script();
+    let click = js.find("a click on the box goes to the member").expect("the row click");
+    let line = &js[click..click + js[click..].find('\n').unwrap() + 200];
+    assert!(line.contains("goMember(n.d)") && !line.contains("keyEnter()"), "{line}");
+    let go = js_fn(js, "goMember");
+    assert!(go.contains("jumpTo(d)") && go.contains("'open'"), "{go}");
+    assert!(!go.contains("fold"), "no fold in a click: {go}");
+    // the badge still folds
+    assert!(js.contains("case'fold':"), "the badge's fold");
+}
+
+/// The page's script parses (node, when it is installed).
+#[test]
+fn the_page_script_parses() {
+    let Ok(dir) = tempfile::tempdir() else { return };
+    let f = dir.path().join("page.js");
+    std::fs::write(&f, page_script()).unwrap();
+    match std::process::Command::new("node").arg("--check").arg(&f).output() {
+        Ok(o) => assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr)),
+        Err(_) => eprintln!("node is not installed: the parse is not checked"),
+    }
+}
+
+/// A web Admiralty started over ssh, as the user's was: no Herdr env, a PATH
+/// without `~/.local/bin` (where Herdr installs itself), and active.json
+/// naming a Herdr session that is gone. It still finds the panes in the
+/// running default server, and a jump focuses one there. (The real binary,
+/// in a child with that env alone; `ACTO_HOME` empty, so no Acto is spoken to.)
+#[cfg(unix)]
+#[test]
+fn a_web_admiralty_started_over_ssh_finds_the_panes_and_jumps() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let sb = dir.path().join("sb");
+    let bin = env!("CARGO_BIN_EXE_admiralty");
+    let ok = std::process::Command::new(bin).args(["sandbox", "create", "--herdr"]).arg(&sb).output().unwrap();
+    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+    let env = String::from_utf8_lossy(&std::process::Command::new(bin).args(["sandbox", "env"]).arg(&sb).output().unwrap().stdout).into_owned();
+    let mut vars: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for l in env.lines() {
+        let (k, v) = l.trim_start_matches("export ").split_once('=').unwrap();
+        vars.insert(k.into(), v.into());
+    }
+    // a lead's attach pane in the running server's world
+    let b = admiralty::data::CoreSource::detect(&vars).load();
+    let (id, job) = b.snap.fleets.iter().flat_map(|f| std::iter::once(&f.admiral).chain(f.squadrons.iter().map(|q| &q.commodore))).find_map(|m| m.session.as_ref().and_then(|s| s.short_id.clone().map(|j| (m.id.clone(), j)))).expect("a lead with a job");
+    let world = sb.join("herdr").join("world.json");
+    let mut w: serde_json::Value = serde_json::from_slice(&std::fs::read(&world).unwrap()).unwrap();
+    let p = &mut w["panes"][0];
+    p.as_object_mut().unwrap().remove("agent_session");
+    p["agent"] = serde_json::json!("claude");
+    p["foreground"] = serde_json::json!(["/home/u/.local/share/claude/versions/2.1.293", "attach", job]);
+    let pane = p["pane_id"].as_str().unwrap().to_string();
+    w["down"] = serde_json::json!(["NIMITZ", "/s/nimitz.sock"]);
+    w["sessions"] = serde_json::json!([{"name": "default", "default": true, "running": true, "socket_path": "/s/default.sock"}]);
+    std::fs::write(&world, serde_json::to_vec(&w).unwrap()).unwrap();
+    let state = std::path::PathBuf::from(&vars["NIMITZ_STATE"]);
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join("active.json"), r#"{"version": 1, "at": 1.0, "herdr": {"session": "NIMITZ", "socket": "/s/nimitz.sock"}, "members": {}}"#).unwrap();
+    // the ssh session's env: herdr only in ~/.local/bin
+    let mut ssh = vars.clone();
+    for k in ["NIMITZ_MUX", "HERDR_ENV", "NIMITZ_HERDR_BIN"] {
+        ssh.remove(k);
+    }
+    ssh.insert("PATH".into(), "/usr/bin:/bin".into());
+    ssh.insert("ACTO_HOME".into(), dir.path().join("no-acto").to_string_lossy().into_owned());
+    let local = std::path::Path::new(&ssh["HOME"]).join(".local").join("bin");
+    std::fs::create_dir_all(&local).unwrap();
+    std::fs::copy(sb.join("bin").join("herdr"), local.join("herdr")).unwrap();
+    std::fs::set_permissions(local.join("herdr"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut child = std::process::Command::new(bin)
+        .args(["serve", "--port", "0", "--token", "t0k3n", "--interval", "0.5"])
+        .env_clear()
+        .envs(&ssh)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let disc = std::path::Path::new(&ssh["NIMITZ_HOME"]).join("admiralty-web.json");
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    let port = loop {
+        if let Some(p) = std::fs::read(&disc).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).and_then(|v| v["port"].as_u64()) {
+            break p as u16;
+        }
+        assert!(std::time::Instant::now() < until, "no discovery file");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let host = format!("127.0.0.1:{port}");
+    let auth = [("X-Admiralty-Token", "t0k3n")];
+    fn pane_of(v: &serde_json::Value, id: &str) -> Option<String> {
+        match v {
+            // (a member: the fleet's own object has its id too)
+            serde_json::Value::Object(o) if o.get("id").and_then(|x| x.as_str()) == Some(id) && o.contains_key("rank") => o.get("pane").and_then(|p| p.as_str()).map(String::from),
+            serde_json::Value::Object(o) => o.values().find_map(|x| pane_of(x, id)),
+            serde_json::Value::Array(a) => a.iter().find_map(|x| pane_of(x, id)),
+            _ => None,
+        }
+    }
+    let seen = loop {
+        let (code, body) = http(port, "GET", "/api/model", &host, &auth, "");
+        let got = (code == 200).then(|| serde_json::from_str::<serde_json::Value>(&body).ok()).flatten().and_then(|m| pane_of(&m, &id.0));
+        if got.is_some() || std::time::Instant::now() > until {
+            break got;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    let calls_file = sb.join("herdr").join("calls.jsonl");
+    let mark = std::fs::read_to_string(&calls_file).unwrap_or_default().lines().count();
+    let (code, body) = http(port, "POST", "/api/jump", &host, &auth, &serde_json::json!({"member": id.0}).to_string());
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(seen.as_deref(), Some(pane.as_str()), "{id}'s pane, read from the running default server");
+    assert_eq!(code, 200, "{body}");
+    assert!(body.contains(&pane), "{body}");
+    let calls: Vec<String> = std::fs::read_to_string(&calls_file).unwrap().lines().skip(mark).map(String::from).collect();
+    assert!(calls.iter().any(|c| c.contains("focus") && c.contains(&pane) && c.contains("/s/default.sock")), "the focus went to the running server: {calls:?}");
+    // the dead one is only asked whether it answers (`workspace list`, by its own name)
+    assert!(calls.iter().filter(|c| c.contains("NIMITZ") || c.contains("nimitz.sock")).all(|c| c.contains("\"workspace\",\"list\"")), "only the check spoke to the dead one: {calls:?}");
+}

@@ -283,6 +283,9 @@ pub struct App {
     /// watch.sh); nothing is drawn there
     pub inset: (u16, u16),
     pub ctx: Ctx,
+    /// the env `ctx.mux` is resolved from, the recorded Herdr server it was
+    /// resolved against, and when (`follow_herdr`): live Admiralty only
+    pub herdr_follow: Option<(HashMap<String, String>, Option<nimitz_core::active::HerdrIdentity>, Instant)>,
     pub bundle: Option<Bundle>,
     pub rows: Vec<Row>,
     pub cursor: usize,
@@ -472,6 +475,7 @@ impl App {
     pub fn new(ctx: Ctx, state_path: Option<PathBuf>, ascii: bool) -> App {
         let mut app = App {
             ctx,
+            herdr_follow: None,
             bundle: None,
             anim: true,
             anim_live: false,
@@ -658,7 +662,28 @@ impl App {
     // ---------------------------------------------------------------- data
 
     /// Take a refresh: match panes to members, mark blocked panes as needing you.
+    /// Keep the multiplexer actions go through (a jump, an open, a typed
+    /// line) on the Herdr server the panes are read from: resolved again
+    /// from `vars` when the record changes or `HERDR_EVERY` passed, as the
+    /// data source does (`CoreSource::recheck`).
+    pub fn follow_herdr(&mut self, vars: HashMap<String, String>) {
+        let rec = nimitz_core::active::load(&self.ctx.env).and_then(|a| a.herdr);
+        self.herdr_follow = Some((vars, rec, Instant::now()));
+    }
+
+    fn recheck_herdr(&mut self) {
+        let Some((vars, rec, at)) = self.herdr_follow.as_mut() else { return };
+        let now = nimitz_core::active::load(&self.ctx.env).and_then(|a| a.herdr);
+        if now == *rec && at.elapsed() < crate::data::HERDR_EVERY {
+            return;
+        }
+        self.ctx.mux = nimitz_mux::detect(&nimitz_mux::resolve(&self.ctx.env, vars, true).vars);
+        *rec = now;
+        *at = Instant::now();
+    }
+
     pub fn apply(&mut self, mut b: Bundle) {
+        self.recheck_herdr();
         crate::data::mark_panes(&mut b);
         // a squadron that got worse since the last full look (a warning, an
         // error or needs you; idle to busy is just work): its bar pulses once.
@@ -1408,7 +1433,7 @@ impl App {
     }
 
     /// `enter` on a row with a pane: focus it.
-    fn jump(&mut self) -> Option<Effect> {
+    pub(crate) fn jump(&mut self) -> Option<Effect> {
         let r = self.current()?.clone();
         let b = self.bundle.as_ref()?;
         match actions::jump_target(b.mux_caps, r.node.pane_id.as_deref(), &b.panes) {

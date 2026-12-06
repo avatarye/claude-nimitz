@@ -73,6 +73,14 @@ pub fn seen_in(env: &nimitz_core::env::Env, sh: &nimitz_mux::Shape) -> active::S
     active::Seen { shown, empty_panes }
 }
 
+/// What `record_active` knows of the panes: a shape just read, a shape to
+/// read now, or none (a jobs-only run asks Herdr nothing).
+pub enum Look<'a> {
+    Shape(&'a nimitz_mux::Shape),
+    Read,
+    Skip,
+}
+
 /// Record the active set from `snap` and the mux (`active.json`). Never
 /// fails a command; a set that did not change is not written.
 ///
@@ -82,23 +90,26 @@ pub fn seen_in(env: &nimitz_core::env::Env, sh: &nimitz_mux::Shape) -> active::S
 /// `close`, a jobs-only `start`) sees that session's panes, not the fleet's:
 /// it keeps the recorded server and the places, else it would disarm the
 /// guard for the next `muster` (issue #6). The members' liveness is still
-/// recorded.
-pub fn record_active(ctx: &Ctx, snap: &Snapshot, mux: &dyn Mux, shape: Option<&nimitz_mux::Shape>, builds: bool) {
+/// recorded. A recorded server that is down (`Ctx::herdr`'s `stale`) moves
+/// only with a build too: then to the server the build used (the caller's,
+/// or the running one a member's command fell back to).
+pub fn record_active(ctx: &Ctx, snap: &Snapshot, mux: &dyn Mux, look: Look, builds: bool) {
     let read;
-    let shape = match shape {
-        Some(s) => Some(s),
-        None if mux.caps().open => {
+    let shape = match look {
+        Look::Shape(s) => Some(s),
+        Look::Read if mux.caps().open => {
             // (with the foregrounds: an attach just typed is not yet an agent to Herdr)
             read = mux.shape(true).ok();
             read.as_ref()
         }
-        None => None,
+        Look::Read | Look::Skip => None,
     };
     // (loaded after the shape read, as close to the write as it can be: a
     // hook's note in between is not lost)
     let prev = active::load(&ctx.env);
-    let mut herdr = active::herdr_identity(&ctx.vars);
-    let away = !builds && active::elsewhere(prev.as_ref(), herdr.as_ref()).is_some();
+    let mut herdr = if builds { ctx.herdr_identity() } else { active::herdr_identity(&ctx.vars) };
+    let stale = !matches!(look, Look::Skip) && ctx.herdr().stale.is_some();
+    let away = !builds && (stale || active::elsewhere(prev.as_ref(), herdr.as_ref()).is_some());
     let seen = shape.filter(|_| !away).map(|s| seen_in(&ctx.env, s));
     if away {
         herdr = None;
@@ -151,29 +162,67 @@ fn run_engine(ctx: &Ctx, paths: &[nimitz_core::paths::Path], start: bool, opts: 
     let fleets: Vec<String> = snap.fleets.iter().filter(|f| f.members().any(|m| nimitz_core::paths::covered(paths, &m.id))).map(|f| f.id.0.clone()).collect();
     let mine = |f: &nimitz_core::Fleet| fleets.contains(&f.id.0);
     let named = paths.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" ");
-    let mux = ctx.mux();
+    let verb = if start { "start" } else if opts.shape_only { "layout" } else { "muster" };
+    // A pane-making run reads the shape first, from the server checked
+    // against the record (`Ctx::herdr`: a recorded server that is down is
+    // stale, and a member's command falls back to a running one). A
+    // jobs-only run (`start`, `restart`) asks Herdr nothing up front: it
+    // reads the shape only to reattach the pane of a member it relaunches.
+    let up_front = !opts.jobs_only;
+    // (a check this command made already, as `muster` does to choose
+    // jobs-only, is used as it is: it costs nothing more)
+    let mut mux = if up_front || ctx.herdr_checked().is_some() { ctx.mux() } else { ctx.mux_unchecked() };
     let has_mux = mux.caps().open;
-    let (shape, raw) = if has_mux && (!opts.jobs_only || opts.keep_panes) {
+    let (mut shape, mut raw) = (rs::Shape::default(), None);
+    if up_front && has_mux {
         match shape_of(mux.as_ref(), true) {
-            Ok((s, r)) => (s, Some(r)),
+            Ok((s, r)) => (shape, raw) = (s, Some(r)),
             Err(e) => {
-                let verb = if start { "start" } else if opts.shape_only { "layout" } else { "muster" };
                 // a server taken from the record (outside Herdr) says which, and what works
                 let fix = active::recorded_server_fix(&ctx.env, &ctx.vars).map(|f| format!("{f}; or nimitz start {named}  # the jobs, no panes"));
                 let plan = Plan { summary: format!("{verb} {named}"), refusals: vec![refusal("mux.failed", format!("cannot read the Herdr shape ({e}); nothing is typed into panes nimitz cannot see"), fix, None)], ..Default::default() };
                 return finish(ctx, &plan);
             }
         }
-    } else {
-        (rs::Shape::default(), None)
-    };
+    }
     let act = active::load(&ctx.env);
+    // a recorded server that is down guards nothing: its tabs went with it
+    let stale = up_front && ctx.herdr().stale.is_some();
+    let act_plan = act.clone().map(|mut a| {
+        if stale {
+            a.herdr = None;
+        }
+        a
+    });
     let herdr = active::herdr_identity(&ctx.vars);
-    let mut rp = if start {
-        rs::plan_start(&ctx.env, &snap, &shape, act.as_ref(), herdr.as_ref(), has_mux, paths, opts, &ctx.caller)
-    } else {
-        rs::plan(&ctx.env, &snap, &shape, act.as_ref(), herdr.as_ref(), has_mux, paths, opts, &ctx.caller)
+    let plan_with = |shape: &rs::Shape, has_mux: bool| {
+        if start {
+            rs::plan_start(&ctx.env, &snap, shape, act_plan.as_ref(), herdr.as_ref(), has_mux, paths, opts, &ctx.caller)
+        } else {
+            rs::plan(&ctx.env, &snap, shape, act_plan.as_ref(), herdr.as_ref(), has_mux, paths, opts, &ctx.caller)
+        }
     };
+    let mut rp = plan_with(&shape, has_mux);
+    if opts.jobs_only && opts.keep_panes && has_mux && rp.steps.iter().any(|s| matches!(s, rs::RestoreStep::Relaunch { .. })) {
+        // the relaunch reattaches the pane its old attach showed: the shape now
+        mux = ctx.mux();
+        match mux.caps().open.then(|| shape_of(mux.as_ref(), true)) {
+            Some(Ok((s, r))) => {
+                (shape, raw) = (s, Some(r));
+                rp = plan_with(&shape, true);
+            }
+            Some(Err(e)) => rp.plan.warnings.push(Issue { code: "mux.failed".into(), severity: Severity::Info, message: format!("cannot read the Herdr shape ({e}): a relaunched member's pane is not reattached"), fix: Some("nimitz open <id>  # a pane, once Herdr runs".into()), id: None }),
+            None => {}
+        }
+    }
+    // (only from a check already made, or one a pane-making run makes: a
+    // jobs-only start asks Herdr nothing)
+    let note = if up_front || raw.is_some() { ctx.herdr().note.clone() } else { ctx.herdr_checked().and_then(|r| r.note.clone()) };
+    if let Some(n) = note {
+        rp.plan.warnings.push(Issue { code: "mux.stale".into(), severity: Severity::Info, message: n, fix: None, id: None });
+    } else if stale {
+        rp.plan.warnings.push(Issue { code: "mux.stale".into(), severity: Severity::Info, message: format!("the Herdr server active.json records ({}) is not running: the fleet's tabs went with it, and this {verb} rebuilds them here", ctx.herdr().stale.as_ref().map(|h| h.label()).unwrap_or_default()), fix: None, id: None });
+    }
     for r in rp.plan.refusals.iter_mut().filter(|r| r.code == "mux.none" && !opts.pane) {
         r.fix = Some(format!("{}; or `nimitz start {named}` to wake the jobs without tabs", nimitz_mux::missing_mux_fix(&ctx.vars)));
     }
@@ -196,7 +245,7 @@ fn run_engine(ctx: &Ctx, paths: &[nimitz_core::paths::Path], start: bool, opts: 
             out::json(&Outcome { ran: vec![], verified: code == 0, issues: rp.plan.warnings.iter().filter(|i| i.severity == Severity::Error).cloned().collect() });
         }
         if let Some(r) = raw.as_ref() {
-            record_active(ctx, &snap, mux.as_ref(), Some(r), builds_here(ctx, &opts));
+            record_active(ctx, &snap, mux.as_ref(), Look::Shape(r), builds_here(ctx, &opts));
         }
         return code.max(self_last(ctx, &rp, true));
     }
@@ -221,8 +270,9 @@ fn run_engine(ctx: &Ctx, paths: &[nimitz_core::paths::Path], start: bool, opts: 
     if out::json_mode() {
         out::json(&Outcome { ran: outcome.ran.clone(), verified: code == 0, issues: outcome.issues.iter().chain(late.iter()).cloned().collect() });
     }
+    // (a run that read no shape reads none now: a jobs-only start never asks Herdr)
     let raw_after = raw.as_ref().and_then(|_| shape_of(mux.as_ref(), true).ok()).map(|(_, r)| r);
-    record_active(ctx, &after, mux.as_ref(), raw_after.as_ref(), builds_here(ctx, &opts));
+    record_active(ctx, &after, mux.as_ref(), raw_after.as_ref().map(Look::Shape).unwrap_or(Look::Skip), builds_here(ctx, &opts));
     code.max(self_last(ctx, &rp, false))
 }
 
