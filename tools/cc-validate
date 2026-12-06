@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cc-validate: validate nimitz against the installed Claude Code, on demand.
 
-    tools/cc-validate [--plan] [--force]
+    tools/cc-validate [--plan] [--force] [--claude VERSION]
 
 Reads `claude --version` and docs/compat.toml's `max`. Equal (or older): the
 version is already tested, exit 0. Newer (or `--force`): checks the main
@@ -13,6 +13,11 @@ binary. On a pass it bumps the tested max, commits, merges into dev
 (--no-ff), pushes origin dev, installs nimitz and admiralty, updates the
 plugin if plugin/ changed and checks doctor. On a fail it changes nothing and
 writes a report under ~/.cache/nimitz-ci/<version>/.
+
+`--claude VERSION` validates another installed build
+(~/.local/share/claude/versions/VERSION) without repointing the machine's
+`claude`: only this run's PATH puts that build first, so its launches and
+nimitz's use it.
 
 Stdlib Python on purpose: it drives git, cargo and claude and must still run
 when the workspace does not build (a cargo xtask would be built by the very
@@ -1019,13 +1024,28 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="cc-validate", description=__doc__.split("\n\n")[0])
     ap.add_argument("--plan", action="store_true", help="show what it will do; change nothing")
     ap.add_argument("--force", action="store_true", help="validate a version already tested")
+    ap.add_argument("--claude", metavar="VERSION", help="validate this installed build (~/.local/share/claude/versions/VERSION) instead of the `claude` on PATH")
     a = ap.parse_args(argv)
     home = Path(os.environ["HOME"])
+    env = scrubbed_env(home)
+    if a.claude:
+        build = home / ".local" / "share" / "claude" / "versions" / a.claude
+        if not build.is_file():
+            print(f"[ERROR] no Claude Code build {build}")
+            return 2
+        # a private bin dir first on this run's PATH: `claude` is that build, here only
+        bindir = Path(os.environ.get("NIMITZ_CI_CACHE") or home / ".cache" / "nimitz-ci") / f"bin-{a.claude}"
+        bindir.mkdir(parents=True, exist_ok=True)
+        link = bindir / "claude"
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(build)
+        env["PATH"] = f"{bindir}:{env['PATH']}"
     cfg = Cfg(repo=main_checkout(Path(__file__).resolve().parent), home=home,
               cache=Path(os.environ.get("NIMITZ_CI_CACHE") or home / ".cache" / "nimitz-ci"),
               versions=home / ".local" / "share" / "claude" / "versions", claude_home=home / ".claude",
               e2e_base=home / ".cache" / "nimitz-e2e", force=a.force, plan=a.plan)
-    return Run(cfg, Sh(scrubbed_env(home))).main()
+    return Run(cfg, Sh(env)).main()
 
 
 if __name__ == "__main__":
