@@ -17,7 +17,10 @@ writes a report under ~/.cache/nimitz-ci/<version>/.
 `--claude VERSION` validates another installed build
 (~/.local/share/claude/versions/VERSION) without repointing the machine's
 `claude`: only this run's PATH puts that build first, so its launches and
-nimitz's use it.
+nimitz's use it. Limit: background jobs run under Claude Code's shared
+background service, which stays the active build's; with another build active
+the e2e ships never finish a turn (seen 2.1.330 under an active 2.1.337), so a
+real validation needs the build active.
 
 Stdlib Python on purpose: it drives git, cargo and claude and must still run
 when the workspace does not build (a cargo xtask would be built by the very
