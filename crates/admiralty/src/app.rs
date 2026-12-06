@@ -333,6 +333,9 @@ pub struct App {
     /// the message panel's output as rows, kept for its (text, width): wrapped
     /// once, not on every draw
     output_cache: std::cell::RefCell<Option<((u64, usize), OutputRows)>>,
+    /// `view::tabs` of the bundle, made once per refresh: it resolves folders
+    /// on disk for every stowaway, too slow for every draw
+    tab_list: Vec<String>,
     detail_for: Option<String>,
     pub page: usize,
     last_g: Option<Instant>,
@@ -505,6 +508,7 @@ impl App {
             last_click: None,
             mouse_burst: false,
             output_cache: Default::default(),
+            tab_list: vec![],
             detail_for: None,
             page: 20,
             last_g: None,
@@ -679,6 +683,7 @@ impl App {
         if let Some(Modal::Finder(fd)) = self.modal.as_mut() {
             fd.set_snapshot(&b.snap, &b.panes);
         }
+        self.tab_list = crate::view::tabs(&b.snap);
         self.bundle = Some(b);
         self.sync_quick();
         self.rebuild();
@@ -689,7 +694,7 @@ impl App {
         let now = self.now();
         let Some(b) = &self.bundle else { return };
         // the tab shown must exist: else the first one
-        let tabs = crate::view::tabs(&b.snap);
+        let tabs = if self.tab_list.is_empty() { crate::view::tabs(&b.snap) } else { self.tab_list.clone() };
         if !self.tab.as_ref().is_some_and(|t| tabs.contains(t)) {
             self.tab = tabs.first().cloned();
         }
@@ -783,7 +788,8 @@ impl App {
             return b.snap.stowaways.iter().find(|s| s.session_id == rest).map(|s| crate::view::stowaway_tab(&b.snap, s));
         }
         let fleet = rest.split([':', '/']).next()?;
-        crate::view::tabs(&b.snap).into_iter().find(|t| t == fleet)
+        let _ = b;
+        self.tabs().into_iter().find(|t| t == fleet)
     }
 
     /// Show a row by id even if a filter or a fold hides it.
@@ -836,7 +842,11 @@ impl App {
 
     /// The tabs as the view has them now.
     pub fn tabs(&self) -> Vec<String> {
-        self.bundle.as_ref().map(|b| crate::view::tabs(&b.snap)).unwrap_or_default()
+        match &self.bundle {
+            Some(_) if !self.tab_list.is_empty() => self.tab_list.clone(),
+            Some(b) => crate::view::tabs(&b.snap),
+            None => vec![],
+        }
     }
 
     /// Show tab `i` (wrapping), cursor on its first row.
