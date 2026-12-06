@@ -119,6 +119,23 @@ slots). Actions use the TUI's plans and go to the same action log.
   ```
 
   (then print your status line as before, from `$input`).
+- **The context window as Claude Code reports it.** The transcript holds the
+  tokens used, not the window size, so the same status-line command can save
+  each session's `context_window` to `$NIMITZ_HOME/ctx/<session_id>.json`:
+
+  ```json
+  {"captured_at": 1796277043, "model": "claude-opus-5-5", "context_window_size": 1000000, "used_percentage": 18}
+  ```
+
+  When the file exists, its window replaces the guessed one, and its
+  `used_percentage` is shown while it is newer than the transcript's last
+  write; else the transcript's tokens over its window. Crew have no status
+  line: a crew member on its ship's model takes the ship's window. One more
+  line after the two above:
+
+  ```sh
+  sid=$(echo "$input" | jq -r .session_id); mkdir -p "${f%/*}/ctx"; echo "$input" | jq -c '{captured_at: (now|floor), model: .model.id, context_window_size: .context_window.context_window_size, used_percentage: .context_window.used_percentage}' > "${f%/*}/ctx/$sid.json"
+  ```
 
 ## Layout
 

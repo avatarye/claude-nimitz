@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cc-validate: validate nimitz against the installed Claude Code, on demand.
 
-    tools/cc-validate [--plan] [--force] [--check]
+    tools/cc-validate [--plan] [--force] [--check] [--claude VERSION]
 
 Reads `claude --version` and docs/compat.toml's `max`. Equal (or older): the
 version is already tested, exit 0. Newer (or `--force`): checks the main
@@ -18,6 +18,14 @@ writes a report under ~/.cache/nimitz-ci/<version>/.
 its merge): the checkout must be clean, on any branch; every stage runs on
 its HEAD, whatever the tested max, and a pass changes nothing: no bump, no
 merge, no push, no install.
+
+`--claude VERSION` validates another installed build
+(~/.local/share/claude/versions/VERSION) without repointing the machine's
+`claude`: only this run's PATH puts that build first, so its launches and
+nimitz's use it. Limit: background jobs run under Claude Code's shared
+background service, which stays the active build's; with another build active
+the e2e ships never finish a turn (seen 2.1.330 under an active 2.1.337), so a
+real validation needs the build active.
 
 Stdlib Python on purpose: it drives git, cargo and claude and must still run
 when the workspace does not build (a cargo xtask would be built by the very
@@ -73,9 +81,14 @@ REVIEWED = {
     "a session file without it names no inbox that listens; nimitz falls back to the hook's record and cc-socks",
     ("agents re-exec", "2.1.337"): "still re-execs as `claude agents`, now through relaunchWithResume "
     "(the code between the two grew past the old 80-character window)",
-    ("messaging socket", "2.1.337"): "exported through Claude Code's env setter (`.set(...)`) instead of `process.env`: "
-    "the hook still gets it (e2e_inbox_signal_reaches_an_idle_lead_without_a_pane asserts the hook's record, passed on 2.1.337)",
 }
+# Claude Code 2.1.330 dropped the `process.env.CLAUDE_CODE_MESSAGING_SOCKET=` assignment: the variable still
+# reaches the processes it starts (seen live under 2.1.332; e2e "inbox signal reaches an idle lead without a
+# pane" passed under 2.1.337), and nimitz reads the variable, never the assignment.
+for _v in ("2.1.330", "2.1.331", "2.1.332", "2.1.333", "2.1.337"):
+    REVIEWED[("messaging socket", _v)] = ("the `process.env` assignment is gone (2.1.337 sets it through Claude Code's env "
+                                          "setter); the variable still reaches hooks and tools (seen under 2.1.332; the inbox "
+                                          "e2e, which asserts the hook's record, passes under 2.1.337)")
 
 # Hook payload fields nimitz reads (crates/nimitz-core/src/hook.rs), per event.
 PAYLOAD_FIELDS = {
@@ -733,8 +746,14 @@ class Run:
         for name, what, _, _ in MARKERS:
             report.append(f"## {name}: {what}")
             if not nm[name]:
-                bad.append(f"{name}: missing")
-                report.append(f"  MISSING in {self.version}")
+                # a marker gone can be reviewed too: what it stood for moved, and was read again in the binary
+                why = REVIEWED.get((name, self.version))
+                if why:
+                    reviewed += 1
+                    report.append(f"  missing, reviewed: {why}")
+                else:
+                    bad.append(f"{name}: missing")
+                    report.append(f"  MISSING in {self.version}")
             elif om is not None and om[name] != nm[name]:
                 why = REVIEWED.get((name, self.version))
                 if why:
@@ -1048,14 +1067,29 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true", help="show what it will do; change nothing")
     ap.add_argument("--force", action="store_true", help="validate a version already tested")
     ap.add_argument("--check", action="store_true", help="validate the current branch's HEAD; a pass changes nothing")
+    ap.add_argument("--claude", metavar="VERSION", help="validate this installed build (~/.local/share/claude/versions/VERSION) instead of the `claude` on PATH")
     a = ap.parse_args(argv)
     home = Path(os.environ["HOME"])
+    env = scrubbed_env(home)
+    if a.claude:
+        build = home / ".local" / "share" / "claude" / "versions" / a.claude
+        if not build.is_file():
+            print(f"[ERROR] no Claude Code build {build}")
+            return 2
+        # a private bin dir first on this run's PATH: `claude` is that build, here only
+        bindir = Path(os.environ.get("NIMITZ_CI_CACHE") or home / ".cache" / "nimitz-ci") / f"bin-{a.claude}"
+        bindir.mkdir(parents=True, exist_ok=True)
+        link = bindir / "claude"
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(build)
+        env["PATH"] = f"{bindir}:{env['PATH']}"
     here = Path(__file__).resolve().parent
     cfg = Cfg(repo=this_checkout(here) if a.check else main_checkout(here), home=home,
               cache=Path(os.environ.get("NIMITZ_CI_CACHE") or home / ".cache" / "nimitz-ci"),
               versions=home / ".local" / "share" / "claude" / "versions", claude_home=home / ".claude",
               e2e_base=home / ".cache" / "nimitz-e2e", force=a.force, plan=a.plan, check=a.check)
-    return Run(cfg, Sh(scrubbed_env(home))).main()
+    return Run(cfg, Sh(env)).main()
 
 
 if __name__ == "__main__":

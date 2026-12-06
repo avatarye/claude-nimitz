@@ -160,7 +160,7 @@ fn tab_line(app: &App, width: usize) -> Line<'static> {
     let need = |tab: &str| -> usize {
         b.snap.fleets.iter().filter(|f| f.id.0 == tab).flat_map(crate::view::fleet_members).filter(|m| m.status == nimitz_core::Status::NeedsYou).count()
     };
-    let tabs = crate::view::tabs(&b.snap);
+    let tabs = app.tabs();
     // each tab's spans, whether it's the shown one, its name
     let mut parts: Vec<(Vec<Span<'static>>, bool, Option<String>)> = vec![];
     let searching = !app.filter.trim().is_empty();
