@@ -37,8 +37,8 @@ pub fn parent_pid() -> i64 {
 /// A process's parent pid. Linux: `/proc/<pid>/stat` field 4 (after the
 /// `(comm)`, which may hold spaces and parentheses). Windows: the process
 /// table, and only a parent that started before the child (Windows keeps a
-/// dead parent's pid in the child, and reuses pids). None for a dead pid and
-/// on other systems.
+/// dead parent's pid in the child, and reuses pids). macOS: `proc_pidinfo`.
+/// None for a dead pid and on other systems.
 pub fn parent_of(pid: i64) -> Option<i64> {
     #[cfg(target_os = "linux")]
     {
@@ -50,11 +50,45 @@ pub fn parent_of(pid: i64) -> Option<i64> {
     {
         win::parent_of(pid)
     }
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(target_os = "macos")]
+    {
+        bsd_info(pid).map(|i| i.pbi_ppid as i64)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = pid;
         None
     }
+}
+
+/// macOS: when `pid` started (epoch ms), from the process table (`sysctl`
+/// `KERN_PROC_PID`): readable for any process, root's too (`proc_pidinfo` is
+/// not, for another user's). The record's first field is `p_starttime`, a
+/// `timeval`. None for a dead pid.
+#[cfg(target_os = "macos")]
+fn mac_started_ms(pid: i64) -> Option<i64> {
+    let pid = i32::try_from(pid).ok().filter(|p| *p > 0)?;
+    let mut mib = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_PID, pid];
+    let mut buf = [0u8; 1024];
+    let mut len = buf.len();
+    let r = unsafe { libc::sysctl(mib.as_mut_ptr(), 4, buf.as_mut_ptr() as *mut libc::c_void, &mut len, std::ptr::null_mut(), 0) };
+    if r != 0 || len < 16 {
+        return None;
+    }
+    let sec = i64::from_ne_bytes(buf[0..8].try_into().ok()?);
+    let usec = i32::from_ne_bytes(buf[8..12].try_into().ok()?);
+    (sec > 0).then(|| sec * 1000 + usec as i64 / 1000)
+}
+
+/// macOS: a process's BSD record (`proc_pidinfo` with `PROC_PIDTBSDINFO`): its
+/// parent and its start time. None for a dead pid.
+#[cfg(target_os = "macos")]
+fn bsd_info(pid: i64) -> Option<libc::proc_bsdinfo> {
+    let pid = i32::try_from(pid).ok().filter(|p| *p > 0)?;
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
+    let r = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, &mut info as *mut _ as *mut libc::c_void, size) };
+    (r == size).then_some(info)
 }
 
 /// The process ids above this one (its parent, its parent's parent, ...);
@@ -135,7 +169,8 @@ pub fn boot_secs() -> Option<f64> {
 
 /// When process `pid` started (epoch ms), wherever it can be read: the
 /// creation time on Windows; on Linux the boot time (`/proc/stat` `btime`)
-/// plus its start ticks. None elsewhere and for a pid that cannot be read.
+/// plus its start ticks; on macOS `proc_pidinfo`'s start time. None elsewhere
+/// and for a pid that cannot be read.
 pub fn process_birth_ms(pid: i64) -> Option<i64> {
     #[cfg(windows)]
     {
@@ -148,7 +183,11 @@ pub fn process_birth_ms(pid: i64) -> Option<i64> {
         let hz = if hz > 0 { hz as i64 } else { 100 };
         Some(btime * 1000 + start_ticks(pid)? as i64 * 1000 / hz)
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(target_os = "macos")]
+    {
+        mac_started_ms(pid)
+    }
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         let _ = pid;
         None
