@@ -25,11 +25,12 @@
   /* status: a tint over the page, the hairline, the word */
   --s-needs:rgba(249,38,114,.40);  --s-needs-line:rgba(249,38,114,.6);
   --s-busy:rgba(166,226,46,.20);   --s-busy-line:rgba(166,226,46,.32);
+  --s-done:rgba(102,217,239,.16);  --s-done-line:rgba(102,217,239,.30);
   --s-idle:rgba(161,157,134,.12);  --s-idle-line:rgba(161,157,134,.2);
   --s-error:rgba(253,151,31,.18);  --s-error-line:rgba(253,151,31,.45);
   --s-warn:rgba(230,219,116,.12);  --s-warn-line:rgba(230,219,116,.32);
   --s-off:rgba(248,248,242,.02);   --s-off-line:#48473E;
-  --needs:#F92672; --busy:#A6E22E; --idle:#A19D86; --stopped:#55544A; --error:#FD971F; --warn:#E6DB74;
+  --needs:#F92672; --busy:#A6E22E; --idle:#A19D86; --done:#66D9EF; --stopped:#55544A; --error:#FD971F; --warn:#E6DB74;
   --danger:#F92672; --on-needs:#22030D;
   /* rank metals (the badges draw their own literal colours, see bx()) */
   --mt-admiral:#D9DFE4; --mt-commodore:#C4A24E; --mt-ship:#8F989E; --mt-crew:#A8774F; --mt-stow:#5E6367;
@@ -196,6 +197,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 :is(.node,.qrow,.qd){--sb:var(--s-idle);--sk:var(--s-idle-line)}
 :is(.node,.qrow,.qd)[data-st=needs]{--sb:var(--s-needs);--sk:var(--s-needs-line)}
 :is(.node,.qrow,.qd)[data-st=busy]{--sb:var(--s-busy);--sk:var(--s-busy-line)}
+:is(.node,.qrow,.qd)[data-st=done]{--sb:var(--s-done);--sk:var(--s-done-line)}
 :is(.node,.qrow,.qd)[data-st=error]{--sb:var(--s-error);--sk:var(--s-error-line)}
 :is(.node,.qrow,.qd)[data-st=warn]{--sb:var(--s-warn);--sk:var(--s-warn-line)}
 :is(.node,.qrow,.qd)[data-st=stopped]{--sb:var(--s-off);--sk:var(--s-off-line)}
@@ -235,7 +237,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 /* the status icon after the name: busy spins, needs-you pulses, idle a ring, stopped a square, an error a triangle */
 .sst{display:inline-flex;align-items:center;justify-content:center;flex:none;width:14px;height:var(--s18,18px)}
 .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--st)}
-.st-busy{--st:var(--busy)} .st-idle{--st:var(--idle)} .st-stopped{--st:var(--stopped)} .st-error{--st:var(--error)} .st-warn{--st:var(--warn)} .st-needs{--st:var(--needs)}
+.st-busy{--st:var(--busy)} .st-idle{--st:var(--idle)} .st-done{--st:var(--done)} .st-stopped{--st:var(--stopped)} .st-error{--st:var(--error)} .st-warn{--st:var(--warn)} .st-needs{--st:var(--needs)}
 .st-off{--st:#55544A} .st-unk{--st:#55544A}
 .st-idle .dot{background:none;border:1.5px solid var(--st)}
 .st-stopped .dot{border-radius:1.5px;background:#75746A}
@@ -263,7 +265,7 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .mctx[hidden],.mage[hidden]{display:inline-flex!important;visibility:hidden}
 .ring{display:block;flex:none;width:var(--s14,14px);height:var(--s14,14px);border-radius:50%;background:conic-gradient(var(--rc,var(--fg1)) calc(var(--p,0) * 1%),rgba(248,248,242,.16) 0);
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.5px))}
-.node[data-st=busy] .mctx{--rc:var(--busy)} .node[data-st=error] .mctx{--rc:var(--error)} .node[data-st=warn] .mctx{--rc:var(--warn)} .node[data-st=stopped] .mctx{--rc:var(--fg3)}
+.node[data-st=busy] .mctx{--rc:var(--busy)} .node[data-st=done] .mctx{--rc:var(--done)} .node[data-st=error] .mctx{--rc:var(--error)} .node[data-st=warn] .mctx{--rc:var(--warn)} .node[data-st=stopped] .mctx{--rc:var(--fg3)}
 .mctx.hot{--rc:var(--warn)!important}
 @property --p{syntax:'<number>';inherits:true;initial-value:0}
 .mctx{transition:--p 600ms var(--ease-in)}
@@ -815,7 +817,7 @@ const MOCK_FLEETS=()=>({
 });
 /* status keys: the design's, plus the TUI statuses it did not draw (parked, not started, unknown) and a live stowaway */
 const ST={needs:['needs','needs you'],busy:['busy','busy'],idle:['idle','idle'],stopped:['stopped','stopped'],parked:['stopped','parked'],notstarted:['stopped','not started'],unknown:['idle','unknown'],
-  dead:['error','dead'],legacy:['warn','legacy, live'],live:['idle','live'],failed:['error','failed'],pending:['warn','pending'],done:['idle','done']};
+  dead:['error','dead'],legacy:['warn','legacy, live'],live:['idle','live'],failed:['error','failed'],pending:['warn','pending'],done:['idle','done'],fresh:['done','done']};
 const ICON={fleet:'fleet',admiral:'admiral',commodore:'commodore',ship:'ship',crew:'crew',job:'job',stow:'stowaway',grp:'stowaway'};
 /* 20-strand rope rim, glyphs and colours copied from set 3 of badges-v2.html. Everything is a literal attribute, so each badge is plain SVG. */
 const STR=[[44.19,21.09,46.67,27.27],[44.10,27.47,44.55,34.11],[42.05,33.51,40.42,39.97],[38.22,38.62,34.68,44.26],[33.01,42.30,27.90,46.57],[26.91,44.19,20.73,46.67],[20.53,44.10,13.89,44.55],[14.49,42.05,8.03,40.42],[9.38,38.22,3.74,34.68],[5.70,33.01,1.43,27.90],[3.81,26.91,1.33,20.73],[3.90,20.53,3.45,13.89],[5.95,14.49,7.58,8.03],[9.78,9.38,13.32,3.74],[14.99,5.70,20.10,1.43],[21.09,3.81,27.27,1.33],[27.47,3.90,34.11,3.45],[33.51,5.95,39.97,7.58],[38.62,9.78,44.26,13.32],[42.30,14.99,46.57,20.10]];
@@ -842,7 +844,7 @@ const RANKNAME={fleet:'Fleet',admiral:'Admiral',commodore:'Commodore',ship:'Ship
 /* ---------------- server data -> the design's node shape ---------------- */
 let FLEETS=MOCK?MOCK_FLEETS():{}, FL=Object.keys(FLEETS), M=null;   /* M: the last model from the server */
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const STATUS={needs_you:'needs',busy:'busy',idle:'idle',stopped:'stopped',parked:'parked',not_started:'notstarted',unknown:'unknown'};
+const STATUS={needs_you:'needs',busy:'busy',idle:'idle',done:'fresh',stopped:'stopped',parked:'parked',not_started:'notstarted',unknown:'unknown'};
 /* the text Approve and Deny send through `nimitz signal` */
 const REPLY_TEXT={Approve:'yes',Deny:'no'};
 function askOf(a){
@@ -1142,8 +1144,8 @@ function stateOf(d){
    they now are. Not saved across reloads. */
 const KINDS=[['stow','Stowaways','','Sessions in fleet scope with no nimitz labels'],['done','Done crew','','Crew and jobs that finished over 30 minutes ago'],
   ['needs','Needs you','needs','Waiting on you'],['broken','broken','error','Dead, failed or with an error'],['warn','warning','warn','A warning (legacy, pending, an issue)'],
-  ['busy','busy','busy','Working'],['idle','idle','idle','Live and waiting'],['stopped','stopped','stopped','Stopped, parked or not started'],['unknown','unknown','unk','State not known here (another machine)']];
-const BAR=['needs','broken','warn','busy','idle','stopped','unknown','stow','done'];
+  ['busy','busy','busy','Working'],['fresh','done','done','Finished a turn you have not looked at yet (its Herdr pane says done)'],['idle','idle','idle','Live and waiting'],['stopped','stopped','stopped','Stopped, parked or not started'],['unknown','unknown','unk','State not known here (another machine)']];
+const BAR=['needs','broken','warn','busy','fresh','idle','stopped','unknown','stow','done'];
 
 function kindOf(d){
   if(d.rank==='stow'||d.rank==='grp')return'stow';
@@ -1152,6 +1154,7 @@ function kindOf(d){
   if(isErr(d)||d.state==='failed')return'broken';
   if(d.warn||d.state==='legacy'||d.state==='pending')return'warn';
   if(d.state==='busy')return'busy';
+  if(d.state==='fresh')return'fresh';
   if(['stopped','parked','notstarted'].includes(d.state))return'stopped';
   if(d.state==='unknown')return'unknown';
   return'idle';

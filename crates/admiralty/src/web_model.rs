@@ -249,6 +249,7 @@ pub fn status_key(s: Status) -> &'static str {
         Status::NeedsYou => "needs_you",
         Status::Busy => "busy",
         Status::Idle => "idle",
+        Status::Done => "done",
         Status::Stopped => "stopped",
         Status::Parked => "parked",
         Status::NotStarted => "not_started",

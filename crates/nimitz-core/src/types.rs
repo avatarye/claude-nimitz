@@ -375,6 +375,10 @@ pub enum Status {
     /// it crashed, or the machine went down): not an error; a start wakes it
     Parked,
     Idle,
+    /// idle, with a turn finished that nobody has looked at since: the
+    /// multiplexer's `done` (Herdr). Set only by a view that sees the panes
+    /// (admiralty), never by core
+    Done,
     Busy,
     NeedsYou,
     Unknown,

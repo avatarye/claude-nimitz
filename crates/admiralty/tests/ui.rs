@@ -1038,6 +1038,20 @@ fn a_blocked_pane_turns_a_live_member_into_needs_you_with_the_reason() {
 }
 
 #[test]
+fn a_done_pane_turns_an_idle_member_done_and_leaves_a_busy_one_busy() {
+    let mut b = fixtures::demo();
+    b.panes.iter_mut().find(|p| p.pane.pane_id == "p1").unwrap().state = "done".into();
+    b.panes.iter_mut().find(|p| p.pane.pane_id == "p2").unwrap().state = "done".into();
+    let t = fixture_app(b, false);
+    let snap = &t.app.bundle.as_ref().unwrap().snap;
+    let admiral = actions::find_member(snap, &Id("MAIN".into())).unwrap();
+    assert_eq!(admiral.status, Status::Done, "idle, with a turn nobody looked at");
+    assert!(admiral.reasons[0].contains("finished a turn"));
+    let argos = actions::find_member(snap, &Id("MAIN/ARGOS".into())).unwrap();
+    assert_ne!(argos.status, Status::Done, "only an idle member is done: {:?}", argos.status);
+}
+
+#[test]
 fn needs_you_list_and_jump() {
     let mut t = demo();
     keys(&mut t.app, "!");

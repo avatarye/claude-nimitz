@@ -304,7 +304,8 @@ impl CoreSource {
 }
 
 /// Match panes to members and mark a live member whose pane is blocked (at
-/// an approval or a question) as needing you. Every view of a refresh runs
+/// an approval or a question) as needing you, and an idle one whose pane is
+/// done (a finished turn nobody has looked at yet) as done. Every view of a refresh runs
 /// this first: the TUI (`App::apply`) and the web model (`admiralty serve`).
 pub fn mark_panes(b: &mut Bundle) {
     let panes = b.panes.clone();
@@ -313,11 +314,14 @@ pub fn mark_panes(b: &mut Bundle) {
             let sid = m.session.as_ref().map(|s| s.session_id.clone());
             m.pane = pane_for(sid.as_deref(), &panes).map(|p| p.pane.pane_id.clone());
         }
-        let blocked = m.pane.as_deref().and_then(|id| panes.iter().find(|p| p.pane.pane_id == id)).map(|p| p.state == "blocked").unwrap_or(false);
+        let state = m.pane.as_deref().and_then(|id| panes.iter().find(|p| p.pane.pane_id == id)).map(|p| p.state.as_str()).unwrap_or("");
         let live = m.session.as_ref().map(|s| s.pid.is_some()).unwrap_or(false);
-        if blocked && live && m.status != nimitz_core::Status::NeedsYou {
+        if state == "blocked" && live && m.status != nimitz_core::Status::NeedsYou {
             m.status = nimitz_core::Status::NeedsYou;
             m.reasons.insert(0, "pane: blocked at an approval or a question (multiplexer)".into());
+        } else if state == "done" && live && m.status == nimitz_core::Status::Idle {
+            m.status = nimitz_core::Status::Done;
+            m.reasons.insert(0, "pane: finished a turn nobody has looked at yet (multiplexer)".into());
         }
     };
     b.snap.fleets.iter_mut().flat_map(|f| f.members_mut()).for_each(mark);

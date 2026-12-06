@@ -595,12 +595,13 @@ fn draw_help(app: &App, f: &mut Frame, area: Rect, body: Rect, scroll: usize) {
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled("Icons", bold(mono::FG)));
-    let legend: [(&str, Style, &str); 22] = [
+    let legend: [(&str, Style, &str); 23] = [
         (icons.issue, bold(mono::ERROR), "errors (orange) and warnings (yellow); `i` lists them with fixes. A crew: failed (its log ends in an API error)"),
         (icons.legacy, bold(mono::WARN), "a session of an old fleet-skill fleet; `x` then `d` adopts it"),
         (icons.s_needs, bold(mono::NEEDS), "needs you: waiting at a prompt or a question"),
         (icons.s_busy, bold(mono::BUSY), "busy (a crew or a task: at work)"),
         (icons.s_idle, bold(mono::FG), "idle (a teammate: between turns, waiting for a message)"),
+        (icons.s_done, bold(mono::ACCENT), "done: idle, with a finished turn you have not looked at (its pane, as Herdr marks it)"),
         (icons.s_stopped, st(mono::COMMENT), "stopped (has a job row); a crew or a task: done"),
         (icons.s_parked, st(mono::COMMENT), "parked (idle an hour, the daemon retired it; wakes on a prompt)"),
         (icons.s_off, st(mono::DIM), "not started; a task: pending"),

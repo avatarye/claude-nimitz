@@ -65,6 +65,7 @@ pub fn status_word(s: Status) -> &'static str {
         Status::NeedsYou => "needs you",
         Status::Busy => "busy",
         Status::Idle => "idle",
+        Status::Done => "done",
         Status::Stopped => "stopped",
         Status::Parked => "parked",
         Status::NotStarted => "not started",
@@ -77,6 +78,7 @@ pub fn status_glyph(s: Status) -> &'static str {
         Status::NeedsYou => "!",
         Status::Busy => "*",
         Status::Idle => "-",
+        Status::Done => "+",
         Status::Stopped => "x",
         Status::Parked => "z",
         Status::NotStarted => "o",
@@ -89,6 +91,7 @@ pub fn status_color(s: Status) -> Color {
         Status::NeedsYou => mono::NEEDS,
         Status::Busy => mono::BUSY,
         Status::Idle => mono::FG,
+        Status::Done => mono::ACCENT,
         Status::Stopped => mono::MUTED,
         Status::Parked => mono::MUTED,
         Status::NotStarted => mono::FAINT,
@@ -195,6 +198,8 @@ pub struct Icons {
     pub s_needs: &'static str,
     pub s_busy: &'static str,
     pub s_idle: &'static str,
+    /// idle with a finished turn nobody has looked at (the pane's `done`)
+    pub s_done: &'static str,
     pub s_stopped: &'static str,
     /// parked: retired by the daemon after an idle hour, wakes on a prompt
     pub s_parked: &'static str,
@@ -233,6 +238,7 @@ pub const NERD: Icons = Icons {
     s_needs: "\u{f0f3}",    // bell
     s_busy: "\u{f0e7}",     // bolt
     s_idle: "\u{f186}",     // moon
+    s_done: "\u{f00c}",     // nf-fa-check
     s_stopped: "\u{f28d}",  // stop circle
     s_parked: "\u{f04b2}",  // nf-md-sleep
     s_off: "\u{f10c}",      // empty circle
@@ -268,6 +274,7 @@ pub const ASCII: Icons = Icons {
     s_needs: "!",
     s_busy: "*",
     s_idle: "-",
+    s_done: "+",
     s_stopped: "x",
     s_parked: "z",
     s_off: "o",
@@ -289,7 +296,7 @@ impl Icons {
         vec![
             self.fleet, self.admiral, self.squadron, self.commodore, self.ship, self.crew, self.teammate, self.stowaway,
             self.issue, self.legacy, self.finished, self.row, self.completed, self.in_progress, self.pending, self.pane, self.s_needs,
-            self.s_busy, self.s_idle, self.s_stopped, self.s_parked, self.s_off, self.s_unknown, self.kb_ok, self.kb_edits, self.kb_bad, self.kb_ahead, self.kb_behind, self.kb_none,
+            self.s_busy, self.s_idle, self.s_done, self.s_stopped, self.s_parked, self.s_off, self.s_unknown, self.kb_ok, self.kb_edits, self.kb_bad, self.kb_ahead, self.kb_behind, self.kb_none,
         ]
         .into_iter()
         .chain(self.spin.iter().copied())
@@ -302,6 +309,7 @@ impl Icons {
             Status::NeedsYou => self.s_needs,
             Status::Busy => self.s_busy,
             Status::Idle => self.s_idle,
+            Status::Done => self.s_done,
             Status::Stopped => self.s_stopped,
             Status::Parked => self.s_parked,
             Status::NotStarted => self.s_off,

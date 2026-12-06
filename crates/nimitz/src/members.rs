@@ -87,6 +87,7 @@ fn status_word(s: Status, in_set: bool) -> &'static str {
         Status::Parked if in_set => "down",
         Status::Parked => "parked",
         Status::Idle => "idle",
+        Status::Done => "done",
         Status::Busy => "busy",
         Status::NeedsYou => "needs-you",
         Status::Unknown => "unknown",
