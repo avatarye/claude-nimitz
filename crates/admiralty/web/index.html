@@ -1421,7 +1421,7 @@ function confirmAct(title,bodyHTML,label,run,safe,cmd){const b=$('#barb');clearT
   b.innerHTML=`<p><b>${esc(title)}</b>${bodyHTML}</p>${cmd?`<pre class="cmd">${esc(cmd)}</pre>`:''}<div><button class="btn" data-c="no">Cancel</button><button class="btn ${safe?'go':'solid-dng'}" data-c="yes">${esc(label)}</button></div>`;
   b.onclick=e=>{const c=e.target.closest('[data-c]');if(!c)return;b.classList.remove('on');b.onclick=null;if(c.dataset.c==='yes')run();};
   if(!STATIC)$('[data-c=no]',b).focus();}
-const WORD={message:'Message',start:'Start',stop:'Stop',relaunch:'Relaunch',open:'Open',rm:'Remove',remove:'Remove',adopt:'Adopt',up:'Up',restore:'Bring back',sweep:'Sweep',layout:'Lay out'};
+const WORD={message:'Message',start:'Start',stop:'Stop',relaunch:'Relaunch',open:'Open pane',rm:'Remove',remove:'Remove',adopt:'Adopt',up:'Up',restore:'Bring back',sweep:'Sweep',layout:'Lay out'};
 /* every act: the server's plan first, then a confirm that runs it */
 async function runAct(target,act,label,extra){
   if(MOCK)return toast(label+': demo page, nothing runs');
