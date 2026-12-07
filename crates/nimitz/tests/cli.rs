@@ -3408,6 +3408,28 @@ impl Sb {
     }
 }
 
+/// A ship whose own session shows in a pane is answered there: its notice is
+/// not relayed, so its commodore never turns needs-you over it.
+#[cfg(unix)]
+#[test]
+fn a_ship_with_its_own_pane_is_not_relayed_to_its_lead() {
+    let sb = Sb::new(true);
+    sb.pane_for("MAIN/ARGOS");
+    // a second pane shows the ship's own session (the hook's session id)
+    sb.herdr_world(|w| {
+        let mut p = w["panes"][1].clone();
+        p["pane_id"] = Value::from("w9:p9");
+        p["agent_session"]["value"] = Value::from("s-clean");
+        w["panes"].as_array_mut().unwrap().push(p);
+    });
+    let rx = sb.inbox_for("MAIN/ARGOS", "2.1.293");
+    raw(&sb.vars, &["hook", "PreToolUse"], &CLEAN, Some(ASK));
+    let n = sb.notice("MAIN/ARGOS/CLEAN").unwrap();
+    assert_eq!(n["delivery"], "skipped", "{n}");
+    assert!(n["delivery_note"].as_str().unwrap().contains("has its own pane"), "{n}");
+    assert!(rx.recv_timeout(std::time::Duration::from_millis(500)).is_err(), "nothing went to the lead's inbox");
+}
+
 /// A needs-you notice goes into the lead's inbox socket as a cross-session
 /// message from nimitz, nothing typed. `nimitz signal` types while the lead's
 /// pane can take it (the user's own words keep their authority).

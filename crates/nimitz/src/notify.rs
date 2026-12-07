@@ -8,7 +8,8 @@
 //! waits. Delivery retries while the commodore's pane is busy with a dialog of
 //! its own (typing would answer it) or not found, for `NIMITZ_NOTIFY_RETRY`
 //! seconds (default 600), and writes the outcome into the notice: `nimitz check`
-//! reports one that failed.
+//! reports one that failed. A ship whose own session shows in a pane is not
+//! relayed at all (`skipped`): the user answers it there.
 use nimitz_core::env::Env;
 use nimitz_core::notify::{self, Notice};
 use nimitz_core::sessions::caller_from_env;
@@ -81,6 +82,11 @@ fn delivery_mux(env: &Env, vars: &HashMap<String, String>) -> Box<dyn nimitz_mux
 fn deliver(env: &Env, vars: &HashMap<String, String>, n: &Notice, retry: Duration) -> (&'static str, String) {
     let cid = notify::lead_of(&Id(n.id.clone()));
     let mux = delivery_mux(env, vars);
+    // a ship shown in a pane of its own: the user answers it there, and a
+    // relay would leave its commodore (and up) at needs-you after the answer
+    if let Some(p) = own_pane(env, mux.as_ref(), n) {
+        return ("skipped", format!("{} has its own pane {}: the user answers it there; not relayed to {cid}", n.id, p));
+    }
     let text = n.text();
     let deadline = Instant::now() + retry;
     loop {
@@ -123,6 +129,17 @@ fn deliver(env: &Env, vars: &HashMap<String, String>, n: &Notice, retry: Duratio
         }
         std::thread::sleep(POLL);
     }
+}
+
+/// The pane that shows the blocked ship's own session (its notice's
+/// session), if one does.
+fn own_pane(env: &Env, mux: &dyn nimitz_mux::Mux, n: &Notice) -> Option<String> {
+    let sid = n.session_id.clone().or_else(|| {
+        let snap = nimitz_core::snapshot::snapshot(env, &mut nimitz_core::snapshot::Cache::default());
+        let m = snap.fleets.iter().flat_map(|f| f.members()).find(|m| m.id.0 == n.id)?;
+        m.session.as_ref().map(|s| s.session_id.clone())
+    })?;
+    mux.panes().into_iter().find(|p| p.session_id.as_deref() == Some(sid.as_str())).map(|p| p.pane.pane_id)
 }
 
 /// Post `text` into the live session `s` of `id` through its inbox socket

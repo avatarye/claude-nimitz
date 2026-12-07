@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A ship with its own pane keeps its questions to itself.** A ship whose
+  session shows in a multiplexer pane is answered there: its needs-you notice
+  is no longer relayed to its commodore (the notice says `skipped`), so the
+  commodore, and the admiral above it, no longer stay at needs-you after you
+  answer the ship directly. A ship with no pane is relayed as before.
+- **Admiralty: a done status.** An idle member whose Herdr pane says done (a
+  finished turn nobody has looked at yet) shows as done, in the TUI and the
+  web page, with its own filter chip.
+
 ## 0.7.24 (2026-12-06)
 
 Tested with Claude Code 2.1.288 - 2.1.337.
