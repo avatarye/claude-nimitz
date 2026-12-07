@@ -377,7 +377,6 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .info dd.w{grid-column:span 3}
 .info .mono,.det .mono{font-size:10px}
 .cmds{display:flex;flex-wrap:wrap;gap:6px}
-.cmds .dng{margin-left:auto}
 .msg{display:flex;gap:6px;padding-top:2px}
 /* buttons: 26 px, rounded; primary in the brand cyan */
 .btn{height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--stroke1);background:rgba(51,52,44,.8);color:var(--fg1);font:600 11.5px/16px var(--sans);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:background-color 100ms var(--ease)}
@@ -474,7 +473,8 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .osum .oclr{margin-left:auto;height:18px;padding:0 7px;border-radius:9px;color:var(--fg2);font-size:10px}
 .osum .oclr:hover{background:var(--hover);color:var(--fg1)}
 .olist{list-style:none;margin:0;padding:0 10px 6px;display:flex;flex-direction:column;gap:var(--s3,3px)}
-.orow{position:relative;display:flex;align-items:center;gap:var(--s8,8px);height:var(--s26,26px);padding:0 28px 0 5px;border-radius:13px;background:var(--s-busy);border:1px solid var(--s-busy-line);color:var(--fg1);font:400 11px/16px var(--sans);animation:rise .2s var(--ease)}
+.orow{position:relative;display:flex;align-items:center;gap:var(--s8,8px);height:var(--s26,26px);padding:0 28px 0 5px;border-radius:13px;background:var(--s-busy);border:1px solid var(--s-busy-line);color:var(--fg1);font:400 11px/16px var(--sans)}
+.orow.new{animation:rise .2s var(--ease)}
 .orow[data-st=planning]{background:var(--s-idle);border-color:var(--s-idle-line)}
 .orow[data-st=ok]{background:var(--s-done);border-color:var(--s-done-line)}
 .orow[data-st=failed]{background:var(--s-error);border-color:var(--s-error-line)}
@@ -1620,7 +1620,7 @@ const slotMember=k=>{const id=quick[k],n=id&&N[id];return n&&n.member?n.d:null;}
    The server runs each confirmed act and each message on its own thread and sends the list as an "ops" event when one changes.
    Rows: planning (the plan being made, this page only), running, ok, failed. A finished row stays OPS_LINGER, or until cleared. */
 const OPS_LINGER=45;
-let OPS=[],LOPS=[],opsSeen=new Map(),opsHidden=new Set(),opsTimer=null,lopN=0;
+let OPS=[],LOPS=[],opsSeen=new Map(),opsHidden=new Set(),opsTimer=null,lopN=0,opsPainted=new Set();
 function takeOps(list){
   list.forEach(o=>{const was=opsSeen.get(o.id);
     if(was&&was!==o.state&&(o.state==='ok'||o.state==='failed'))toast(o.message||((WORD[o.act]||o.act)+' '+o.target+(o.state==='ok'?': done':': failed')),o.state==='failed');
@@ -1640,7 +1640,8 @@ function paintOps(){
   $('#olist').innerHTML=list.map(o=>{const end=!!o.ended,mark=end?ico(o.state==='ok'?'g-tick':'g-err'):'<i class="spin"></i>';
     const right=end?(o.state==='ok'?'done':'failed')+' in '+opAge(o.ended-o.started):(o.state==='planning'?'planning ':'')+opAge(now-o.started);
     const tip=esc(o.command+(o.message?'\n'+o.message:''));
-    return `<li class="orow" data-st="${o.state}" title="${tip}"><span class="om">${mark}</span><span class="oa">${esc(WORD[o.act]||o.act)}</span><span class="ot">${esc(o.target)}</span><span class="oc">${esc(end&&o.message?o.message:o.command)}</span><span class="oe">${right}</span>${end?`<button class="orm" data-op="${esc(String(o.id))}" aria-label="Hide">${ico('g-x')}</button>`:''}</li>`;}).join('');
+    const fresh=!opsPainted.has(o.id);opsPainted.add(o.id);
+    return `<li class="orow${fresh?' new':''}" data-st="${o.state}" title="${tip}"><span class="om">${mark}</span><span class="oa">${esc(WORD[o.act]||o.act)}</span><span class="ot">${esc(o.target)}</span><span class="oc">${esc(end&&o.message?o.message:o.command)}</span><span class="oe">${right}</span>${end?`<button class="orm" data-op="${esc(String(o.id))}" aria-label="Hide">${ico('g-x')}</button>`:''}</li>`;}).join('');
   opsTimer=setTimeout(paintOps,1000);   /* the elapsed times tick; finished rows leave after OPS_LINGER */
 }
 $('#obar').addEventListener('click',e=>{const x=e.target.closest('[data-op]');if(x){opsHidden.add(isNaN(+x.dataset.op)?x.dataset.op:+x.dataset.op);paintOps();return;}
@@ -2091,7 +2092,7 @@ paint();
 new ResizeObserver(()=>app.style.setProperty('--hd-h',$('#hd').offsetHeight+'px')).observe($('#hd'));
 new ResizeObserver(()=>layoutRibs()).observe($('#body'));
 /* toasts sit above the filter bar */
-{const fb=()=>app.style.setProperty('--fb-h',($('#fbar').offsetHeight+$('#qbar').offsetHeight)+'px');const ro=new ResizeObserver(fb);ro.observe($('#qbar'));ro.observe($('#fbar'));}
+{const fb=()=>app.style.setProperty('--fb-h',($('#fbar').offsetHeight+$('#qbar').offsetHeight+$('#obar').offsetHeight)+'px');const ro=new ResizeObserver(fb);ro.observe($('#qbar'));ro.observe($('#fbar'));ro.observe($('#obar'));}
 {let raf=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(fitRows);});ro.observe(document.documentElement);ro.observe($('#body'));}
 paintUsage();
 if(P.get('drop'))openFleets();
