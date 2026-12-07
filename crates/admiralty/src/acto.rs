@@ -68,12 +68,12 @@ pub fn targets(layout: &Value, herdr: &str, explicit: Option<&str>) -> Vec<(Stri
             }
             let shows = match t["source"]["kind"].as_str() {
                 Some("herdr") => t["source"]["session"] == herdr,
-                // a shell tab running Herdr: Acto keeps its command as `resume`
-                // (the whole command line on Windows; elsewhere only the
-                // program's name, which cannot tell a Herdr session apart)
+                // a shell tab running Herdr with arguments: Acto keeps its command
+                // as `resume` (the whole line on Windows; elsewhere only the
+                // program's name). A bare `herdr` is the fallback below, on every OS.
                 Some("shell") => t["resume"]
                     .as_str()
-                    .filter(|r| cfg!(windows) || r.split_whitespace().count() > 1)
+                    .filter(|r| r.split_whitespace().count() > 1)
                     .and_then(herdr_command_session)
                     .is_some_and(|s| s == herdr),
                 _ => false,
