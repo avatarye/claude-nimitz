@@ -456,6 +456,7 @@ pub(crate) mod tests {
             tasks: vec![],
             issues: vec![],
             pane: None,
+            pane_local: false,
             effort: None,
         }
     }

@@ -117,6 +117,9 @@ pub fn status(ctx: &Ctx) -> Result<i32, String> {
             if let Some(s) = &m.session {
                 m.pane = sh.panes.iter().find(|p| p.session_id.as_deref() == Some(s.session_id.as_str())).map(|p| p.pane.pane_id.clone());
             }
+            // its question waits in its own pane: the user answers it there,
+            // and leads neither relay nor report it (rules v13)
+            m.pane_local = m.pane.is_some() && m.status == nimitz_core::Status::NeedsYou;
         }
     }
     // run from another Herdr session than the recorded one: the panes shown

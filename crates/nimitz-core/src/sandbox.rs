@@ -1052,6 +1052,20 @@ fn start_as(base: &Path, cwd: &str, name: &str, mode: &str, settings: Option<&St
     };
     let t = crate::evidence::now();
     let labels = labels_from_settings(settings);
+    // test hook: world.json `blocked_start: "<needs>"` holds a new job before
+    // its session begins, as Claude Code does on a project MCP server nobody
+    // approved: `state: blocked` with that question, no SessionStart, no
+    // transcript, until someone attaches and answers
+    let blocked = read_json(&base.join("world.json")).and_then(|w| w.get("blocked_start").and_then(|v| v.as_str()).map(str::to_string));
+    if let (Some(needs), None, "startup") = (blocked, keep, source) {
+        let row = json!({"sessionId": sid, "resumeSessionId": sid, "daemonShort": short, "name": name, "nameSource": "user",
+                         "cwd": cwd, "state": "blocked", "needs": needs, "createdAt": ms(t), "updatedAt": ms(t),
+                         "tokens": 0, "inFlight": {"tasks": 0, "queued": 0},
+                         "respawnFlags": respawn_flags(name, mode, settings.map(String::as_str))});
+        save_job(base, &short, &row);
+        write_session_file(base, &short, &sid, cwd, name, t);
+        return short;
+    }
     let row = json!({"sessionId": sid, "resumeSessionId": sid, "daemonShort": short, "name": name, "nameSource": if name.is_empty() { "auto" } else { "user" },
                      "cwd": cwd, "state": "running", "createdAt": ms(t), "updatedAt": ms(t),
                      "tokens": 0, "inFlight": {"tasks": 0, "queued": 0},

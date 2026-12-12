@@ -1036,6 +1036,7 @@ fn build_member(
         tasks,
         issues: vec![],
         pane: None,
+        pane_local: false,
         effort: crate::config::launch_effort(env, fc, id),
     };
     // Every member carries its own issues: the session rules, then what needs

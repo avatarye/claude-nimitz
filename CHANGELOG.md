@@ -18,6 +18,15 @@
 
 ### Changed
 
+- **Rules v13: a question waits in the member's own pane.** A question
+  from a member whose own session shows in a multiplexer pane stays there:
+  its lead and the admiral don't relay it, don't report it as needs-you and
+  don't answer it for the user; they may say once that it waits in its
+  pane. This wins over a fleet rule that passes every needs-you on. A
+  member with no pane is relayed as before. `nimitz status --json` marks
+  such a needs-you `pane_local` (beside its `pane`), so a lead's monitor
+  can leave it out without guessing. Running members get the new rules at
+  their next prompt.
 - **A ship with its own pane keeps its questions to itself.** A ship whose
   session shows in a multiplexer pane is answered there: its needs-you notice
   is no longer relayed to its commodore (the notice says `skipped`), so the
@@ -35,6 +44,21 @@
   browser. The Done crew chip now opens every `+N done` at once, instead of
   `z` switching it for every fleet. A name search finds a crew in a closed
   row.
+
+### Fixed
+
+- **A start Claude Code holds on an MCP server approval needs you, and
+  leaves nothing behind.** Claude Code holds a new job before its session
+  begins when the folder's `.mcp.json` has a project MCP server nobody
+  approved (`state: blocked`, "approve 1 new project MCP server (Notion)").
+  `nimitz start` waited 15 s for a session that never began, refused
+  `lineage.broken`, and left the job parked with no conversation, so `nimitz
+  open` then refused `history.lost`. Now the start sees the held job at
+  once and says `start.blocked`: "needs you", the question, and the fix (the
+  server, as `.mcp.json` spells it, in `enabledMcpjsonServers`, or
+  `disabledMcpjsonServers` to keep it off, in the folder's
+  `.claude/settings.local.json`). The held job of a cold launch is stopped
+  and removed; the next start runs once the server is approved.
 
 ### Upgrading
 

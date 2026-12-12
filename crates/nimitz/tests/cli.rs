@@ -3430,6 +3430,32 @@ fn a_ship_with_its_own_pane_is_not_relayed_to_its_lead() {
     assert!(rx.recv_timeout(std::time::Duration::from_millis(500)).is_err(), "nothing went to the lead's inbox");
 }
 
+/// `status --json` marks a needs-you whose question waits in the member's
+/// own pane `pane_local`, so a lead's monitor need not guess (rules v13); a
+/// needs-you with no pane of its own is not marked.
+#[cfg(unix)]
+#[test]
+fn status_marks_a_question_waiting_in_the_members_own_pane() {
+    let sb = Sb::new(true);
+    let sid = sb.member("MAIN/ARGOS/CLEAN")["session"]["session_id"].as_str().unwrap().to_string();
+    for e in std::fs::read_dir(sb.base.join("claude_home").join("sessions")).unwrap().flatten() {
+        let mut v: Value = serde_json::from_slice(&std::fs::read(e.path()).unwrap()).unwrap_or_default();
+        if v["sessionId"] == sid.as_str() {
+            v["status"] = Value::from("waiting");
+            v["waitingFor"] = Value::from("approve Bash");
+            std::fs::write(e.path(), v.to_string()).unwrap();
+        }
+    }
+    let m = sb.member("MAIN/ARGOS/CLEAN");
+    assert_eq!((m["status"].as_str(), m["pane"].is_null(), m.get("pane_local")), (Some("NeedsYou"), true, None), "no pane: the lead's to pass on: {m}");
+    sb.pane_for("MAIN/ARGOS/CLEAN");
+    let m = sb.member("MAIN/ARGOS/CLEAN");
+    assert_eq!((m["status"].as_str(), m["pane"].is_string(), m["pane_local"].as_bool()), (Some("NeedsYou"), true, Some(true)), "{m}");
+    // an idle member in its pane is not marked
+    let idle = sb.member("MAIN/ARGOS");
+    assert!(idle.get("pane_local").is_none(), "{idle}");
+}
+
 /// A needs-you notice goes into the lead's inbox socket as a cross-session
 /// message from nimitz, nothing typed. `nimitz signal` types while the lead's
 /// pane can take it (the user's own words keep their authority).
@@ -4168,4 +4194,47 @@ fn a_command_starts_the_admiralty_web_page_once_with_a_clean_env() {
     wait_for(2);
     let rec: Value = serde_json::from_str(&std::fs::read_to_string(state.join("admiralty-serve.json")).unwrap()).unwrap();
     assert_eq!(rec["token"].as_str(), Some(token.as_str()));
+}
+
+/// A new job Claude Code holds before its session begins (a project MCP
+/// server nobody approved: `state: blocked`, `needs`) is a `start.blocked`
+/// that needs the user, at once and not after 15 s, naming the server as the
+/// folder's `.mcp.json` spells it and where to approve it; the held job is
+/// stopped and removed, so no member is left on a job with no conversation
+/// (`history.lost`), and the start runs once the answer is given.
+#[test]
+fn a_start_claude_code_holds_on_an_mcp_approval_needs_you_and_leaves_nothing() {
+    let sb = Sb::new(false);
+    let cwd = PathBuf::from(sb.member("MAIN/ARGOS/FRESH")["cwd"].as_str().unwrap());
+    std::fs::write(cwd.join(".mcp.json"), r#"{"mcpServers": {"notion": {"command": "npx", "args": ["notion-mcp"]}}}"#).unwrap();
+    let world = sb.base.join("world.json");
+    let set = |v: Option<&str>| {
+        let mut w: Value = serde_json::from_slice(&std::fs::read(&world).unwrap()).unwrap();
+        match v {
+            Some(v) => w["blocked_start"] = Value::from(v),
+            None => {
+                w.as_object_mut().unwrap().remove("blocked_start");
+            }
+        }
+        std::fs::write(&world, serde_json::to_vec(&w).unwrap()).unwrap();
+    };
+    set(Some("approve 1 new project MCP server (Notion) — attach to respond"));
+    let t = std::time::Instant::now();
+    let r = sb.run(&["start", "MAIN/ARGOS/FRESH", "--yes"]);
+    assert!(t.elapsed() < std::time::Duration::from_secs(10), "it said so at once, not after the 15 s wait");
+    assert_ne!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("start.blocked") || r.out.contains("needs you: MAIN/ARGOS/FRESH did not start"), "{}", r.out);
+    assert!(r.out.contains("approve 1 new project MCP server (Notion)"), "{}", r.out);
+    assert!(r.out.contains(r#""enabledMcpjsonServers": ["notion"]"#), "the server as .mcp.json spells it: {}", r.out);
+    assert!(!r.out.contains("lineage.broken"), "{}", r.out);
+    // nothing left behind: no job, no session, no lineage or history issue
+    let m = sb.member("MAIN/ARGOS/FRESH");
+    assert!(m["session"].is_null(), "{m}");
+    let codes: Vec<&str> = m["issues"].as_array().unwrap().iter().filter_map(|i| i["code"].as_str()).collect();
+    assert!(!codes.iter().any(|c| *c == "history.lost" || *c == "lineage.broken"), "{codes:?}");
+    // approved: the next start runs
+    set(None);
+    let r = sb.run(&["start", "MAIN/ARGOS/FRESH", "--yes"]);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(sb.member("MAIN/ARGOS/FRESH")["session"]["session_id"].is_string());
 }

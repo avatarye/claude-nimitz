@@ -649,7 +649,7 @@ fn wait_for_shell(mux: &dyn Mux, pane: &PaneRef) -> bool {
 /// `history.lost`, a copy is `lineage.broken`); then a lead is pinned.
 fn after_wake(ctx: &Ctx, out: &mut Outcome, failed: &mut Vec<Id>, id: &Id, cwd: &str, since: f64, session: &str) {
     let env = &ctx.env;
-    match nimitz_core::sessions::bind_started(env, id, Some(cwd), since, Some(session), "resume", nimitz_core::sessions::BIND_TIMEOUT_S) {
+    match nimitz_core::sessions::bind_started(env, id, Some(cwd), since, Some(session), "resume", nimitz_core::sessions::BIND_TIMEOUT_S, None) {
         Ok(sid) => {
             if out::verbose() {
                 out::ok(&format!("{id}: the attach woke it; SessionStart resume of {} verified", &sid[..sid.len().min(8)]));
