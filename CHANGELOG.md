@@ -12,6 +12,15 @@
 - **Admiralty: a done status.** An idle member whose Herdr pane says done (a
   finished turn nobody has looked at yet) shows as done, in the TUI and the
   web page, with its own filter chip.
+- **Admiralty web: done crew fold under each member, as in the TUI.** A
+  member's crew that finished over 30 minutes ago go under one `+N done` row
+  below its other crew, closed at first (the TUI's rule: a nested crew goes
+  with its parent, a running one keeps its parent in view, a Workflow run
+  folds as one). A click or enter on the row opens or closes it, and so does
+  `z` on the member or one of its crew; each member's choice is kept in the
+  browser. The Done crew chip now opens every `+N done` at once, instead of
+  `z` switching it for every fleet. A name search finds a crew in a closed
+  row.
 
 ## 0.7.24 (2026-12-06)
 
