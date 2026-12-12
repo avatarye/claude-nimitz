@@ -163,7 +163,7 @@ ship set <F/SQ/SHIP> [same flags] [--no-dir <label>] [--edit]
 ship rm <F/SQ/SHIP>
 machine add <F> <label> [--hostname H] [--dir F/SQ/SHIP=PATH]...
 machine rm <F> <label>
-machine set <label> [--claude-bin PATH] [--native-bin PATH] [--provider anthropic|bedrock|vertex]
+machine set <label> [--claude-bin PATH] [--native-bin PATH] [--provider anthropic|bedrock|vertex] [--admiralty-web on|off]
 settings get [<key>] [--fleet F]
 settings set <key> <value> [--fleet F]
 harness list [--fleet F]

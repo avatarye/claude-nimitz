@@ -28,7 +28,8 @@ themselves run to manage the fleet.
 who is busy, who waits on you, what went wrong and how to fix it. You can act
 from it too, and it shows the exact `nimitz` command before anything runs.
 `admiralty serve` draws the same fleets as a web page, for a browser or a
-host's side pane:
+host's side pane; nimitz starts it when none runs, on a URL that stays the
+same (`nimitz doctor` shows it):
 
 <p align="center"><img src="docs/img/admiralty-web.png" width="360" alt="Admiralty's web GUI: one capsule row per member, squadrons as groups, the quick switch and filters at the bottom"></p>
 

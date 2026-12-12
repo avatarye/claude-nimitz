@@ -30,7 +30,7 @@ use crate::web_model::{self, Meta};
 
 /// The page, one file (`crates/admiralty/web/index.html`).
 pub const INDEX_HTML: &str = include_str!("../web/index.html");
-pub const DEFAULT_PORT: u16 = 7690;
+pub const DEFAULT_PORT: u16 = nimitz_core::admiralty_web::DEFAULT_PORT;
 /// How long a plan's `plan_id` stays good for its confirm.
 pub const CONFIRM_TTL: Duration = Duration::from_secs(120);
 /// The event stream's heartbeat.
@@ -150,9 +150,7 @@ impl Drop for Server {
 
 /// A random token: 32 hex characters from the OS's random source.
 pub fn new_token() -> Result<String, String> {
-    let mut b = [0u8; 16];
-    nimitz_core::os::random(&mut b).map_err(|e| format!("no random source for the token: {e}"))?;
-    Ok(b.iter().map(|x| format!("{x:02x}")).collect())
+    nimitz_core::admiralty_web::new_token()
 }
 
 /// Equal, in time that does not depend on where they differ.
@@ -274,7 +272,7 @@ pub fn parse_target(s: &str) -> Result<Target, String> {
 
 /// `$NIMITZ_HOME/admiralty-web.json`, 0600: it holds the token.
 pub fn discovery_path(env: &Env) -> PathBuf {
-    env.home.join("admiralty-web.json")
+    nimitz_core::admiralty_web::discovery_path(env)
 }
 
 /// Write the discovery file, unless another live server's is there (two

@@ -35,6 +35,8 @@ and jump), never to starting.
 | `NIMITZ_CRASH_WINDOW` | `20` (s) | how long a start waits for the daemon to restart a crashed job (state `crashed`, or `working` with no live pid) before it resumes the job itself; tests set it low |
 | `NIMITZ_HOOK_PID` | `getppid()` | the hook's Claude Code process (test override: the sandbox's fake `claude` names a stable fake pid per job) |
 | `NIMITZ_HOOK_SESSION_FILE` | `<claude home>/sessions/<pid>.json` | the session file the SessionStart hook reads (test override) |
+| `NIMITZ_ADMIRALTY_WEB` | unset: on, but off for a development build (in cargo's target folder) | `0`/`off`: no `nimitz` command starts the Admiralty web page; `1`/`on`: they do, also from a development build (its tests). The sandbox env sets `0`. This machine's `admiralty_web = false` (`nimitz machine set --admiralty-web off`) is off too |
+| `NIMITZ_ADMIRALTY_BIN` | the `admiralty` beside nimitz, else PATH's, else `~/.cargo/bin`'s | the binary that start runs (`admiralty serve`) |
 | `NIMITZ_PLUGIN_HOOKS` | the `installPath` of the `nimitz@...` entry in `~/.claude/plugins/installed_plugins.json`, plus `hooks/hooks.json` | the installed plugin's hooks file `doctor` checks; tests point it at a file |
 
 ## 3. Config files (TOML, in `NIMITZ_HOME/<fleet>/`)

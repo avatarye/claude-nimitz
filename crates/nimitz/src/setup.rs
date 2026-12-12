@@ -469,6 +469,34 @@ fn run_bounded(program: &str, args: &[&str], limit: std::time::Duration) -> Resu
 /// ready. Herdr absent, or `plugin list --json` failing (a Herdr older than
 /// 0.9): not checked, said as Info. `--fix` links this build's repo when it is
 /// on disk (unlinking a row whose manifest is gone first), and nothing else.
+/// The Admiralty web page on this machine (`admiralty_web::look`): its URL
+/// when it runs, else why not. This command already started it if it could.
+fn admiralty_web_check(ctx: &Ctx, r: &mut Report) {
+    use nimitz_core::admiralty_web::{self as web, Start};
+    let exe = std::env::current_exe().ok();
+    let label = crate::crud::machine_label(ctx).unwrap_or_else(|_| "<label>".into());
+    match web::look(&ctx.env, &ctx.vars, exe.as_deref()) {
+        Start::Running(rec) => r.ok(&format!("Admiralty web page at {} (pid {})", rec.url.unwrap_or_default(), rec.pid.unwrap_or_default())),
+        Start::Starting => r.info("Admiralty web page: starting (nimitz started it under a minute ago)", None),
+        Start::Stopped => r.info("Admiralty web page: not running; the next nimitz command starts it", None),
+        Start::Off(why) => {
+            let fix = format!("nimitz machine set {label} --admiralty-web on");
+            r.info(&format!("Admiralty web page: nimitz does not start it: {why}"), why.contains("this machine").then_some(fix.as_str()));
+        }
+        Start::Failed(at) => {
+            let log = web::log_path(&ctx.env);
+            let last = std::fs::read_to_string(&log).ok().and_then(|t| t.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(200).collect::<String>()));
+            let ago = (nimitz_core::evidence::now() - at).max(0.0) as u64;
+            r.warn(
+                &format!("Admiralty web page: not running; the start {}m ago ended{}", ago / 60, last.map(|l| format!(": {l}")).unwrap_or_default()),
+                Some(&format!("run `admiralty serve` to see why ({} has its output); nimitz tries again {} min after its last start", log.display(), web::RETRY_S as u64 / 60)),
+            );
+        }
+        Start::NoBinary => r.warn("Admiralty web page: no admiralty binary beside nimitz, on PATH or in ~/.cargo/bin", Some("cargo install --locked --path crates/admiralty  # in the claude-nimitz clone")),
+        Start::Started(_) | Start::Error(_) => {}
+    }
+}
+
 fn herdr_plugin_check(ctx: &Ctx, r: &mut Report) {
     let Some(bin) = nimitz_mux::resolve_herdr_bin(&ctx.vars) else { return };
     let version = env!("CARGO_PKG_VERSION");
@@ -723,6 +751,7 @@ fn doctor_report(ctx: &Ctx, fix: bool) -> i32 {
     herdr_resume_check(ctx, &mut r);
     // Admiralty's Herdr plugin (#1): not linked, the overlay key does nothing
     herdr_plugin_check(ctx, &mut r);
+    admiralty_web_check(ctx, &mut r);
 
     // Hooks: the plugin, or nimitz hook commands in the user settings.
     let settings = read_json(&settings_path(ctx)).unwrap_or(json!({}));

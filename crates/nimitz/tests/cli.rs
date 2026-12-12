@@ -4092,3 +4092,80 @@ fn a_signal_reaches_a_non_member_session_by_its_inbox() {
     assert!(r.code == 2 && r.out.contains("never types into a pane that is no member's"), "{}", r.out);
     assert!(rx.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "nothing sent by a refused signal");
 }
+
+/// Every command but the hook starts the Admiralty web page when none runs:
+/// once (the next command finds it starting, or failed and not yet due
+/// again), detached, with an env that names no member, pane or Claude Code
+/// session, and its token kept before it answers. A sandbox and a
+/// development build start nothing unless `NIMITZ_ADMIRALTY_WEB=1`.
+#[cfg(unix)]
+#[test]
+fn a_command_starts_the_admiralty_web_page_once_with_a_clean_env() {
+    use std::os::unix::fs::PermissionsExt;
+    let sb = Sb::new(false);
+    let log = sb.base.join("fake-admiralty.log");
+    let fake = sb.base.join("fake-admiralty");
+    std::fs::write(&fake, format!("#!/bin/sh\n{{ echo \"args: $*\"; env | sort; }} >> '{}'\necho 'cannot listen on 127.0.0.1:7690: Address already in use'\n", log.display())).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let state = PathBuf::from(&sb.vars["NIMITZ_STATE"]);
+    let starts = || std::fs::read_to_string(&log).unwrap_or_default().matches("args: ").count();
+    let wait_for = |n: usize| {
+        let t = std::time::Instant::now();
+        while starts() < n && t.elapsed() < std::time::Duration::from_secs(10) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        // and nothing more after it
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(starts(), n, "{}", std::fs::read_to_string(&log).unwrap_or_default());
+    };
+    let fake_s = fake.to_str().unwrap();
+    // the sandbox's own env says off
+    let r = raw(&sb.vars, &["status"], &[("NIMITZ_ADMIRALTY_BIN", fake_s)], None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    wait_for(0);
+    // the hook never starts it
+    let r = raw(&sb.vars, &["hook", "SessionStart"], &[("NIMITZ_ADMIRALTY_WEB", "1"), ("NIMITZ_ADMIRALTY_BIN", fake_s)], Some("{}"));
+    assert_eq!(r.code, 0, "{}", r.out);
+    wait_for(0);
+    // a member's command, in a pane, inside Claude Code
+    let on = [
+        ("NIMITZ_ADMIRALTY_WEB", "1"),
+        ("NIMITZ_ADMIRALTY_BIN", fake_s),
+        ("NIMITZ_ID", "MAIN/ARGOS/BOLT"),
+        ("NIMITZ_ROLE", "ship"),
+        ("HERDR_PANE_ID", "p9"),
+        ("CLAUDECODE", "1"),
+        ("LC_ALL", "C"),
+    ];
+    let r = raw(&sb.vars, &["status"], &on, None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("[INFO] started the Admiralty web page at http://127.0.0.1:7690/ "), "{}", r.out);
+    wait_for(1);
+    let seen = std::fs::read_to_string(&log).unwrap();
+    assert!(seen.starts_with("args: serve\n"), "{seen}");
+    for gone in ["NIMITZ_ID=", "NIMITZ_ROLE=", "HERDR_PANE_ID=", "CLAUDECODE=", "NIMITZ_ADMIRALTY_WEB=", "NIMITZ_ADMIRALTY_BIN="] {
+        assert!(!seen.lines().any(|l| l.starts_with(gone)), "{gone} reached the server: {seen}");
+    }
+    for kept in [format!("NIMITZ_STATE={}", sb.vars["NIMITZ_STATE"]), format!("NIMITZ_HOME={}", sb.vars["NIMITZ_HOME"]), "LC_ALL=C".into()] {
+        assert!(seen.lines().any(|l| l == kept), "{kept} missing: {seen}");
+    }
+    let rec: Value = serde_json::from_str(&std::fs::read_to_string(state.join("admiralty-serve.json")).unwrap()).unwrap();
+    let token = rec["token"].as_str().unwrap().to_string();
+    assert_eq!(token.len(), 32, "{rec}");
+    // the next command: it is starting, nothing more
+    let r = raw(&sb.vars, &["status"], &on, None);
+    assert!(!r.out.contains("started the Admiralty"), "{}", r.out);
+    wait_for(1);
+    // two minutes on, still no server: doctor says why, and nothing starts
+    std::fs::write(state.join("admiralty-serve.start"), format!("{}\n", nimitz_core::evidence::now() - 120.0)).unwrap();
+    let r = raw(&sb.vars, &["doctor"], &on, None);
+    assert!(r.out.contains("Admiralty web page: not running; the start 2m ago ended: cannot listen on 127.0.0.1:7690: Address already in use"), "{}", r.out);
+    wait_for(1);
+    // past the retry: started again, with the same token
+    std::fs::write(state.join("admiralty-serve.start"), format!("{}\n", nimitz_core::evidence::now() - 700.0)).unwrap();
+    let r = raw(&sb.vars, &["status"], &on, None);
+    assert!(r.out.contains("[INFO] started the Admiralty web page"), "{}", r.out);
+    wait_for(2);
+    let rec: Value = serde_json::from_str(&std::fs::read_to_string(state.join("admiralty-serve.json")).unwrap()).unwrap();
+    assert_eq!(rec["token"].as_str(), Some(token.as_str()));
+}

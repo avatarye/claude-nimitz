@@ -2,6 +2,20 @@
 
 ## 0.7.25 (unreleased)
 
+### Added
+
+- **nimitz starts the Admiralty web page, on a URL that stays the same.**
+  Every `nimitz` command but the hook makes sure `admiralty serve` runs on
+  this machine; when none does, it starts one in the background and says so
+  in one line. The server keeps its port and token in
+  `$NIMITZ_STATE/admiralty-serve.json`, so its URL survives a restart or a
+  reboot: a bookmark or a forwarded port keeps working. `--port N` and
+  `--token T` replace the kept ones, `--new-token` makes a new token. It runs
+  with an env that names no member and no pane, so its actions are never a
+  member's. `nimitz doctor` shows its URL, or why it is not running;
+  `nimitz machine set <label> --admiralty-web off` keeps it off on that
+  machine (the key raises `machines.toml`'s `min_nimitz` to 0.7.25).
+
 ### Changed
 
 - **A ship with its own pane keeps its questions to itself.** A ship whose
@@ -12,6 +26,14 @@
 - **Admiralty: a done status.** An idle member whose Herdr pane says done (a
   finished turn nobody has looked at yet) shows as done, in the TUI and the
   web page, with its own filter chip.
+
+### Upgrading
+
+- A running `admiralty serve` from 0.7.24 is taken over at the first nimitz
+  command: its port and token are kept, so its URL stays. Nothing to run.
+- `--admiralty-web off` raises `machines.toml`'s `min_nimitz` to 0.7.25.
+  Where `NIMITZ_HOME` is shared between machines, set it only once every
+  machine runs 0.7.25, or the older ones refuse the file.
 
 ## 0.7.24 (2026-12-06)
 

@@ -116,6 +116,8 @@ pub fn env_for(base: &Path) -> HashMap<String, String> {
         // a machine that booted at the epoch: no fixture's SessionEnd is
         // from before it (a test that needs a reboot sets its own)
         ("NIMITZ_BOOT_TIME".into(), "0".into()),
+        // a world never gets a web page of its own (`admiralty_web::ensure`)
+        (crate::admiralty_web::SWITCH.into(), "0".into()),
     ])
 }
 

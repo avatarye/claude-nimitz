@@ -176,6 +176,7 @@ fn dispatch(argv: Vec<String>) -> i32 {
         if let Some(code) = auto_migrate(&ctx.env, &cmd) {
             return code;
         }
+        admiralty_web(&ctx);
     }
     let r = match COMMANDS.iter().find(|(name, _)| *name == cmd) {
         Some((_, run)) => run(&ctx),
@@ -262,6 +263,22 @@ fn auto_migrate(env: &Env, cmd: &str) -> Option<i32> {
         formats::record_machine(env);
     }
     None
+}
+
+/// The Admiralty web page runs on this machine (`admiralty_web::ensure`,
+/// one small read when it does): a line on stderr when this command started
+/// it, else nothing (with `--verbose`, why a start failed).
+fn admiralty_web(ctx: &Ctx) {
+    use nimitz_core::admiralty_web::{ensure, Start};
+    let exe = std::env::current_exe().ok();
+    match ensure(&ctx.env, &ctx.vars, exe.as_deref()) {
+        Start::Started(url) => {
+            let at = url.split('?').next().unwrap_or(&url);
+            eprintln!("[INFO] started the Admiralty web page at {at} (`nimitz doctor` shows its URL; `nimitz machine set <label> --admiralty-web off` keeps it off)");
+        }
+        Start::Error(e) if out::verbose() => eprintln!("[WARN] the Admiralty web page did not start: {e}"),
+        _ => {}
+    }
 }
 
 fn usage_error(e: &str) -> i32 {
