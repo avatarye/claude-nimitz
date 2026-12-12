@@ -227,6 +227,52 @@ fn a_click_on_a_members_box_goes_to_it_and_never_folds() {
     assert!(js.contains("case'fold':"), "the badge's fold");
 }
 
+/// A member's crew done over 30 min ago go under one `+N done` row, as the
+/// TUI's: after its other crew, before its jobs, closed until opened. z on
+/// the member, the row or one of its crew opens and closes that member's
+/// fold (no longer the Done crew chip for every fleet); enter and a click on
+/// the row do too; the open ones are kept in this browser. The fold itself
+/// runs in node, when it is installed.
+#[test]
+fn old_crew_fold_into_a_members_plus_n_done() {
+    let js = page_script();
+    let z = js_fn(js, "keyZ");
+    assert!(z.contains("crewFoldToggle(cf)") && !z.contains("toggleKind"), "{z}");
+    assert!(js_fn(js, "keyEnter").contains("crewFoldToggle(r.n)"), "enter on the row");
+    assert!(js.contains("case'cfold':"), "a click on the row");
+    assert!(js_fn(js, "crewFoldToggle").contains("saveCrewOpen()"), "kept");
+    assert!(js_fn(js, "saveCrewOpen").contains("store.set('crewOpen'"), "in this browser");
+    assert!(js.contains("S.crewOpen=new Set(store.get('crewOpen',[]))"), "read back on load");
+    // a member's box still never folds, its +N done included
+    assert!(!js_fn(js, "goMember").contains("fold"));
+    let Ok(dir) = tempfile::tempdir() else { return };
+    let mins = js.lines().find(|l| l.starts_with("const mins=")).expect("mins");
+    let run = r#"
+const kids=[{id:'c1',rank:'crew',state:'busy',age:'2m',fold:false},{id:'c2',rank:'crew',state:'done',age:'40m',fold:true},
+  {id:'c3',rank:'crew',state:'done',age:'2h',fold:true},{id:'c4',rank:'crew',state:'done',age:'50m',fold:false},{id:'t1',rank:'job',state:'done',age:''}];
+const out=foldCrew('M/SQ/S',kids),cf=out.find(k=>k.rank==='cfold');
+const demo=foldCrew('m',[{id:'a',rank:'crew',state:'done',age:'42m'},{id:'b',rank:'crew',state:'busy',age:'50m'},{id:'c',rank:'crew',state:'done',age:'10m'}]);
+console.log(JSON.stringify({ids:out.map(k=>k.id),name:cf.name,age:cf.age,of:cf.of,inner:cf.kids.map(k=>k.id),cfOf:[...new Set(cf.kids.map(k=>k.cfOf))],
+  none:foldCrew('x',[kids[0]]).map(k=>k.id),demo:demo.map(k=>k.id)}));
+"#;
+    let f = dir.path().join("fold.js");
+    std::fs::write(&f, format!("{mins}\n{}\n{}\n{run}", js_fn(js, "foldsAway"), js_fn(js, "foldCrew"))).unwrap();
+    let o = match std::process::Command::new("node").arg(&f).output() {
+        Ok(o) => o,
+        Err(_) => return eprintln!("node is not installed: the fold is not run"),
+    };
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    // the server's `fold` decides (c4 stays out: the TUI keeps it in view); the youngest age is the row's
+    assert_eq!(v["ids"], serde_json::json!(["c1", "c4", "cf:M/SQ/S", "t1"]), "{v}");
+    assert_eq!((v["name"].as_str(), v["age"].as_str(), v["of"].as_str()), (Some("+2 done"), Some("40m"), Some("M/SQ/S")));
+    assert_eq!(v["inner"], serde_json::json!(["c2", "c3"]));
+    assert_eq!(v["cfOf"], serde_json::json!(["M/SQ/S"]));
+    assert_eq!(v["none"], serde_json::json!(["c1"]), "nothing to fold: no row");
+    // the demo page (no `fold`): done over 30 min ago
+    assert_eq!(v["demo"], serde_json::json!(["b", "c", "cf:m"]));
+}
+
 /// The page's script parses (node, when it is installed).
 #[test]
 fn the_page_script_parses() {

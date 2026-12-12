@@ -57,6 +57,12 @@ idle, stopped, unknown, stowaways, done crew; every row is exactly one), and
 a pressed chip means that kind is on screen. A click shows or hides it; a
 right click shows only that kind, and a second right click puts every chip
 back. A hidden row's parent that still leads to a shown row stays, faded.
+A member's crew done over 30 min ago fold into one `+N done` row below its
+other crew, as in the TUI (the server marks them with the TUI's rule:
+`view::folded_crew_ids`). A click or enter on the row, or `z` on the member
+or one of its crew, opens or closes it; the open ones are kept in the
+browser. The done crew chip opens every `+N done`; a name search finds a
+crew in a closed one.
 It prints its URL; `--open` opens it in the system browser. It refreshes every
 `--interval` seconds (2) and pushes each change to the page. ctrl-c (or
 SIGTERM) stops it.
