@@ -47,8 +47,8 @@ Nelson's Flagbridge (`plans/admiralty-flagbridge-alignment.md`): one capsule
 row per member, all the same height, its tint and hairline the member's status;
 indentation for rank, squadrons as groups; on the right, in fixed slots, issue,
 run time, a context ring, the model's mark and a details button. A click on a
-row is `enter` (its pane; none: a commodore or a crewed ship folds, else
-`nimitz open`, confirmed); a click on a commodore's or crewed ship's rank icon
+member's row goes to its pane (none: `nimitz open`, confirmed), and never
+folds; a click on a commodore's or crewed ship's rank icon
 folds its ships or crew; the details button opens one row's panel (what it
 said, its question, its details and actions), drawn as part of the row. The
 quick switch and the filters fold at the bottom, above the status bar; the
