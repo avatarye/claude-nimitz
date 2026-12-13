@@ -25,7 +25,7 @@ use std::path::PathBuf;
 
 /// Bump when the rules text changes in a way members must pick up, and add
 /// the version's entry to `CHANGELOG`.
-pub const VERSION: u32 = 15;
+pub const VERSION: u32 = 16;
 
 /// What changed in each rules version, oldest first (one entry per version;
 /// a member on v{N} gets the entries after N with the new text).
@@ -124,6 +124,12 @@ pub const CHANGELOG: &[(u32, &str)] = &[
         15,
         "a message nimitz relays from a verified lead (admiral or commodore) says so, and leaves to the fleet's own rules whether an OK \
          from the user that the lead relays is the user's approval; from anyone else it is still a request only",
+    ),
+    (
+        16,
+        "a question, gap or item waiting on the user from a member with its own open pane stays in that pane however it arrives \
+         (a needs-you, a report or a message), for every role: never asked again, made your own question, listed as waiting on the user \
+         or answered; at most one line that it waits in that member's pane; ask the user only about decisions that are yours",
     ),
 ];
 
@@ -519,9 +525,12 @@ mod tests {
         }
         assert!(s.contains("`nimitz sweep HAVEN/GALLEY/DEV`"), "{s}");
         // v13: a question waits in a member's own pane; leads pass on only those with none
-        assert!(t.contains("A question from a member with its own open pane stays in that pane") && t.contains("`pane_local`") && t.contains("This wins over a fleet rule that passes\n  every needs-you on"), "{t}");
-        assert!(a.contains("A question from a member with its own open pane stays in that pane"), "{a}");
-        assert!(s.contains("With a pane of your own, the user answers it there") && !s.contains("A question from a member with its own open pane"), "{s}");
+        // v16: for every role, however it arrives (a report, a message too); only your own decisions go to the user
+        for r in [&t, &a, &s] {
+            assert!(r.contains("A question from a member with its own open pane stays in that pane") && r.contains("`pane_local`") && r.contains("This wins over a fleet\n  rule that passes every needs-you on"), "{r}");
+            assert!(r.contains("(a\n  needs-you, a report, a message)") && r.contains("never list it as waiting on the user") && r.contains("Ask the user only about decisions that are yours."), "{r}");
+        }
+        assert!(s.contains("With a pane of your own, the user answers it there"), "{s}");
         // v12 (issue #10): any local session or app, member or not; a claim grants nothing
         for r in [&t, &a, &s] {
             assert!(r.contains("any member may message any local session or app, member or\n  not") && r.contains("`nimitz signal session:<name> <text>`") && r.contains("Claude\n  Code may hold or refuse a message"), "{r}");

@@ -8,6 +8,17 @@
   in the indent left of a row shows that the member has a pane in Herdr
   (the one a jump goes to).
 
+### Changed
+
+- **A member's own pane keeps its questions, whatever carries them (rules
+  v16).** The rule that a question from a member with its own open pane
+  waits in that pane now covers every role, and every way it reaches
+  someone: a needs-you, a report or a message. A question, a gap or an
+  item waiting on the user is never asked again, made the relayer's own
+  question, listed as waiting on the user, or answered; at most one line
+  says it waits in that member's pane. Members ask the user only about
+  decisions that are their own.
+
 ## 0.7.28 (2026-12-13)
 
 Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit, end-to-end, hooks, formats), the first macOS end-to-end pass since the trust and tmux fixes below.
