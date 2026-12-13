@@ -91,10 +91,12 @@ pub fn targets(layout: &Value, herdr: &str, explicit: Option<&str>) -> Vec<(Stri
         }
     }
     // no tab names the session: for the default one, a bare `herdr` tab is it
-    if out.is_empty() && herdr == "default" {
-        return bare;
-    }
-    out
+    let found = if out.is_empty() && herdr == "default" { bare } else { out };
+    // several tabs show the same Herdr (a second client of it): one is enough,
+    // and focusing each in turn leaves the last one's workspace in front.
+    // The one in the workspace in front (where the user clicked) wins.
+    let front = layout["activeWorkspace"].as_str();
+    found.iter().find(|(p, _)| front.is_some() && pane_workspace(layout, p).as_deref() == front).or(found.first()).cloned().into_iter().collect()
 }
 
 /// The workspace whose layout tree holds `pane`.
@@ -323,6 +325,19 @@ mod tests {
             "desi": {"tabs": [{"name": "desi2", "source": {"kind": "shell", "host": "home-server"}, "resume": "herdr"}]},
         }});
         assert_eq!(targets(&remote, "default", None), vec![("lona".to_string(), Some("HERDR".to_string()))]);
+        // two clients of this Herdr in two workspaces: only the one in front
+        let two = json!({
+            "activeWorkspace": "MBP",
+            "workspaces": {"UBUNTU": {"root": {"type": "pane", "pane": "pive"}}, "MBP": {"root": {"type": "pane", "pane": "lona"}}},
+            "panes": {
+                "pive": {"tabs": [{"name": "pive1", "source": {"kind": "shell"}, "resume": "herdr"}]},
+                "lona": {"tabs": [{"name": "HERDR", "source": {"kind": "shell"}, "resume": "herdr"}]}
+            }
+        });
+        assert_eq!(targets(&two, "default", None), vec![("lona".to_string(), Some("HERDR".to_string()))]);
+        let mut back = two.clone();
+        back["activeWorkspace"] = json!("UBUNTU");
+        assert_eq!(targets(&back, "default", None), vec![("pive".to_string(), Some("pive1".to_string()))]);
         let ws = json!({"workspaces": {
             "nimitz": {"root": {"type": "split", "children": [{"type": "pane", "pane": "web"}, {"type": "pane", "pane": "herdr"}]}},
             "other": {"root": {"type": "pane", "pane": "kado"}},
