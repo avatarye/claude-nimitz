@@ -453,8 +453,8 @@ mod tests {
 
     #[test]
     fn a_node_name_is_its_magicdns_names_first_label() {
-        assert_eq!(node_name("avatar-mbp.tailnet-x.ts.net."), "avatar-mbp");
-        assert_eq!(node_name("Avatar-I7-Server"), "avatar-i7-server");
+        assert_eq!(node_name("west-mac.tailnet-x.ts.net."), "west-mac");
+        assert_eq!(node_name("East-Box-Server"), "east-box-server");
     }
 
     #[test]
@@ -464,8 +464,8 @@ mod tests {
 
     #[test]
     fn envelope_ids_are_file_safe() {
-        let e = new_envelope("home-mbp", &Id("F/SQ/A".into()), &Id("F/SQ/B".into()), "home-server", "hi").unwrap();
-        assert!(safe_name(&e.id) && e.id.starts_with("home-mbp-"), "{}", e.id);
+        let e = new_envelope("west-mac", &Id("F/SQ/A".into()), &Id("F/SQ/B".into()), "far-rack", "hi").unwrap();
+        assert!(safe_name(&e.id) && e.id.starts_with("west-mac-"), "{}", e.id);
         assert!(!safe_name("../x") && !safe_name(""));
     }
 }

@@ -1,12 +1,12 @@
 # Signals between machines
 
-Status: built (2026-12-13), on the user's decisions relayed by the
-HOME/GITHUB commodore.
+Status: built (2026-12-13), on the user's decisions relayed by a
+commodore.
 
 A member on one machine messages a member on another, as `nimitz signal`
 and SendMessage do on one machine:
 
-    nimitz signal HOME/GITHUB/ACTO@home-server "the build is pushed"
+    nimitz signal MAIN/ARGOS/BOLT@far-rack "the build is pushed"
 
 ## Addressing
 
