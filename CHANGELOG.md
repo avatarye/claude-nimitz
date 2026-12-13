@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.7.26 (unreleased)
+## 0.7.26 (2026-12-13)
+
+Tested with Claude Code 2.1.288 - 2.1.346.
 
 ### Added
 
@@ -12,6 +14,10 @@
 
 ### Fixed
 
+- **An Acto jump never lands in another machine's Herdr.** A tab Acto
+  shows from a remote host can name a Herdr session like this machine's
+  (`default`); Admiralty's jump through Acto now skips any tab with a host,
+  so it focuses this machine's pane only.
 - **A test's world never gets an Admiralty web page.** The end-to-end
   tests' members run the installed nimitz, and with 0.7.25's auto-start one
   of them started a web page for its test world, which outlived the test on
