@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.7.25 (unreleased)
+## 0.7.25 (2026-12-13)
+
+Tested with Claude Code 2.1.288 - 2.1.346.
 
 ### Added
 
@@ -65,6 +67,7 @@
 
 ### Upgrading
 
+- Live members get rules v13 at their next prompt; nothing to run.
 - A running `admiralty serve` from 0.7.24 is taken over at the first nimitz
   command: its port and token are kept, so its URL stays. It still runs the
   old page (no `+N done`) until it stops: stop it (`kill <pid>`; `nimitz
