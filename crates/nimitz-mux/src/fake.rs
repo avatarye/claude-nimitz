@@ -130,7 +130,11 @@ pub fn fake_herdr(base: &Path, args: &[String]) -> i32 {
         // the server-naming env the call ran with (a test asserts what a
         // member's herdr child really got, not the map nimitz built)
         let env: serde_json::Map<String, Value> = ["HERDR_SESSION", "HERDR_SOCKET_PATH", "HERDR_CLIENT_SOCKET_PATH", "HERDR_ENV"].iter().filter_map(|k| std::env::var(k).ok().map(|v| (k.to_string(), Value::from(v)))).collect();
-        let _ = writeln!(f, "{}", json!({ "args": args, "env": env }));
+        // one write() per line: callers run at once (a server's poll beside a
+        // jump), and writeln! may split a line into several writes, which
+        // then interleave with another process's; one O_APPEND write does not
+        let line = format!("{}\n", json!({ "args": args, "env": env }));
+        let _ = f.write_all(line.as_bytes());
     }
     let mut world: Value = fs::read(base.join("world.json"))
         .ok()
