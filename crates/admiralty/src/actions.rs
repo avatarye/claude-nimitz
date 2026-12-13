@@ -172,6 +172,11 @@ pub fn cli_command(env: &Env, bin: &str) -> std::process::Command {
         Some(m) => c.env("NIMITZ_MUX", m),
         None => c.env_remove("NIMITZ_MUX"),
     };
+    // the web page's switch, as Admiralty has it (a member launched gets it too)
+    match &env.admiralty_web {
+        Some(v) => c.env(nimitz_core::admiralty_web::SWITCH, v),
+        None => c.env_remove(nimitz_core::admiralty_web::SWITCH),
+    };
     if let Some(h) = &env.herdr_bin {
         c.env("NIMITZ_HERDR_BIN", h);
     }

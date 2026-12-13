@@ -203,6 +203,11 @@ pub fn settings_json(env: &Env, id: &Id, background: bool) -> String {
     vars.insert("NIMITZ_CLAUDE_HOME".to_string(), env.claude_home.to_string_lossy().into_owned());
     // (and the machine name it knows: an alias the caller set holds inside the job's hook)
     vars.insert("NIMITZ_HOSTNAME".to_string(), env.hostname.clone());
+    // the web page's switch, as the caller set it: a world with it off (a
+    // test's) never gets a server from its members' own nimitz commands
+    if let Some(v) = &env.admiralty_web {
+        vars.insert(crate::admiralty_web::SWITCH.to_string(), v.clone());
+    }
     // no pane of the user's: the daemon that runs the job keeps the env of
     // whichever `claude` started it, a Herdr pane's `HERDR_PANE_ID` included,
     // and Herdr's own claude hook in the worker then claims that pane for
@@ -463,6 +468,11 @@ mod tests {
         assert_eq!((&rv["env"]["HERDR_PANE_ID"], &rv["env"]["HERDR_TAB_ID"], &rv["env"]["HERDR_WORKSPACE_ID"]), (&serde_json::json!(""), &serde_json::json!(""), &serde_json::json!("")), "a relaunch clears them again");
         let iv: serde_json::Value = serde_json::from_str(&settings_json(&env, &id, false)).unwrap();
         assert_eq!(iv["env"]["HERDR_PANE_ID"], "", "an interactive launch too");
+        // the web page's switch goes to a member as the caller set it, and only then
+        assert!(iv["env"].get(crate::admiralty_web::SWITCH).is_none(), "{iv}");
+        let off = Env { admiralty_web: Some("0".into()), ..env.clone() };
+        let ov: serde_json::Value = serde_json::from_str(&settings_json(&off, &id, true)).unwrap();
+        assert_eq!(ov["env"][crate::admiralty_web::SWITCH], "0");
         // a lead launches the same way, with its own prompt (plan-v4 section 7)
         let adm = Id::admiral("F");
         let l = launch_bg(&env, &adm, "", Some(&lead_prompt(&adm)));
