@@ -140,20 +140,47 @@ fn serve_demo_on_a_free_port() {
     assert!(!disc.exists(), "removed on shutdown");
 }
 
+/// A spawned server, killed when the test ends however it ends: a panic
+/// before the test's own stop left `serve` running, reparented to init.
+struct Reaped(std::process::Child);
+
+impl std::ops::Deref for Reaped {
+    type Target = std::process::Child;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Reaped {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl Drop for Reaped {
+    fn drop(&mut self) {
+        // a no-op once the test has waited for it (no pid is reused before then)
+        if let Ok(None) = self.0.try_wait() {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
 /// The binary: `admiralty serve --demo --port 0` prints its URL, serves, and
 /// on SIGTERM removes its discovery file from NIMITZ_STATE.
 #[cfg(unix)]
 #[test]
 fn the_serve_command_runs_and_cleans_up() {
     let home = tempfile::tempdir().unwrap();
-    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_admiralty"))
+    let mut child = Reaped(std::process::Command::new(env!("CARGO_BIN_EXE_admiralty"))
         .args(["serve", "--demo", "--port", "0", "--token", "fixedtoken0123"])
         .env("NIMITZ_HOME", home.path())
         .env("NIMITZ_STATE", home.path().join("state"))
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .unwrap();
+        .unwrap());
     let mut out = BufReader::new(child.stdout.take().unwrap());
     let mut first = String::new();
     out.read_line(&mut first).unwrap();
@@ -334,7 +361,7 @@ fn a_web_admiralty_started_over_ssh_finds_the_panes_and_jumps() {
     std::fs::set_permissions(local.join("herdr"), std::fs::Permissions::from_mode(0o755)).unwrap();
     // found where an installer puts it, and never this machine's own Herdr
     ssh.insert("NIMITZ_HERDR_INSTALL_DIRS".into(), local.to_string_lossy().into_owned());
-    let mut child = std::process::Command::new(bin)
+    let mut child = Reaped(std::process::Command::new(bin)
         .args(["serve", "--port", "0", "--token", "t0k3n", "--interval", "0.5"])
         .env_clear()
         .envs(&ssh)
@@ -342,7 +369,7 @@ fn a_web_admiralty_started_over_ssh_finds_the_panes_and_jumps() {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .unwrap();
+        .unwrap());
     let disc = std::path::Path::new(&ssh["NIMITZ_STATE"]).join("admiralty-web.json");
     let until = std::time::Instant::now() + Duration::from_secs(20);
     let port = loop {
