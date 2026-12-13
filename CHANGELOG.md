@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.7.27 (unreleased)
+## 0.7.27 (2026-12-13)
+
+Tested with Claude Code 2.1.288 - 2.1.346. Validated on Linux (unit, end-to-end, hooks, formats); on macOS the unit suite passed but the end-to-end run did not (its temp folders were not trusted there, a gap in the test harness).
 
 ### Added
 
