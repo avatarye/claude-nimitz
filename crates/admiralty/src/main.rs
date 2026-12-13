@@ -242,6 +242,10 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
     let user_env = nimitz_core::env::Env::from_vars(vars);
     let discovery = Some(web::discovery_path(&user_env));
     let keeps = matches!(source, Source::Core);
+    if keeps {
+        // 0.7.26 and older kept it in the home, which machines may share
+        kept::clean_legacy(&user_env);
+    }
     let record = if keeps { kept::read(&user_env).unwrap_or_default() } else { Default::default() };
     let (asked_port, token) = (port, match token {
         Some(TokenAsk::Given(t)) => Some(t),

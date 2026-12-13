@@ -66,10 +66,33 @@ pub fn log_path(env: &Env) -> PathBuf {
     env.state.join("admiralty-serve.log")
 }
 
-/// `NIMITZ_HOME/admiralty-web.json`: the running server's URL and token, for
-/// a host (Acto). A shared home holds the last one any machine wrote.
+/// `NIMITZ_STATE/admiralty-web.json`: the running server's URL and token, for
+/// a host (Acto). This machine's own: in a home that several machines share
+/// (a synced folder), each one's server wrote over the others' and the sync
+/// made conflicted copies.
 pub fn discovery_path(env: &Env) -> PathBuf {
+    env.state.join("admiralty-web.json")
+}
+
+/// Where 0.7.26 and older kept the discovery file: `NIMITZ_HOME`.
+pub fn legacy_discovery_path(env: &Env) -> PathBuf {
     env.home.join("admiralty-web.json")
+}
+
+/// Remove the discovery files 0.7.26 and older left in `NIMITZ_HOME`: the
+/// file and a sync's conflicted copies of it (`admiralty-web (...).json`).
+/// Each names a server on some machine; none is read any more but by
+/// `adopt`, which checks the pid here. Returns what was removed.
+pub fn clean_legacy(env: &Env) -> Vec<PathBuf> {
+    let mut gone = vec![];
+    for e in std::fs::read_dir(&env.home).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let legacy = name == "admiralty-web.json" || (name.starts_with("admiralty-web (") && name.ends_with(").json"));
+        if legacy && e.path().is_file() && std::fs::remove_file(e.path()).is_ok() {
+            gone.push(e.path());
+        }
+    }
+    gone
 }
 
 pub fn url(port: u16, token: &str) -> String {
@@ -218,7 +241,8 @@ pub fn adopt(env: &Env) -> Option<Record> {
     if record_path(env).exists() {
         return None;
     }
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(discovery_path(env)).ok()?).ok()?;
+    let file = [discovery_path(env), legacy_discovery_path(env)].into_iter().find(|p| p.exists())?;
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
     let pid = v.get("pid")?.as_i64()?;
     let port = u16::try_from(v.get("port")?.as_u64()?).ok().filter(|p| *p != 0)?;
     let token = v.get("token")?.as_str().filter(|t| token_valid(t))?.to_string();
@@ -558,7 +582,8 @@ mod tests {
         let disc = |pid: u32, at: f64| {
             std::fs::create_dir_all(&env.home).unwrap();
             let v = serde_json::json!({"url": url(7691, "c0ffee"), "port": 7691, "token": "c0ffee", "pid": pid, "started_at": at});
-            std::fs::write(discovery_path(&env), v.to_string()).unwrap();
+            // where 0.7.26 and older wrote it
+            std::fs::write(legacy_discovery_path(&env), v.to_string()).unwrap();
         };
         // written before that process was born: another process's pid
         disc(child.id(), crate::evidence::now() - 3600.0);
@@ -574,6 +599,20 @@ mod tests {
         child.wait().unwrap();
         assert_eq!(running(&env), None);
         assert_eq!(read(&env).unwrap().token.as_deref(), Some("c0ffee"), "the token outlives the server");
+    }
+
+    #[test]
+    fn the_discovery_file_is_this_machines_and_the_shared_homes_copies_are_cleaned() {
+        let (_d, env) = world();
+        assert!(discovery_path(&env).starts_with(&env.state), "never in a home machines may share");
+        std::fs::create_dir_all(&env.home).unwrap();
+        for n in ["admiralty-web.json", "admiralty-web (1).json", "admiralty-web (Some Mac's conflicted copy 2026-12-08).json", "admiralty-ui.json", "fleet.toml"] {
+            std::fs::write(env.home.join(n), "{}").unwrap();
+        }
+        let mut gone: Vec<String> = clean_legacy(&env).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        gone.sort();
+        assert_eq!(gone, ["admiralty-web (1).json", "admiralty-web (Some Mac's conflicted copy 2026-12-08).json", "admiralty-web.json"]);
+        assert!(env.home.join("admiralty-ui.json").exists() && env.home.join("fleet.toml").exists());
     }
 
     #[test]

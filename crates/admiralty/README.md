@@ -90,7 +90,9 @@ SIGTERM) stops it.
   runs and keeps it off on that machine (`on`, the default, undoes it); `NIMITZ_ADMIRALTY_WEB=0`
   keeps it off for one process. A sandbox's env and a development build (in
   cargo's target folder) never start it.
-- **Discovery.** While it runs, `$NIMITZ_HOME/admiralty-web.json` (mode 0600)
+- **Discovery.** While it runs, `$NIMITZ_STATE/admiralty-web.json` (mode 0600,
+  this machine's own; 0.7.26 and older wrote it to `$NIMITZ_HOME`, where a
+  synced home made conflicted copies, and a new server removes those)
   holds `{url, port, token, pid, started_at}`; it is removed on exit. A second
   server never replaces a live one's file. A host that starts the server can
   pass `--token` instead.
