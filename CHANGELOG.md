@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **The Admiralty web page's discovery file is this machine's.** It moved
+  from `$NIMITZ_HOME/admiralty-web.json` to `$NIMITZ_STATE/admiralty-web.json`:
+  in a home that several machines share through a synced folder, each
+  machine's server wrote over the others' and the sync made conflicted
+  copies. A server now removes the old file and those copies.
+
 ## 0.7.26 (2026-12-13)
 
 Tested with Claude Code 2.1.288 - 2.1.346.
