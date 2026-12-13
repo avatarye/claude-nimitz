@@ -549,10 +549,19 @@ pub fn resolve_herdr_bin(vars: &std::collections::HashMap<String, String>) -> Op
     let on_path = std::env::split_paths(path).filter(|d| !d.as_os_str().is_empty()).map(|d| d.join(&file)).find(|p| executable(p));
     // (after PATH: an inherited HERDR_BIN_PATH may name an older herdr)
     let herdrs_own = || vars.get("HERDR_BIN_PATH").filter(|b| !b.is_empty()).map(std::path::PathBuf::from).filter(|b| executable(b));
+    // where an installer puts it; `NIMITZ_HERDR_INSTALL_DIRS` (a PATH-style
+    // list, empty: none) replaces them, so a sandbox or test never finds
+    // this machine's own Herdr
     let installed = || {
-        let home = vars.get("HOME").filter(|h| !h.is_empty()).map(|h| std::path::Path::new(h).join(".local").join("bin"));
-        let mac = cfg!(target_os = "macos").then(|| [std::path::PathBuf::from("/opt/homebrew/bin"), std::path::PathBuf::from("/usr/local/bin")]).into_iter().flatten();
-        home.into_iter().chain(mac).map(|d| d.join(&file)).find(|p| executable(p))
+        let dirs: Vec<std::path::PathBuf> = match vars.get("NIMITZ_HERDR_INSTALL_DIRS") {
+            Some(list) => std::env::split_paths(list).filter(|d| !d.as_os_str().is_empty()).collect(),
+            None => {
+                let home = vars.get("HOME").filter(|h| !h.is_empty()).map(|h| std::path::Path::new(h).join(".local").join("bin"));
+                let mac = cfg!(target_os = "macos").then(|| [std::path::PathBuf::from("/opt/homebrew/bin"), std::path::PathBuf::from("/usr/local/bin")]).into_iter().flatten();
+                home.into_iter().chain(mac).collect()
+            }
+        };
+        dirs.into_iter().map(|d| d.join(&file)).find(|p| executable(p))
     };
     on_path.or_else(|| explicit.is_none().then(|| herdrs_own().or_else(installed)).flatten()).map(|p| p.to_string_lossy().into_owned())
 }
@@ -743,8 +752,11 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
+    /// (never this machine's own Herdr: no install folders unless a test names them)
     fn vars(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        let mut v: HashMap<String, String> = pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        v.entry("NIMITZ_HERDR_INSTALL_DIRS".into()).or_default();
+        v
     }
 
     fn fake_bin_dir() -> tempdir::TempDir {

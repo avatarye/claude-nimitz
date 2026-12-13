@@ -116,6 +116,18 @@ fn dispatch(argv: Vec<String>) -> i32 {
         "hook" => return hook(argv.get(1).map(String::as_str).unwrap_or("")),
         "__notify" => return notify::deliver_cmd(argv.get(1).map(String::as_str).unwrap_or("")),
         "__self-end" => return self_end::helper(&argv[1..]),
+        // what this machine's Admiralty does with an envelope from `<ip>` (stdin):
+        // the relay's checks and delivery without a listener (tests, debugging)
+        "__relay-in" => {
+            use std::io::Read;
+            let mut body = vec![];
+            let _ = std::io::stdin().read_to_end(&mut body);
+            let vars = nimitz_core::os::env_vars();
+            let env = nimitz_core::env::Env::from_vars(&vars);
+            let (code, answer) = nimitz_core::relay::receive(&env, &vars, argv.get(1).map(String::as_str).unwrap_or(""), &body);
+            println!("{}", serde_json::json!({"code": code, "answer": answer}));
+            return if code == 200 { 0 } else { 1 };
+        }
         "__fake-claude" => {
             return match argv.get(1) {
                 Some(base) => nimitz_core::sandbox::fake_claude(std::path::Path::new(base), &argv[2..]),

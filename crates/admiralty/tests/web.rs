@@ -141,7 +141,7 @@ fn serve_demo_on_a_free_port() {
 }
 
 /// The binary: `admiralty serve --demo --port 0` prints its URL, serves, and
-/// on SIGTERM removes its discovery file from NIMITZ_HOME.
+/// on SIGTERM removes its discovery file from NIMITZ_STATE.
 #[cfg(unix)]
 #[test]
 fn the_serve_command_runs_and_cleans_up() {
@@ -164,8 +164,8 @@ fn the_serve_command_runs_and_cleans_up() {
     let host = format!("127.0.0.1:{port}");
     assert_eq!(http(port, "GET", "/healthz", &host, &[], "").0, 200);
     assert_eq!(http(port, "GET", "/api/model", &host, &[("X-Admiralty-Token", "fixedtoken0123")], "").0, 200);
-    let disc = home.path().join("admiralty-web.json");
-    assert!(disc.exists());
+    let disc = home.path().join("state").join("admiralty-web.json");
+    assert!(disc.exists(), "this machine's state, never the home machines may share");
     unsafe {
         libc::kill(child.id() as i32, libc::SIGTERM);
     }
@@ -332,6 +332,8 @@ fn a_web_admiralty_started_over_ssh_finds_the_panes_and_jumps() {
     std::fs::create_dir_all(&local).unwrap();
     std::fs::copy(sb.join("bin").join("herdr"), local.join("herdr")).unwrap();
     std::fs::set_permissions(local.join("herdr"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    // found where an installer puts it, and never this machine's own Herdr
+    ssh.insert("NIMITZ_HERDR_INSTALL_DIRS".into(), local.to_string_lossy().into_owned());
     let mut child = std::process::Command::new(bin)
         .args(["serve", "--port", "0", "--token", "t0k3n", "--interval", "0.5"])
         .env_clear()
@@ -341,7 +343,7 @@ fn a_web_admiralty_started_over_ssh_finds_the_panes_and_jumps() {
         .stderr(std::process::Stdio::null())
         .spawn()
         .unwrap();
-    let disc = std::path::Path::new(&ssh["NIMITZ_HOME"]).join("admiralty-web.json");
+    let disc = std::path::Path::new(&ssh["NIMITZ_STATE"]).join("admiralty-web.json");
     let until = std::time::Instant::now() + Duration::from_secs(20);
     let port = loop {
         if let Some(p) = std::fs::read(&disc).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).and_then(|v| v["port"].as_u64()) {

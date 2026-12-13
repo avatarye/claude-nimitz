@@ -242,6 +242,10 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
     let user_env = nimitz_core::env::Env::from_vars(vars);
     let discovery = Some(web::discovery_path(&user_env));
     let keeps = matches!(source, Source::Core);
+    if keeps {
+        // 0.7.26 and older kept it in the home, which machines may share
+        kept::clean_legacy(&user_env);
+    }
     let record = if keeps { kept::read(&user_env).unwrap_or_default() } else { Default::default() };
     let (asked_port, token) = (port, match token {
         Some(TokenAsk::Given(t)) => Some(t),
@@ -290,11 +294,22 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
     } else {
         println!("     {mode} data: plans are shown, nothing runs");
     }
+    // signals between machines: this machine's fleets only (a sandbox's
+    // only when a test names the address)
+    let relay = (keeps && (!sandboxed || vars.contains_key("NIMITZ_RELAY_BIND"))).then(|| admiralty::relay_server::start(&user_env, vars));
+    match relay.as_ref().map(|r| (&r.listen, &r.why_not)) {
+        Some((Some(at), _)) => println!("     signals from the fleet's other machines: POST /api/relay at {at}"),
+        Some((None, Some(why))) => println!("     no relay for other machines' signals: {why}"),
+        _ => {}
+    }
     println!("     ctrl-c stops it");
     if open_browser {
         web::open_in_browser(&server.url);
     }
     web::wait_for_stop_signal();
+    if let Some(r) = relay {
+        r.shutdown();
+    }
     server.shutdown();
     if keeps {
         kept::mark_stopped(&user_env);

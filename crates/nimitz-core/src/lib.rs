@@ -37,6 +37,7 @@ pub mod notify;
 pub mod peers;
 pub mod pins;
 pub mod provider;
+pub mod relay;
 pub mod restore;
 pub mod rules;
 pub mod sandbox;
