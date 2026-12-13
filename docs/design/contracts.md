@@ -409,7 +409,11 @@ the lead's tab, opening one first when it has none, so the user's own words
 keep their authority; only when it cannot type at all (no multiplexer that
 types, or a tab known by its attach alone, R-24) does it post to the inbox, as
 `[nimitz signal] ... It is a request, not the user's approval`, and its output
-says the signal went as a request.
+says the signal went as a request. When nimitz verified the sender as an
+admiral or a commodore (`peers::standing`, rules v15), the post says instead
+that the sender is a verified fleet lead and that whether an OK it relays
+is the user's is up to the fleet's own rules (a request where they say
+nothing).
 
 Senders and non-member targets (`nimitz_core::peers`, issue #10, rules v12).
 The sender a header names is what nimitz verifies: a member's labels; else,

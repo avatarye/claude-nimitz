@@ -110,7 +110,9 @@ member, `!` shows what waits on you, `i` lists every issue with its fix,
 `ctrl-z` to leave; the session keeps running. Don't type `/exit` there: it
 opens Claude Code's agent view instead of ending the member.
 
-**Send a message.** `nimitz signal HOME/WEB/API "run the tests"`.
+**Send a message.** `nimitz signal HOME/WEB/API "run the tests"`. A member on
+another machine of the fleet: `nimitz signal HOME/WEB/API@east-box "..."`,
+sent over Tailscale to that machine's Admiralty (docs/design/cross-machine-signal.md).
 
 **After a reboot, a Claude Code update or a Herdr restart,** run
 `nimitz muster`. It works out which of the three happened, member by member,

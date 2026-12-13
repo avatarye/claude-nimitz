@@ -48,7 +48,11 @@ Any link that fails refuses the envelope, logged in the receiver's
 `NIMITZ_STATE/relay/in.log`; nothing is delivered as unverified. The
 member gets the message as a request from nimitz that names the sender,
 its machine and the checks, and how to answer (`nimitz signal
-<sender>@<machine>`).
+<sender>@<machine>`). A sender that is an admiral or a commodore is named a
+verified fleet lead, and the fleet's own rules decide whether an OK it
+relays is the user's; any other sender's message is a request, not the
+user's approval. Verified here means a lead fleet.toml lets run on the
+machine the connection proved: the trust model below.
 
 **Trust model.** Anything that runs as the user on a machine of the fleet's
 tailnet is trusted, as anything running as the user on one machine is
