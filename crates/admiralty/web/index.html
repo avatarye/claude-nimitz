@@ -384,7 +384,6 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .info dd.w{grid-column:span 3}
 .info .mono,.det .mono{font-size:10px}
 .cmds{display:flex;flex-wrap:wrap;gap:6px}
-.cmds .dng{margin-left:auto}
 .msg{display:flex;gap:6px;padding-top:2px}
 /* buttons: 26 px, rounded; primary in the brand cyan */
 .btn{height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--stroke1);background:rgba(51,52,44,.8);color:var(--fg1);font:600 11.5px/16px var(--sans);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:background-color 100ms var(--ease)}
@@ -472,6 +471,33 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .qrm{position:absolute;top:var(--s4,4px);right:var(--s4,4px);width:var(--s18,18px);height:var(--s18,18px);display:grid;place-items:center;border-radius:50%;color:var(--fg2);opacity:.7;z-index:1}
 .qrm svg{width:10px;height:10px}
 .qrm:hover,.qrm:focus-visible{opacity:1;color:var(--fg1);background:rgba(248,248,242,.12)}
+
+/* ---------- ops: the commands this page started, above the quick switch; shown while one runs and a while after ---------- */
+.obar{flex:none;position:relative;z-index:5;background:var(--bar);border-top:1px solid var(--stroke3)}
+.obar[hidden]{display:none}
+.osum{display:flex;align-items:center;gap:5px;height:24px;padding:0 10px;font:400 10px/13px var(--sans);color:var(--fg2);white-space:nowrap}
+.osum .fsl{font-weight:600;color:var(--fg1)}
+.osum .oclr{margin-left:auto;height:18px;padding:0 7px;border-radius:9px;color:var(--fg2);font-size:10px}
+.osum .oclr:hover{background:var(--hover);color:var(--fg1)}
+.olist{list-style:none;margin:0;padding:0 10px 6px;display:flex;flex-direction:column;gap:var(--s3,3px)}
+.orow{position:relative;display:flex;align-items:center;gap:var(--s8,8px);height:var(--s26,26px);padding:0 28px 0 5px;border-radius:13px;background:var(--s-busy);border:1px solid var(--s-busy-line);color:var(--fg1);font:400 11px/16px var(--sans)}
+.orow.new{animation:rise .2s var(--ease)}
+.orow[data-st=planning]{background:var(--s-idle);border-color:var(--s-idle-line)}
+.orow[data-st=ok]{background:var(--s-done);border-color:var(--s-done-line)}
+.orow[data-st=failed]{background:var(--s-error);border-color:var(--s-error-line)}
+.orow .om{flex:none;width:16px;height:16px;display:grid;place-items:center}
+.orow .om svg{width:13px;height:13px}
+.orow[data-st=ok] .om{color:var(--done,#66D9EF)}
+.orow[data-st=failed] .om{color:var(--error)}
+.orow .spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(248,248,242,.18);border-top-color:var(--busy);animation:spin .9s linear infinite}
+.orow[data-st=planning] .spin{border-top-color:var(--fg2)}
+.orow .oa{flex:none;font-weight:600}
+.orow .ot{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg1)}
+.orow .oc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 10px/14px var(--mono);color:var(--fg2)}
+.orow .oe{flex:none;font-size:10px;color:var(--fg2);font-variant-numeric:tabular-nums}
+.orow .orm{position:absolute;top:var(--s4,4px);right:var(--s4,4px);width:var(--s18,18px);height:var(--s18,18px);display:grid;place-items:center;border-radius:50%;color:var(--fg2);opacity:.7}
+.orow .orm svg{width:10px;height:10px}
+.orow .orm:hover{opacity:1;color:var(--fg1);background:rgba(248,248,242,.12)}
 
 /* ---------- the status bar ---------- */
 .sbar{flex:none;display:flex;align-items:center;gap:8px;height:19px;padding:0 10px;background:var(--sb-bg);border-top:1px solid var(--stroke3);font:400 10px/13px var(--sans);color:var(--fg3);white-space:nowrap;position:relative;z-index:5}
@@ -683,6 +709,12 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
     </div></div></div>
     <ul class="tree" id="tree"></ul>
    </main>
+
+   <!-- ops: the commands this page started (an act after its confirm, a message), while they run and a little after -->
+   <section class="obar" id="obar" aria-label="Running commands" aria-live="polite" hidden>
+    <div class="osum"><span class="fsl">ops</span><span id="osumt"></span><button class="oclr" id="oclr" title="Hide the finished ones">clear</button></div>
+    <ul class="olist" id="olist"></ul>
+   </section>
 
    <!-- the quick switch: ten slots, 1 to 0 (the TUI's), above the filters; collapsible, kept in localStorage -->
    <section class="qbar" id="qbar" aria-label="Quick switch">
@@ -1397,11 +1429,12 @@ function confirmAct(title,bodyHTML,label,run,safe,cmd){const b=$('#barb');clearT
   b.innerHTML=`<p><b>${esc(title)}</b>${bodyHTML}</p>${cmd?`<pre class="cmd">${esc(cmd)}</pre>`:''}<div><button class="btn" data-c="no">Cancel</button><button class="btn ${safe?'go':'solid-dng'}" data-c="yes">${esc(label)}</button></div>`;
   b.onclick=e=>{const c=e.target.closest('[data-c]');if(!c)return;b.classList.remove('on');b.onclick=null;if(c.dataset.c==='yes')run();};
   if(!STATIC)$('[data-c=no]',b).focus();}
-const WORD={start:'Start',stop:'Stop',relaunch:'Relaunch',open:'Open',rm:'Remove',remove:'Remove',adopt:'Adopt',up:'Up',restore:'Bring back',sweep:'Sweep',layout:'Lay out'};
+const WORD={message:'Message',start:'Start',stop:'Stop',relaunch:'Relaunch',open:'Open pane',rm:'Remove',remove:'Remove',adopt:'Adopt',up:'Up',restore:'Bring back',sweep:'Sweep',layout:'Lay out'};
 /* every act: the server's plan first, then a confirm that runs it */
 async function runAct(target,act,label,extra){
   if(MOCK)return toast(label+': demo page, nothing runs');
-  const p=await api('/api/act',Object.assign({target,act,confirm:false},extra||{}));
+  const lo=localOp(WORD[act]||act,target,'planning the command');
+  let p;try{p=await api('/api/act',Object.assign({target,act,confirm:false},extra||{}));}finally{dropLocalOp(lo);}
   if(!p.ok)return toast(p.error||'Not available',true);
   const pl=p.plan,ref=pl.refusals||[],warn=pl.warnings||[];
   if(ref.length)return toast((WORD[act]||act)+' refused: ['+ref[0].code+'] '+ref[0].message+(ref[0].fix?'  fix: '+ref[0].fix:''),true);
@@ -1409,15 +1442,14 @@ async function runAct(target,act,label,extra){
   const more=(pl.steps||[]).length>3?' (+'+((pl.steps||[]).length-3)+' more)':'';
   const body=(steps.length?steps.join('. ')+more+'.':'')+(warn.length?' Warning: '+esc(warn.map(w=>w.message).join('; ')):'')+(p.live?'':' Demo data: nothing runs.');
   confirmAct(label+'?',body,label,async()=>{
-    toast(pl.command+' ...');
     const r=await api('/api/act',Object.assign({target,act,confirm:true,plan_id:p.plan_id},extra||{}));
-    toast(r.message||r.error||'Done',!r.ok);
+    if(!r.ok||r.op==null)toast(r.message||r.error||'Done',!r.ok);   /* a live act: its op row and its end toast say the rest */
   },!p.dangerous,pl.command);
 }
 async function sendMessage(d,text){
   if(MOCK){toast('Message sent to '+d.name);return true;}
   const r=await api('/api/message',{member:d.target,text});
-  toast(r.message||r.error,!r.ok);return r.ok;
+  if(!r.ok||r.op==null)toast(r.message||r.error,!r.ok);return r.ok;
 }
 async function jumpTo(d){
   if(MOCK)return toast('Jumping to pane '+d.pane);
@@ -1539,6 +1571,7 @@ function connect(){
   if(!TOKEN){problem='<b>This page needs its token.</b>Open the URL <span class="fix">admiralty serve</span> printed (it ends in <span class="fix">?t=...</span>).';paint();return;}
   const es=new EventSource('/api/events?t='+encodeURIComponent(TOKEN));
   es.addEventListener('model',e=>{online=true;try{take(JSON.parse(e.data));}catch(err){}});
+  es.addEventListener('ops',e=>{try{takeOps(JSON.parse(e.data));}catch(err){}});
   es.onopen=()=>{online=true;paintStatus();};
   es.onerror=()=>{online=false;paintStatus();};   /* EventSource tries again on its own */
 }
@@ -1591,6 +1624,37 @@ const SLOTS=['1','2','3','4','5','6','7','8','9','0'];
 /* the slots are the TUI's (its state file), shared through the model and /api/quick */
 let quick=MOCK?{'1':'bolt','2':'pipeline','3':'argos'}:{},quickOpen=true,marking=false;
 const slotMember=k=>{const id=quick[k],n=id&&N[id];return n&&n.member?n.d:null;};
+/* ---------------- ops: what this page started ----------------
+   The server runs each confirmed act and each message on its own thread and sends the list as an "ops" event when one changes.
+   Rows: planning (the plan being made, this page only), running, ok, failed. A finished row stays OPS_LINGER, or until cleared. */
+const OPS_LINGER=45;
+let OPS=[],LOPS=[],opsSeen=new Map(),opsHidden=new Set(),opsTimer=null,lopN=0,opsPainted=new Set();
+function takeOps(list){
+  list.forEach(o=>{const was=opsSeen.get(o.id);
+    if(was&&was!==o.state&&(o.state==='ok'||o.state==='failed'))toast(o.message||((WORD[o.act]||o.act)+' '+o.target+(o.state==='ok'?': done':': failed')),o.state==='failed');
+    opsSeen.set(o.id,o.state);});
+  OPS=list;paintOps();}
+function localOp(act,target,command){const o={id:'l'+(++lopN),act,target,command,state:'planning',message:'',started:Date.now()/1000,ended:null};LOPS.push(o);paintOps();return o.id;}
+function dropLocalOp(id){LOPS=LOPS.filter(o=>o.id!==id);paintOps();}
+const opAge=s=>{s=Math.max(0,Math.round(s));return s<60?s+'s':Math.floor(s/60)+'m'+String(s%60).padStart(2,'0');};
+function opsShown(now){return LOPS.concat(OPS).filter(o=>!opsHidden.has(o.id)&&(!o.ended||now-o.ended<OPS_LINGER));}
+function paintOps(){
+  const now=Date.now()/1000,list=opsShown(now),bar=$('#obar');
+  bar.hidden=!list.length;
+  clearTimeout(opsTimer);if(!list.length)return;
+  const run=list.filter(o=>!o.ended).length,bad=list.filter(o=>o.state==='failed').length;
+  $('#osumt').textContent=' · '+(run?run+' running':'all done')+(bad?', '+bad+' failed':'');
+  $('#oclr').hidden=!list.some(o=>o.ended);
+  $('#olist').innerHTML=list.map(o=>{const end=!!o.ended,mark=end?ico(o.state==='ok'?'g-tick':'g-err'):'<i class="spin"></i>';
+    const right=end?(o.state==='ok'?'done':'failed')+' in '+opAge(o.ended-o.started):(o.state==='planning'?'planning ':'')+opAge(now-o.started);
+    const tip=esc(o.command+(o.message?'\n'+o.message:''));
+    const fresh=!opsPainted.has(o.id);opsPainted.add(o.id);
+    return `<li class="orow${fresh?' new':''}" data-st="${o.state}" title="${tip}"><span class="om">${mark}</span><span class="oa">${esc(WORD[o.act]||o.act)}</span><span class="ot">${esc(o.target)}</span><span class="oc">${esc(end&&o.message?o.message:o.command)}</span><span class="oe">${right}</span>${end?`<button class="orm" data-op="${esc(String(o.id))}" aria-label="Hide">${ico('g-x')}</button>`:''}</li>`;}).join('');
+  opsTimer=setTimeout(paintOps,1000);   /* the elapsed times tick; finished rows leave after OPS_LINGER */
+}
+$('#obar').addEventListener('click',e=>{const x=e.target.closest('[data-op]');if(x){opsHidden.add(isNaN(+x.dataset.op)?x.dataset.op:+x.dataset.op);paintOps();return;}
+  if(e.target.closest('#oclr')){LOPS.concat(OPS).filter(o=>o.ended).forEach(o=>opsHidden.add(o.id));paintOps();}});
+
 function paintQuick(){
   const filled=SLOTS.filter(k=>slotMember(k));
   $('#qlist').innerHTML=filled.map(k=>{const d=slotMember(k),st=ST[d.state]||ST.idle,path=d.rank==='stow'?d.name:d.target;
@@ -2036,7 +2100,7 @@ paint();
 new ResizeObserver(()=>app.style.setProperty('--hd-h',$('#hd').offsetHeight+'px')).observe($('#hd'));
 new ResizeObserver(()=>layoutRibs()).observe($('#body'));
 /* toasts sit above the filter bar */
-{const fb=()=>app.style.setProperty('--fb-h',($('#fbar').offsetHeight+$('#qbar').offsetHeight)+'px');const ro=new ResizeObserver(fb);ro.observe($('#qbar'));ro.observe($('#fbar'));}
+{const fb=()=>app.style.setProperty('--fb-h',($('#fbar').offsetHeight+$('#qbar').offsetHeight+$('#obar').offsetHeight)+'px');const ro=new ResizeObserver(fb);ro.observe($('#qbar'));ro.observe($('#fbar'));ro.observe($('#obar'));}
 {let raf=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(fitRows);});ro.observe(document.documentElement);ro.observe($('#body'));}
 paintUsage();
 if(P.get('drop'))openFleets();

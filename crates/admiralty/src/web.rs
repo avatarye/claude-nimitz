@@ -33,6 +33,12 @@ pub const INDEX_HTML: &str = include_str!("../web/index.html");
 pub const DEFAULT_PORT: u16 = nimitz_core::admiralty_web::DEFAULT_PORT;
 /// How long a plan's `plan_id` stays good for its confirm.
 pub const CONFIRM_TTL: Duration = Duration::from_secs(120);
+/// A plan given out this recently runs as it was shown on its confirm; an
+/// older one is made again first (`nimitz ... --yes` plans again itself).
+pub const REUSE_PLAN: Duration = Duration::from_secs(30);
+/// How long a finished op stays in `ops`, and how many are kept.
+pub const OP_KEEP: Duration = Duration::from_secs(15 * 60);
+pub const OP_MAX: usize = 30;
 /// The event stream's heartbeat.
 pub const HEARTBEAT: Duration = Duration::from_secs(15);
 /// The largest request body read.
@@ -88,6 +94,33 @@ struct Planned {
     target: String,
     act: Act,
     at: Instant,
+    pending: Pending,
+}
+
+/// A command the page started (an act after its confirm, a message): it runs
+/// on its own thread, and `/api/events` sends the list as an `ops` event
+/// whenever one changes, so the page shows what is running.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Op {
+    pub id: u64,
+    /// the act's word (`start`, `open`, ...) or `message`
+    pub act: String,
+    pub target: String,
+    /// the `nimitz` command that does the same
+    pub command: String,
+    /// `planning`, `running`, `ok` or `failed`
+    pub state: &'static str,
+    /// the outcome, when it ends
+    pub message: String,
+    pub started: f64,
+    pub ended: Option<f64>,
+}
+
+#[derive(Default)]
+struct Ops {
+    version: u64,
+    next: u64,
+    list: Vec<Op>,
 }
 
 struct Shared {
@@ -106,6 +139,7 @@ struct Shared {
     quick_mem: Mutex<std::collections::BTreeMap<String, String>>,
     /// one quick switch write at a time (each reads, changes and writes the file)
     quick_write: Mutex<()>,
+    ops: Mutex<Ops>,
 }
 
 /// A running server; `shutdown` (or drop) stops it and removes the discovery file.
@@ -347,6 +381,7 @@ pub fn start(cfg: Config, make: SourceMaker) -> Result<Server, String> {
             Default::default()
         }),
         quick_write: Mutex::new(()),
+        ops: Mutex::new(Ops::default()),
     });
     let version = Arc::new(Mutex::new(cfg.nimitz_version.clone()));
     if cfg.live && cfg.nimitz_version.is_none() {
@@ -523,7 +558,7 @@ fn err(req: Request, code: u16, msg: &str) {
 /// fonts from Google, requests to this origin only.
 const CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-fn handle(sh: &Shared, mut req: Request) {
+fn handle(sh: &Arc<Shared>, mut req: Request) {
     if !host_ok(header(&req, "Host"), sh.port) {
         return err(req, 403, "Host must be 127.0.0.1 or localhost");
     }
@@ -583,6 +618,7 @@ fn events(sh: &Shared, req: Request) {
         return;
     }
     let mut seen = 0u64;
+    let mut seen_ops = u64::MAX;
     let mut beat = Instant::now();
     loop {
         if sh.stop.load(Ordering::SeqCst) {
@@ -610,6 +646,19 @@ fn events(sh: &Shared, req: Request) {
         if wrote.and_then(|()| w.flush()).is_err() {
             return;
         }
+        // the ops list, once the first model is out (the stream starts with the model)
+        let ops = if seen == 0 {
+            None
+        } else {
+            let o = sh.ops.lock().unwrap_or_else(|p| p.into_inner());
+            (o.version != seen_ops).then(|| (o.version, serde_json::to_string(&o.list).unwrap_or_else(|_| "[]".into())))
+        };
+        if let Some((v, list)) = ops {
+            seen_ops = v;
+            if w.write_all(format!("event: ops\ndata: {list}\n\n").as_bytes()).and_then(|()| w.flush()).is_err() {
+                return;
+            }
+        }
     }
 }
 
@@ -634,6 +683,37 @@ fn ctx(sh: &Shared) -> Ctx {
 
 fn kick(sh: &Shared) {
     let _ = sh.kick.lock().map(|k| k.send(()));
+}
+
+/// A new op in `ops`; its id.
+fn op_start(sh: &Shared, act: &str, target: &str, command: &str, state: &'static str) -> u64 {
+    let now = nimitz_core::evidence::now();
+    let mut o = sh.ops.lock().unwrap_or_else(|p| p.into_inner());
+    o.next += 1;
+    let id = o.next;
+    o.list.retain(|x| x.ended.map(|e| now - e < OP_KEEP.as_secs_f64()).unwrap_or(true));
+    o.list.push(Op { id, act: act.into(), target: target.into(), command: command.into(), state, message: String::new(), started: now, ended: None });
+    let over = o.list.len().saturating_sub(OP_MAX);
+    o.list.drain(..over);
+    o.version += 1;
+    drop(o);
+    sh.changed.notify_all();
+    id
+}
+
+/// An op moves on: `running`, or it ends (`ok`, `failed`) with its message.
+fn op_set(sh: &Shared, id: u64, state: &'static str, message: &str) {
+    let mut o = sh.ops.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(x) = o.list.iter_mut().find(|x| x.id == id) {
+        x.state = state;
+        x.message = message.into();
+        if matches!(state, "ok" | "failed") {
+            x.ended = Some(nimitz_core::evidence::now());
+        }
+    }
+    o.version += 1;
+    drop(o);
+    sh.changed.notify_all();
 }
 
 /// The quick switch slots now: the TUI's state file's, else this server's.
@@ -725,20 +805,24 @@ fn plan_json(p: &Pending) -> Value {
 
 /// Take a plan id given for this target and act within `CONFIRM_TTL`; it is
 /// good once.
-fn redeem(sh: &Shared, plan_id: Option<&str>, target: &str, act: Act) -> bool {
+/// The plan a `plan_id` was given out with, once (and its age), when it is
+/// for this target and act and still good.
+fn redeem(sh: &Shared, plan_id: Option<&str>, target: &str, act: Act) -> Option<(Pending, Duration)> {
     let mut plans = sh.plans.lock().unwrap_or_else(|p| p.into_inner());
     plans.retain(|_, p| p.at.elapsed() < CONFIRM_TTL);
     match plan_id.and_then(|id| plans.remove(id)) {
-        Some(p) => p.target == target && p.act == act,
-        None => false,
+        Some(p) if p.target == target && p.act == act => Some((p.pending, p.at.elapsed())),
+        _ => None,
     }
 }
 
 /// `POST /api/act {target, act, confirm, plan_id?, as?}`. Without `confirm`
-/// it returns the plan and a `plan_id`; with it, the plan is made again on
-/// the latest data and run. A dangerous act runs only with a `plan_id` from
-/// its own plan.
-fn act(sh: &Shared, v: &Value) -> (u16, Value) {
+/// it returns the plan and a `plan_id`; with it, the act runs as an op (its
+/// own thread; the answer comes at once with the op's id, and the `ops`
+/// event follows it): the plan given out with `plan_id` when it is under
+/// `REUSE_PLAN` old, else one made again on the latest data. A dangerous act
+/// runs only with a `plan_id` from its own plan.
+fn act(sh: &Arc<Shared>, v: &Value) -> (u16, Value) {
     let (Some(target_s), Some(act_s)) = (v.get("target").and_then(Value::as_str), v.get("act").and_then(Value::as_str)) else {
         return (400, json!({"ok": false, "error": "needs target and act"}));
     };
@@ -759,36 +843,74 @@ fn act(sh: &Shared, v: &Value) -> (u16, Value) {
     };
     let confirm = v.get("confirm").and_then(Value::as_bool).unwrap_or(false);
     let Some(b) = bundle(sh) else { return (503, json!({"ok": false, "error": "loading"})) };
+    let key = format!("{target_s}\u{0}{}", adopt_as.as_ref().map(|i| i.0.as_str()).unwrap_or(""));
+    if !confirm {
+        let ctx = ctx(sh);
+        let p = match plan_for(&ctx, &b, &target, act, adopt_as.as_ref()) {
+            Ok(p) => p,
+            Err(why) => return (409, json!({"ok": false, "error": format!("{}: not available. {why}", act.word())})),
+        };
+        let plan_id = match new_token() {
+            Ok(t) => t,
+            Err(e) => return (500, json!({"ok": false, "error": e})),
+        };
+        let out = json!({"ok": true, "confirmed": false, "plan_id": plan_id, "act": web_model::act_word(act), "target": target_s, "dangerous": dangerous(act), "runs": p.plan.ok(), "live": sh.live, "plan": plan_json(&p)});
+        sh.plans.lock().unwrap_or_else(|p| p.into_inner()).insert(plan_id, Planned { target: key, act, at: Instant::now(), pending: p });
+        return (200, out);
+    }
+    let plan_id = v.get("plan_id").and_then(Value::as_str);
+    let redeemed = redeem(sh, plan_id, &key, act);
+    if dangerous(act) && redeemed.is_none() {
+        return (409, json!({"ok": false, "error": format!("{} asks first: plan it (confirm: false), then confirm with its plan_id within {}s", act.word(), CONFIRM_TTL.as_secs())}));
+    }
+    let fresh = redeemed.filter(|(_, age)| *age < REUSE_PLAN).map(|(p, _)| p);
+    if sh.live {
+        let command = fresh.as_ref().map(|p| p.command.clone()).unwrap_or_else(|| format!("nimitz {} {target_s}", act.word()));
+        let id = op_start(sh, act.word(), target_s, &command, if fresh.is_some() { "running" } else { "planning" });
+        let sh2 = sh.clone();
+        std::thread::spawn(move || run_op(&sh2, id, b, target, act, adopt_as, fresh));
+        return (202, json!({"ok": true, "confirmed": true, "op": id, "message": format!("{command} ...")}));
+    }
+    // demo data: the plan made again, nothing runs
     let ctx = ctx(sh);
     let p = match plan_for(&ctx, &b, &target, act, adopt_as.as_ref()) {
         Ok(p) => p,
         Err(why) => return (409, json!({"ok": false, "error": format!("{}: not available. {why}", act.word())})),
     };
-    let key = format!("{target_s}\u{0}{}", adopt_as.as_ref().map(|i| i.0.as_str()).unwrap_or(""));
-    if !confirm {
-        let plan_id = match new_token() {
-            Ok(t) => t,
-            Err(e) => return (500, json!({"ok": false, "error": e})),
-        };
-        sh.plans.lock().unwrap_or_else(|p| p.into_inner()).insert(plan_id.clone(), Planned { target: key, act, at: Instant::now() });
-        return (200, json!({"ok": true, "confirmed": false, "plan_id": plan_id, "act": web_model::act_word(act), "target": target_s, "dangerous": dangerous(act), "runs": p.plan.ok(), "live": sh.live, "plan": plan_json(&p)}));
-    }
-    let plan_id = v.get("plan_id").and_then(Value::as_str);
-    let redeemed = redeem(sh, plan_id, &key, act);
-    if dangerous(act) && !redeemed {
-        return (409, json!({"ok": false, "error": format!("{} asks first: plan it (confirm: false), then confirm with its plan_id within {}s", act.word(), CONFIRM_TTL.as_secs())}));
-    }
     if !p.plan.ok() {
         let first = p.plan.refusals.first().map(|i| format!("[{}] {}", i.code, i.message)).unwrap_or_default();
         return (409, json!({"ok": false, "error": format!("{}: refused. {first}", act.word()), "plan": plan_json(&p)}));
     }
-    if !ctx.live {
-        return (200, json!({"ok": true, "confirmed": true, "demo": true, "message": format!("demo data: would run {}", p.command), "plan": plan_json(&p)}));
+    (200, json!({"ok": true, "confirmed": true, "demo": true, "message": format!("demo data: would run {}", p.command), "plan": plan_json(&p)}))
+}
+
+/// An act's op, on its own thread: plan it again when its plan is not fresh,
+/// then run it and record the outcome (the action log, the op, a reload).
+fn run_op(sh: &Arc<Shared>, id: u64, b: Arc<Bundle>, target: Target, act: Act, adopt_as: Option<Id>, fresh: Option<Pending>) {
+    let ctx = ctx(sh);
+    let p = match fresh {
+        Some(p) => p,
+        None => match plan_for(&ctx, &b, &target, act, adopt_as.as_ref()) {
+            Ok(p) => p,
+            Err(why) => return op_set(sh, id, "failed", &format!("{}: not available. {why}", act.word())),
+        },
+    };
+    if !p.plan.ok() {
+        let first = p.plan.refusals.first().map(|i| format!("[{}] {}", i.code, i.message)).unwrap_or_default();
+        return op_set(sh, id, "failed", &format!("{}: refused. {first}", act.word()));
     }
+    {
+        let mut o = sh.ops.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(x) = o.list.iter_mut().find(|x| x.id == id) {
+            x.command = p.command.clone();
+        }
+    }
+    op_set(sh, id, "running", "");
     actions::log(&ctx.env, p.act.word(), &format!("{} (web)", p.command));
     if let Err(e) = actions::open_panes(&ctx, &p) {
         actions::log(&ctx.env, &format!("{} result", p.act.word()), &e);
-        return (500, json!({"ok": false, "error": format!("{}: {e}", p.act.word())}));
+        kick(sh);
+        return op_set(sh, id, "failed", &format!("{}: {e}", p.act.word()));
     }
     let o = actions::apply(&ctx.env, &p);
     let (ok, mut msg) = actions::outcome_text(&p, &o);
@@ -798,12 +920,12 @@ fn act(sh: &Shared, v: &Value) -> (u16, Value) {
         msg.push_str(&acto_front(sh));
     }
     kick(sh);
-    (if ok { 200 } else { 500 }, json!({"ok": ok, "confirmed": true, "message": msg}))
+    op_set(sh, id, if ok { "ok" } else { "failed" }, &msg);
 }
 
 /// `POST /api/message {member, text}`: `nimitz signal <id> -- <text>` (it
 /// types into the member's tab, opening it first when it has none).
-fn message(sh: &Shared, v: &Value) -> (u16, Value) {
+fn message(sh: &Arc<Shared>, v: &Value) -> (u16, Value) {
     let (Some(member), Some(text)) = (v.get("member").and_then(Value::as_str), v.get("text").and_then(Value::as_str)) else {
         return (400, json!({"ok": false, "error": "needs member and text"}));
     };
@@ -824,26 +946,33 @@ fn message(sh: &Shared, v: &Value) -> (u16, Value) {
     if !sh.live {
         return (200, json!({"ok": true, "demo": true, "message": format!("demo data: would run {command}")}));
     }
-    let bin = actions::nimitz_bin();
-    let out = actions::cli_command(&sh.env, &bin).args(["signal", "--yes", &id.0, "--", &text]).stdin(std::process::Stdio::null()).output();
-    let sent = format!("{id} (web): {text}");
-    match out {
-        Ok(o) if o.status.success() => {
-            actions::log(&sh.env, "message", &sent);
-            kick(sh);
-            (200, json!({"ok": true, "message": format!("Sent to {id}")}))
+    let op = op_start(sh, "message", &id.0, &command, "running");
+    let said = format!("Sending to {id}");
+    let sh2 = sh.clone();
+    std::thread::spawn(move || {
+        let sh = &sh2;
+        let bin = actions::nimitz_bin();
+        let out = actions::cli_command(&sh.env, &bin).args(["signal", "--yes", &id.0, "--", &text]).stdin(std::process::Stdio::null()).output();
+        let sent = format!("{id} (web): {text}");
+        match out {
+            Ok(o) if o.status.success() => {
+                actions::log(&sh.env, "message", &sent);
+                kick(sh);
+                op_set(sh, op, "ok", &format!("Sent to {id}"));
+            }
+            Ok(o) => {
+                let stderr = String::from_utf8_lossy(&o.stderr);
+                let why = stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no output").to_string();
+                actions::log(&sh.env, "message refused", &format!("{sent} ({why})"));
+                op_set(sh, op, "failed", &format!("Not sent to {id}: {why}"));
+            }
+            Err(e) => {
+                actions::log(&sh.env, "message failed", &format!("{sent} ({bin}: {e})"));
+                op_set(sh, op, "failed", &format!("{bin}: {e}"));
+            }
         }
-        Ok(o) => {
-            let stderr = String::from_utf8_lossy(&o.stderr);
-            let why = stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no output").to_string();
-            actions::log(&sh.env, "message refused", &format!("{sent} ({why})"));
-            (409, json!({"ok": false, "error": format!("Not sent to {id}: {why}")}))
-        }
-        Err(e) => {
-            actions::log(&sh.env, "message failed", &format!("{sent} ({bin}: {e})"));
-            (500, json!({"ok": false, "error": format!("{bin}: {e}")}))
-        }
-    }
+    });
+    (202, json!({"ok": true, "op": op, "message": said}))
 }
 
 /// `POST /api/jump {member}`: focus the member's pane (`jump_target`).
@@ -901,12 +1030,12 @@ fn jump(sh: &Shared, v: &Value) -> (u16, Value) {
 mod tests {
     use super::*;
 
-    fn demo_shared() -> Shared {
+    fn demo_shared() -> Arc<Shared> {
         let (tx, _rx) = mpsc::channel();
         let mut b = crate::fixtures::demo();
         crate::data::mark_panes(&mut b);
         let cur = Current { version: 1, json: Arc::new("{}".into()), bundle: Some(Arc::new(b)) };
-        Shared {
+        Arc::new(Shared {
             token: "t0k3n".into(),
             port: 7690,
             live: false,
@@ -920,7 +1049,29 @@ mod tests {
             ui_state: None,
             quick_mem: Default::default(),
             quick_write: Mutex::new(()),
+            ops: Mutex::new(Ops::default()),
+        })
+    }
+
+    #[test]
+    fn ops_are_listed_moved_on_and_kept_in_bounds() {
+        let sh = demo_shared();
+        let a = op_start(&sh, "start", "MAIN/ARGOS", "nimitz start MAIN/ARGOS", "planning");
+        let b = op_start(&sh, "message", "MAIN/ARGOS", "nimitz signal MAIN/ARGOS hi", "running");
+        op_set(&sh, a, "running", "");
+        op_set(&sh, a, "ok", "start: done");
+        {
+            let o = sh.ops.lock().unwrap();
+            assert_eq!(o.version, 4, "each change is a new version for the event stream");
+            let x = o.list.iter().find(|x| x.id == a).unwrap();
+            assert_eq!((x.state, x.message.as_str()), ("ok", "start: done"));
+            assert!(x.ended.is_some());
+            assert!(o.list.iter().find(|x| x.id == b).unwrap().ended.is_none(), "still running");
         }
+        for i in 0..OP_MAX + 5 {
+            op_start(&sh, "start", &format!("MAIN/S{i}"), "nimitz start", "running");
+        }
+        assert_eq!(sh.ops.lock().unwrap().list.len(), OP_MAX, "the oldest go");
     }
 
     #[test]

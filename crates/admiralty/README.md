@@ -104,8 +104,8 @@ SIGTERM) stops it.
   plan's id (good for 120 s, once).
 - **Endpoints.** `GET /healthz` (200 `ok`, no token: a readiness probe);
   `GET /` (the page); `GET /api/model` (the view model, JSON); `GET
-  /api/events` (Server-Sent Events: `model` on each change, a heartbeat every
-  15 s); `POST /api/act {target, act, confirm, plan_id}` (target `F/SQ/SHIP`,
+  /api/events` (Server-Sent Events: `model` on each change, then `ops` (the
+  commands the page started) whenever one changes; a heartbeat every 15 s); `POST /api/act {target, act, confirm, plan_id}` (target `F/SQ/SHIP`,
   `fleet:F`, `squadron:F/SQ` or `stowaway:<session>`; act `start`, `stop`,
   `relaunch`, `open`, `sweep`, `rm`, `remove`, `adopt` (with `as`), `up`,
   `restore`, `layout`); `POST /api/message {member, text}` (`nimitz signal`;
@@ -113,6 +113,13 @@ SIGTERM) stops it.
   its pane); `POST /api/quick {slot, member}` (a quick switch slot, `1`..`0`;
 `member: null` empties it; written to the TUI's state file, so both share the
 slots). Actions use the TUI's plans and go to the same action log.
+- **Ops.** A confirmed act and a message run on their own thread: the call
+  answers at once (202, with the op's id), and the ops panel, above the quick
+  switch, shows each one (planning, running, done or failed, with its time)
+  until 45 s after it ends. A confirm within 30 s of its plan runs that plan as
+  shown; an older one is planned again first. Each `nimitz` call costs 2-4 s
+  (it loads the whole fleet picture cold), so the plan the page asks for first
+  still takes that long; the panel shows it as planning.
 - **Acto.** When the jump (or an `open`) focuses a Herdr pane and Herdr runs
   inside Acto, the Acto pane that shows that Herdr session comes to the front
   too: Acto's endpoint from `~/.acto/sessions/<id>/endpoint.json`, its token

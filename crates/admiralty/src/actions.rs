@@ -492,6 +492,11 @@ pub fn prepare_start(ctx: &Ctx, caps: Caps, snap: &Snapshot, target: &Target, ac
     if act == Act::Up {
         args.push("--parked".into());
     }
+    // a member always opens in its own tab, in its squadron's workspace
+    // (made when missing), never as a split beside its commodore
+    if act == Act::Open {
+        args.push("--tab".into());
+    }
     let out = cli_command(&ctx.env, &bin).args(&args).args(["--plan", "--json"]).output().map_err(|e| format!("{bin}: {e}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout);
     let command = format!("nimitz {}", args.join(" "));
@@ -600,7 +605,7 @@ fn plan_open(ctx: &Ctx, snap: &Snapshot, target: &Target) -> Result<Pending, Str
     };
     let plan = Plan { summary: format!("open {name}"), steps: vec![step.clone()], ..Default::default() };
     let command = match target {
-        Target::Member(id) => format!("nimitz open {id}"),
+        Target::Member(id) => format!("nimitz open {id} --tab"),
         _ => shell(&step.cmd),
     };
     Ok(Pending { act: Act::Open, command, plan, config: false, panes: vec![(step, place)], layout: None })
@@ -650,10 +655,19 @@ pub fn apply(env: &Env, p: &Pending) -> Outcome {
 /// One line for the footer: what happened.
 pub fn outcome_text(p: &Pending, o: &Outcome) -> (bool, String) {
     let failed = o.ran.iter().find(|(_, rc, _)| *rc != 0);
-    if let Some(i) = o.issues.first() {
+    // an error fails it; a warning (`focus.partial`: its pane opened, the
+    // agent focus fell short) is said after a success
+    let bad = |i: &&nimitz_core::Issue| i.severity == nimitz_core::Severity::Error;
+    if let Some(i) = o.issues.iter().find(bad) {
         let fix = i.fix.as_ref().map(|f| format!("  fix: {f}")).unwrap_or_default();
         return (false, format!("{}: {} [{}] {}{fix}", p.act.word(), p.plan.summary, i.code, i.message));
     }
+    let note = o.issues.iter().find(|i| !bad(i)).map(|i| format!("; note [{}] {}", i.code, i.message)).unwrap_or_default();
+    let (ok, text) = outcome_ok_text(p, o, failed);
+    (ok, format!("{text}{note}"))
+}
+
+fn outcome_ok_text(p: &Pending, o: &Outcome, failed: Option<&(nimitz_core::Step, i32, String)>) -> (bool, String) {
     if let Some((s, rc, text)) = failed {
         return (false, format!("{}: step failed (exit {rc}): {} {}", p.act.word(), shell(&s.cmd), text.lines().last().unwrap_or("")));
     }
