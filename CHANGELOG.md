@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.7.26 (unreleased)
+
+### Added
+
+- **A proposed design for automatic notes** (`docs/design/kb-notes.md`):
+  a background job that reads what members said and keeps in the
+  knowledge base what each fleet's note rules say is worth keeping. A
+  proposal only: nothing is built yet, and `nimitz:kb-scribe` works as
+  before.
 
 ### Fixed
 
