@@ -654,8 +654,9 @@ class Run:
         settings.write_text(json.dumps({
             "enabledPlugins": {"nimitz@claude-nimitz": False},
             "hooks": hooks,
+            # and no Admiralty web page for this world, from any nimitz a job runs (the installed one: PATH)
             "env": {"NIMITZ_STATE": str(base / "state"), "NIMITZ_HOME": str(base / "nimitz"), "NIMITZ_MUX": "none",
-                    "HERDR_ENV": "", "NIMITZ_HERDR_SESSION": ""},
+                    "HERDR_ENV": "", "NIMITZ_HERDR_SESSION": "", "NIMITZ_ADMIRALTY_WEB": "0"},
         }))
         tag = f"CCV{os.getpid()}"
         asks = [
@@ -714,7 +715,7 @@ class Run:
         nz = self.nimitz_built()
         if not nz.exists():
             return None, "not run: no build"
-        extra = {"NIMITZ_HOME": str(base / "nimitz"), "NIMITZ_STATE": str(base / "state")}
+        extra = {"NIMITZ_HOME": str(base / "nimitz"), "NIMITZ_STATE": str(base / "state"), "NIMITZ_ADMIRALTY_WEB": "0"}
         r = self.sh.run([str(nz), "doctor"], extra=extra, timeout=120, log=self.log("formats"))
         lines = [l for l in r.out.splitlines() if "pinned formats" in l]
         ok = [l for l in lines if l.startswith("[OK]")]
