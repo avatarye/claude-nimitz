@@ -332,6 +332,8 @@ fn a_web_admiralty_started_over_ssh_finds_the_panes_and_jumps() {
     std::fs::create_dir_all(&local).unwrap();
     std::fs::copy(sb.join("bin").join("herdr"), local.join("herdr")).unwrap();
     std::fs::set_permissions(local.join("herdr"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    // found where an installer puts it, and never this machine's own Herdr
+    ssh.insert("NIMITZ_HERDR_INSTALL_DIRS".into(), local.to_string_lossy().into_owned());
     let mut child = std::process::Command::new(bin)
         .args(["serve", "--port", "0", "--token", "t0k3n", "--interval", "0.5"])
         .env_clear()
