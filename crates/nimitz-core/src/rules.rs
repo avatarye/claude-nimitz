@@ -25,7 +25,7 @@ use std::path::PathBuf;
 
 /// Bump when the rules text changes in a way members must pick up, and add
 /// the version's entry to `CHANGELOG`.
-pub const VERSION: u32 = 14;
+pub const VERSION: u32 = 15;
 
 /// What changed in each rules version, oldest first (one entry per version;
 /// a member on v{N} gets the entries after N with the new text).
@@ -119,6 +119,11 @@ pub const CHANGELOG: &[(u32, &str)] = &[
         "a member messages a member on another machine with `nimitz signal <path>@<machine> <text>` (fleet.toml's label for it): \
          over the tailnet to that machine's Admiralty, queued and retried when it is unreachable; it arrives in the inbox as a request \
          from nimitz that names the sender and its machine, answered the same way",
+    ),
+    (
+        15,
+        "a message nimitz relays from a verified lead (admiral or commodore) says so, and leaves to the fleet's own rules whether an OK \
+         from the user that the lead relays is the user's approval; from anyone else it is still a request only",
     ),
 ];
 

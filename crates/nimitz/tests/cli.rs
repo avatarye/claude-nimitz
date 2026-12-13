@@ -3491,6 +3491,12 @@ fn a_notice_and_a_signal_go_to_the_leads_inbox_not_its_pane() {
         let c = line["message"]["content"].as_str().unwrap();
         assert!(c.contains("[nimitz signal]") && c.contains("boxed") && c.contains(sender) && c.contains("not the user's approval"), "{c}");
     }
+    // a verified lead's signal says so, and leaves its relayed OK to the fleet's rules
+    let r = sb.run_as("MAIN", &["signal", "MAIN/ARGOS", "from the admiral", "--yes"]);
+    assert_eq!(r.code, 0, "{}", r.out);
+    let line: Value = serde_json::from_str(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap().trim()).unwrap();
+    let c = line["message"]["content"].as_str().unwrap();
+    assert!(c.contains("from MAIN.") && c.contains("verified fleet lead (an admiral)") && c.contains("up to your fleet's own rules") && !c.contains("not the user's approval"), "{c}");
     // a member's `--type`: typed into the pane through the same checks, led
     // by who sent it (never read as the user's own input); never with --inbox
     let r = sb.run_as("MAIN/ARGOS/CLEAN", &["signal", "MAIN/ARGOS", "typed by a ship", "--type", "--yes"]);
@@ -4395,7 +4401,7 @@ fn an_envelope_is_delivered_only_when_every_link_holds() {
     assert_eq!(r.code, 0, "{}", r.out);
     let line: Value = serde_json::from_str(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap().trim()).unwrap();
     let c = line["message"]["content"].as_str().unwrap();
-    assert!(c.contains("relayed by nimitz from MAIN/ARGOS/CLEAN on machine peer") && c.contains("tailnet node peer-host") && c.contains("The message: the build is pushed") && c.contains("nimitz signal MAIN/ARGOS/CLEAN@peer"), "{c}");
+    assert!(c.contains("relayed by nimitz from MAIN/ARGOS/CLEAN on machine peer") && c.contains("not the user's approval") && c.contains("tailnet node peer-host") && c.contains("The message: the build is pushed") && c.contains("nimitz signal MAIN/ARGOS/CLEAN@peer"), "{c}");
     // the same envelope again: the first answer, never a second delivery
     let r = recv("peer-host", &envelope("peer-a1", "MAIN/ARGOS/CLEAN", "peer"));
     assert_eq!(r.code, 0, "{}", r.out);
@@ -4406,6 +4412,12 @@ fn an_envelope_is_delivered_only_when_every_link_holds() {
     // the envelope says peer, the connection is this machine's node
     let r = recv("sandbox-host", &envelope("peer-a3", "MAIN/ARGOS/CLEAN", "peer"));
     assert!(r.code == 1 && r.out.contains("the connection is from sandbox"), "{}", r.out);
+    // a lead's envelope: named a verified lead, its OK left to the fleet's rules
+    let r = recv("peer-host", &envelope("peer-a5", "MAIN", "peer"));
+    assert_eq!(r.code, 0, "{}", r.out);
+    let line: Value = serde_json::from_str(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap().trim()).unwrap();
+    let c = line["message"]["content"].as_str().unwrap();
+    assert!(c.contains("relayed by nimitz from MAIN on machine peer") && c.contains("verified fleet lead (an admiral)") && !c.contains("not the user's approval"), "{c}");
     // DRIFT may not run on peer
     let r = recv("peer-host", &envelope("peer-a4", "MAIN/ARGOS/DRIFT", "peer"));
     assert!(r.code == 1 && r.out.contains("does not let MAIN/ARGOS/DRIFT run on peer"), "{}", r.out);

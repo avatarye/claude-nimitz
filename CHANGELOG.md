@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A lead's relayed message says it comes from a verified lead.** Every
+  signal nimitz relays (local, to a session, or from another machine) used
+  to call itself "a request, not the user's approval". When nimitz has
+  verified the sender as an admiral or a commodore, it now says so, and
+  leaves to the fleet's own rules whether an OK from the user that the lead
+  relays is the user's approval. From anyone else it is still a request
+  only. Rules v15 say the same.
+
+### Fixed
+
+- **The end-to-end tests need no trust dialog accepted by hand.** The
+  harness and `tools/cc-validate`'s probe trust the folders they launch
+  Claude Code in, and remove that trust afterwards; before, they passed
+  only where `~/.cache/nimitz-e2e` had been trusted once by hand.
+
 ## 0.7.27 (2026-12-13)
 
 Tested with Claude Code 2.1.288 - 2.1.346. Validated on Linux (unit, end-to-end, hooks, formats); on macOS the unit suite passed but the end-to-end run did not (its temp folders were not trusted there, a gap in the test harness).
