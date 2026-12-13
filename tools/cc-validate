@@ -90,6 +90,23 @@ for _v in ("2.1.330", "2.1.331", "2.1.332", "2.1.333", "2.1.337"):
                                           "setter); the variable still reaches hooks and tools (seen under 2.1.332; the inbox "
                                           "e2e, which asserts the hook's record, passes under 2.1.337)")
 
+# Claude Code 2.1.346 ships its code compiled: the binary holds its string constants, not its source, so no
+# marker's code shape can match. Each was checked by the strings that still show and by the e2e run under 2.1.346.
+_BYTECODE = "2.1.346 ships compiled code (only its strings are in the binary, the code around them cannot be read); "
+REVIEWED.update({
+    ("retire", "2.1.346"): _BYTECODE + "the line's pieces are there (`bg retire `, `, idle `, ` (daemon `); "
+    "nimitz reads the line only for a parked member's reason",
+    ("pins lock", "2.1.346"): _BYTECODE + "the lock's message is there, its options cannot be read; "
+    "e2e_07 (a pinned lead: attach, detach, unpin) passed",
+    ("copy text", "2.1.346"): _BYTECODE + "the notes still read `... so this started a copy as <id>` "
+    "(the restricted-copy note is there since 2.1.331); e2e_05, e2e_10 and e2e_17 passed",
+    ("peer frame", "2.1.346"): _BYTECODE + "the frame `<cross-session-message from=\"...\">` is there; the inbox e2e passed",
+    ("agents re-exec", "2.1.346"): _BYTECODE + "e2e_agent_view_re_execs_as_claude_agents passed",
+    ("messaging socket", "2.1.346"): _BYTECODE + "CLAUDE_CODE_MESSAGING_SOCKET is there; "
+    "e2e_probe_inbox_delivery and e2e_inbox_signal_reaches_an_idle_lead_without_a_pane passed",
+    ("session socket", "2.1.346"): _BYTECODE + "messagingSocketPath is there; the inbox e2e passed",
+})
+
 # Hook payload fields nimitz reads (crates/nimitz-core/src/hook.rs), per event.
 PAYLOAD_FIELDS = {
     "SessionStart": ["session_id", "hook_event_name", "source", "cwd"],
