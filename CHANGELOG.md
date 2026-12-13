@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.7.28 (unreleased)
+## 0.7.28 (2026-12-13)
+
+Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit, end-to-end, hooks, formats), the first macOS end-to-end pass since the trust and tmux fixes below.
 
 ### Changed
 
