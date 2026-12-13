@@ -176,7 +176,10 @@ fn dispatch(argv: Vec<String>) -> i32 {
         if let Some(code) = auto_migrate(&ctx.env, &cmd) {
             return code;
         }
-        admiralty_web(&ctx);
+        // (not `machine`: `machine set <label> --admiralty-web off` must not start it first)
+        if cmd != "machine" {
+            admiralty_web(&ctx);
+        }
     }
     let r = match COMMANDS.iter().find(|(name, _)| *name == cmd) {
         Some((_, run)) => run(&ctx),

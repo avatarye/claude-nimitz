@@ -11,10 +11,13 @@
   `$NIMITZ_STATE/admiralty-serve.json`, so its URL survives a restart or a
   reboot: a bookmark or a forwarded port keeps working. `--port N` and
   `--token T` replace the kept ones, `--new-token` makes a new token. It runs
-  with an env that names no member and no pane, so its actions are never a
-  member's. `nimitz doctor` shows its URL, or why it is not running;
-  `nimitz machine set <label> --admiralty-web off` keeps it off on that
-  machine (the key raises `machines.toml`'s `min_nimitz` to 0.7.25).
+  with the caller's env minus whatever names a member, a pane or a Claude
+  Code session, so its actions are never a member's and keep the user's own
+  provider settings; its log (which holds the URL) is this user's only.
+  `nimitz doctor` shows its URL, or why it is not running;
+  `nimitz machine set <label> --admiralty-web off` stops the one that runs
+  and keeps it off on that machine (the key raises `machines.toml`'s
+  `min_nimitz` to 0.7.25).
 
 ### Changed
 
@@ -63,7 +66,10 @@
 ### Upgrading
 
 - A running `admiralty serve` from 0.7.24 is taken over at the first nimitz
-  command: its port and token are kept, so its URL stays. Nothing to run.
+  command: its port and token are kept, so its URL stays. It still runs the
+  old page (no `+N done`) until it stops: stop it (`kill <pid>`; `nimitz
+  doctor` names it), and the next nimitz command starts the new one on the
+  same URL.
 - `--admiralty-web off` raises `machines.toml`'s `min_nimitz` to 0.7.25.
   Where `NIMITZ_HOME` is shared between machines, set it only once every
   machine runs 0.7.25, or the older ones refuse the file.

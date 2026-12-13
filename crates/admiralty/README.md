@@ -80,12 +80,14 @@ SIGTERM) stops it.
   background (the `admiralty` beside nimitz, else on PATH, else in
   `~/.cargo/bin`), detached, with an env that names no member, pane or
   Claude Code session (it finds the Herdr server from the fleet's record, as
-  one started over ssh). Its output goes to `$NIMITZ_STATE/admiralty-serve.log`.
+  one started over ssh; the user's own settings, a provider or a proxy,
+  pass). Its output goes to `$NIMITZ_STATE/admiralty-serve.log` (mode 0600:
+  it holds the URL).
   The command says so in one line on stderr and goes on; a start that does
   not come up is tried again 10 minutes later. Where one runs, the check is
   one small file read. `nimitz doctor` shows its URL, or why it is not
-  running. `nimitz machine set <label> --admiralty-web off` keeps it off on
-  that machine (`on`, the default, undoes it); `NIMITZ_ADMIRALTY_WEB=0`
+  running. `nimitz machine set <label> --admiralty-web off` stops the one that
+  runs and keeps it off on that machine (`on`, the default, undoes it); `NIMITZ_ADMIRALTY_WEB=0`
   keeps it off for one process. A sandbox's env and a development build (in
   cargo's target folder) never start it.
 - **Discovery.** While it runs, `$NIMITZ_HOME/admiralty-web.json` (mode 0600)

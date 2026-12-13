@@ -476,7 +476,12 @@ fn admiralty_web_check(ctx: &Ctx, r: &mut Report) {
     let exe = std::env::current_exe().ok();
     let label = crate::crud::machine_label(ctx).unwrap_or_else(|_| "<label>".into());
     match web::look(&ctx.env, &ctx.vars, exe.as_deref()) {
-        Start::Running(rec) => r.ok(&format!("Admiralty web page at {} (pid {})", rec.url.unwrap_or_default(), rec.pid.unwrap_or_default())),
+        Start::Running(rec) => {
+            r.ok(&format!("Admiralty web page at {} (pid {})", rec.url.unwrap_or_default(), rec.pid.unwrap_or_default()));
+            if let Some(why) = web::off_reason(&ctx.env, &ctx.vars, exe.as_deref()) {
+                r.info(&format!("Admiralty web page: nimitz does not start it again: {why}"), None);
+            }
+        }
         Start::Starting => r.info("Admiralty web page: starting (nimitz started it under a minute ago)", None),
         Start::Stopped => r.info("Admiralty web page: not running; the next nimitz command starts it", None),
         Start::Off(why) => {

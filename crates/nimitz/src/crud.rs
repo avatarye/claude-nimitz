@@ -401,10 +401,17 @@ pub fn machine(ctx: &Ctx) -> Result<i32, String> {
         let label = ctx.args.need(1, "machine label")?;
         ctx.args.at_most(2)?;
         ctx.args.allow(&["--claude-bin", "--native-bin", "--provider", "--admiralty-web"])?;
-        return Ok(config_plan(
+        let code = config_plan(
             ctx,
             nimitz_core::provider::plan_machine_set_with(&ctx.env, label, ctx.args.value("--claude-bin"), ctx.args.value("--native-bin"), ctx.args.value("--provider"), ctx.args.value("--admiralty-web")),
-        ));
+        );
+        // off here: the one running stops too (its port and token stay kept)
+        if code == 0 && !ctx.plan_only() && ctx.args.value("--admiralty-web") == Some("off") && machine_label(ctx).is_ok_and(|me| me == label) {
+            if let Some(pid) = nimitz_core::admiralty_web::stop_running(&ctx.env) {
+                out::ok(&format!("stopped the Admiralty web page (pid {pid}); nimitz starts it no more on {label}"));
+            }
+        }
+        return Ok(code);
     }
     let fleet = &crate::members::fleet_name(ctx.args.need(1, "fleet")?, "a machine is one fleet's")?;
     let label = ctx.args.need(2, "machine label")?;

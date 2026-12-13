@@ -4178,6 +4178,8 @@ fn a_command_starts_the_admiralty_web_page_once_with_a_clean_env() {
     let rec: Value = serde_json::from_str(&std::fs::read_to_string(state.join("admiralty-serve.json")).unwrap()).unwrap();
     let token = rec["token"].as_str().unwrap().to_string();
     assert_eq!(token.len(), 32, "{rec}");
+    // the server prints its URL, token and all, into its log: this user's only
+    assert_eq!(std::fs::metadata(state.join("admiralty-serve.log")).unwrap().permissions().mode() & 0o777, 0o600);
     // the next command: it is starting, nothing more
     let r = raw(&sb.vars, &["status"], &on, None);
     assert!(!r.out.contains("started the Admiralty"), "{}", r.out);
@@ -4237,4 +4239,51 @@ fn a_start_claude_code_holds_on_an_mcp_approval_needs_you_and_leaves_nothing() {
     let r = sb.run(&["start", "MAIN/ARGOS/FRESH", "--yes"]);
     assert_eq!(r.code, 0, "{}", r.out);
     assert!(sb.member("MAIN/ARGOS/FRESH")["session"]["session_id"].is_string());
+}
+
+/// `machine set <this machine> --admiralty-web off` never starts the web
+/// page first, and stops the one that runs (its port and token stay kept).
+#[cfg(unix)]
+#[test]
+fn turning_the_admiralty_web_page_off_starts_nothing_and_stops_the_running_one() {
+    use std::os::unix::fs::PermissionsExt;
+    let sb = Sb::new(false);
+    let log = sb.base.join("fake-admiralty.log");
+    let fake = sb.base.join("fake-admiralty");
+    std::fs::write(&fake, format!("#!/bin/sh\necho \"args: $*\" >> '{}'\n", log.display())).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let on = [("NIMITZ_ADMIRALTY_WEB", "1"), ("NIMITZ_ADMIRALTY_BIN", fake.to_str().unwrap())];
+    // the label this machine's settings go under (`provider::this_machine`)
+    let me = nimitz_core::provider::this_machine(&nimitz_core::env::Env::from_vars(&sb.vars.clone().into_iter().collect())).unwrap();
+    // a server that runs: a process the record names
+    let state = PathBuf::from(&sb.vars["NIMITZ_STATE"]);
+    let mut server = Command::new("sleep").arg("60").spawn().unwrap();
+    let pid = server.id() as i64;
+    let rec = nimitz_core::admiralty_web::Record {
+        port: Some(7691),
+        token: Some("t0k3n".into()),
+        pid: Some(pid),
+        born_ms: nimitz_core::os::process_birth_ms(pid),
+        url: Some("http://127.0.0.1:7691/?t=t0k3n".into()),
+        ..Default::default()
+    };
+    nimitz_core::admiralty_web::write(&nimitz_core::sandbox::env(&sb.base), &rec).unwrap();
+    assert!(state.join("admiralty-serve.json").is_file());
+    let env = nimitz_core::env::Env::from_vars(&sb.vars.clone().into_iter().collect());
+    assert_eq!(env.state, state);
+    assert!(nimitz_core::admiralty_web::running(&env).is_some(), "the record names a running server");
+    let r = raw(&sb.vars, &["machine", "set", &me, "--admiralty-web", "off", "--yes"], &on, None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains(&format!("stopped the Admiralty web page (pid {pid})")), "{}", r.out);
+    let t = std::time::Instant::now();
+    while server.try_wait().unwrap().is_none() && t.elapsed() < std::time::Duration::from_secs(5) {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(server.try_wait().unwrap().is_some(), "the running server got its stop");
+    assert!(!std::fs::read_to_string(&log).unwrap_or_default().contains("args:"), "and nothing was started");
+    // off: the next command starts nothing (unless the switch forces it)
+    let r = raw(&sb.vars, &["status"], &[("NIMITZ_ADMIRALTY_BIN", fake.to_str().unwrap()), ("NIMITZ_ADMIRALTY_WEB", "")], None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(!std::fs::read_to_string(&log).unwrap_or_default().contains("args:"));
 }

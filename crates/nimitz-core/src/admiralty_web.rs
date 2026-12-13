@@ -44,6 +44,12 @@ pub struct Record {
     pub born_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// Linux: its start in clock ticks since boot, and that boot's id
+    /// (`born_ms` moves with a wall-clock step; these never do)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_ticks: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boot_id: Option<String>,
 }
 
 pub fn record_path(env: &Env) -> PathBuf {
@@ -113,16 +119,44 @@ pub fn token_valid(t: &str) -> bool {
     !t.is_empty() && t.len() <= 128 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.~".contains(&b))
 }
 
-/// Is `pid` this machine's process born at `born_ms`? Where the birth cannot
-/// be read: alive and an `admiralty`.
-fn same_process(pid: i64, born_ms: Option<i64>) -> bool {
+/// This boot's id (Linux: `/proc/sys/kernel/random/boot_id`).
+fn boot_id() -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+/// Is `pid` the process the record names? Linux: the same start ticks in the
+/// same boot; elsewhere the same birth (within 2 s); where neither can be
+/// read, alive and an `admiralty`.
+fn same_process(r: &Record, pid: i64) -> bool {
     if !crate::os::pid_alive(pid) {
         return false;
     }
-    match (crate::os::process_birth_ms(pid), born_ms) {
+    if let (Some(ticks), Some(boot)) = (r.start_ticks, r.boot_id.as_deref()) {
+        return boot_id().as_deref() == Some(boot) && crate::os::start_ticks(pid) == Some(ticks);
+    }
+    match (crate::os::process_birth_ms(pid), r.born_ms) {
         (Some(a), Some(b)) => (a - b).abs() <= 2000,
         _ => is_admiralty(pid),
     }
+}
+
+/// `pid`'s identity, as a record keeps it.
+fn identify(r: &mut Record, pid: i64) {
+    r.pid = Some(pid);
+    r.born_ms = crate::os::process_birth_ms(pid);
+    r.start_ticks = crate::os::start_ticks(pid);
+    r.boot_id = r.start_ticks.and_then(|_| boot_id());
+}
+
+fn forget_process(r: &mut Record) {
+    (r.pid, r.born_ms, r.url, r.start_ticks, r.boot_id) = (None, None, None, None, None);
 }
 
 /// Does process `pid` run an `admiralty` binary (also one replaced on disk
@@ -134,7 +168,7 @@ fn is_admiralty(pid: i64) -> bool {
 /// The server running on this machine, from its record.
 pub fn running(env: &Env) -> Option<Record> {
     let r = read(env)?;
-    (r.url.is_some() && same_process(r.pid?, r.born_ms)).then_some(r)
+    (r.url.is_some() && same_process(&r, r.pid?)).then_some(r)
 }
 
 /// This process is the running server: what a live `admiralty serve` writes
@@ -144,10 +178,8 @@ pub fn mark_running(env: &Env, asked: Option<u16>, port: u16, token: &str) -> Re
     if let Some(p) = asked.filter(|p| *p != 0) {
         r.port = Some(p);
     }
-    let pid = std::process::id() as i64;
     r.token = Some(token.to_string());
-    r.pid = Some(pid);
-    r.born_ms = crate::os::process_birth_ms(pid);
+    identify(&mut r, std::process::id() as i64);
     r.url = Some(url(port, token));
     write(env, &r)
 }
@@ -157,9 +189,25 @@ pub fn mark_running(env: &Env, asked: Option<u16>, port: u16, token: &str) -> Re
 pub fn mark_stopped(env: &Env) {
     let Some(mut r) = read(env) else { return };
     if r.pid == Some(std::process::id() as i64) {
-        (r.pid, r.born_ms, r.url) = (None, None, None);
+        forget_process(&mut r);
         let _ = write(env, &r);
     }
+}
+
+/// Stop the server this machine runs (its record's process), if one does:
+/// SIGTERM, so it removes its discovery file and keeps its port and token
+/// (Windows: `taskkill /F`). Its pid, when there was one.
+pub fn stop_running(env: &Env) -> Option<i64> {
+    let pid = running(env)?.pid?;
+    #[cfg(unix)]
+    unsafe {
+        libc::kill(pid as libc::pid_t, libc::SIGTERM);
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("taskkill").args(["/PID", &pid.to_string(), "/F"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    }
+    Some(pid)
 }
 
 /// A server started by an admiralty that keeps no record (0.7.24 and
@@ -178,11 +226,11 @@ pub fn adopt(env: &Env) -> Option<Record> {
     if !crate::os::pid_alive(pid) || !is_admiralty(pid) {
         return None;
     }
-    let born_ms = crate::os::process_birth_ms(pid);
-    if born_ms.is_some_and(|b| b > written_ms + 2000) {
+    if crate::os::process_birth_ms(pid).is_some_and(|b| b > written_ms + 2000) {
         return None;
     }
-    let r = Record { port: Some(port), url: Some(url(port, &token)), token: Some(token), pid: Some(pid), born_ms };
+    let mut r = Record { port: Some(port), url: Some(url(port, &token)), token: Some(token), ..Default::default() };
+    identify(&mut r, pid);
     write(env, &r).ok()?;
     Some(r)
 }
@@ -234,48 +282,30 @@ pub fn admiralty_bin(vars: &HashMap<String, String>, exe: Option<&Path>) -> Opti
         .or_else(|| vars.get("HOME").map(|h| Path::new(h).join(".cargo").join("bin").join(&name)).filter(|p| p.is_file()))
 }
 
-/// The server's env: the caller's minus whatever makes it someone. A
-/// member's labels, its Herdr pane and session, Claude Code's own variables
-/// and a terminal's would make every action it runs that member's, in that
-/// pane; the server takes the Herdr server from the fleet's record instead,
-/// as one started over ssh.
+/// The server's env: the caller's, minus what makes it someone. A member's
+/// labels, its Herdr pane and session, Claude Code's per-session variables
+/// (`claude::session_state_var`, as for every `claude` nimitz starts) and a
+/// terminal's or Acto's pane would make every action it runs that member's,
+/// in that pane; the server takes the Herdr server from the fleet's record
+/// instead, as one started over ssh. The user's own config passes
+/// (`ANTHROPIC_*`, `CLAUDE_CODE_*` such as a provider, `AWS_*`, proxies,
+/// `CLAUDE_CONFIG_DIR`): the jobs its actions start, and a Claude Code daemon
+/// its first look may start, run as the user's own commands would.
 pub fn serve_env(vars: &HashMap<String, String>) -> HashMap<String, String> {
-    const KEEP: &[&str] = &[
-        "HOME",
-        "USER",
-        "LOGNAME",
-        "SHELL",
-        "PATH",
-        "LANG",
-        "TZ",
-        "TMPDIR",
-        "TMP",
-        "TEMP",
-        // Windows: sockets need SystemRoot; the rest find the user's folders
-        "SystemRoot",
-        "SYSTEMROOT",
-        "windir",
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-        "PATHEXT",
-        "ComSpec",
-        // where Herdr installed itself, and its config: no pane in them
-        "HERDR_BIN_PATH",
-        "HERDR_CONFIG_PATH",
-        "ADMIRALTY_STATE",
-        "NIMITZ_HOME",
-        "NIMITZ_STATE",
-        "NIMITZ_CLAUDE_HOME",
-        "NIMITZ_CLAUDE_BIN",
-        "NIMITZ_NATIVE_CLAUDE_BIN",
-        "NIMITZ_HERDR_BIN",
-        "NIMITZ_HOSTNAME",
-        "NIMITZ_MUX",
-        "NIMITZ_CRASH_WINDOW",
-        "NIMITZ_BIN",
-    ];
-    vars.iter().filter(|(k, _)| KEEP.contains(&k.as_str()) || k.starts_with("LC_") || k.starts_with("XDG_")).map(|(k, v)| (k.clone(), v.clone())).collect()
+    vars.iter()
+        .filter(|(k, _)| {
+            // (Windows env names arrive upper-cased: `os::env_vars`)
+            let u = k.to_ascii_uppercase();
+            let herdr_install = u == "HERDR_BIN_PATH" || u == "HERDR_CONFIG_PATH";
+            let gone = (crate::claude::session_state_var(&u) && !herdr_install)
+                || ["TMUX", "ZELLIJ", "ACTO_"].iter().any(|p| u.starts_with(p))
+                || (u.starts_with("ADMIRALTY_") && u != "ADMIRALTY_STATE")
+                || u == SWITCH
+                || u == BIN_VAR;
+            !gone
+        })
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
 }
 
 /// What `ensure` found or did.
@@ -349,7 +379,7 @@ fn decide(env: &Env, vars: &HashMap<String, String>, exe: Option<&Path>, act: bo
             Ok(t) => r.token = Some(t),
             Err(e) => return Start::Error(e),
         }
-        (r.pid, r.born_ms, r.url) = (None, None, None);
+        forget_process(&mut r);
         if let Err(e) = write(env, &r) {
             return Start::Error(e);
         }
@@ -365,13 +395,27 @@ fn decide(env: &Env, vars: &HashMap<String, String>, exe: Option<&Path>, act: bo
 
 fn spawn(env: &Env, vars: &HashMap<String, String>, bin: &Path) -> Result<(), String> {
     let log = log_path(env);
-    let out = std::fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    // this user's only: the server prints its URL, token and all
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
+    }
+    let out = o.open(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&log, std::fs::Permissions::from_mode(0o600));
+    }
     let err = out.try_clone().map_err(|e| e.to_string())?;
     let mut c = std::process::Command::new(bin);
     c.arg("serve").env_clear().envs(serve_env(vars)).current_dir(&env.state).stdin(std::process::Stdio::null()).stdout(out).stderr(err);
-    // its own session: it outlives the command, the terminal and the hook's group
-    crate::os::detach(&mut c);
-    c.spawn().map(|_| ()).map_err(|e| format!("{}: {e}", bin.display()))
+    // its own session, and no one's child (a double fork): it outlives the
+    // command, the terminal and the hook's group, and a command that stays
+    // (an attach) never holds it as a zombie
+    crate::os::spawn_detached(&mut c).map_err(|e| format!("{}: {e}", bin.display()))
 }
 
 #[cfg(test)]
@@ -409,12 +453,22 @@ mod tests {
         let (_d, env) = world();
         let me = std::process::id() as i64;
         let born = crate::os::process_birth_ms(me);
-        write(&env, &Record { port: Some(1), token: Some("t".into()), pid: Some(me), born_ms: born.map(|b| b - 60_000), url: Some(url(1, "t")) }).unwrap();
+        write(&env, &Record { port: Some(1), token: Some("t".into()), pid: Some(me), born_ms: born.map(|b| b - 60_000), url: Some(url(1, "t")), ..Default::default() }).unwrap();
         if born.is_some() {
             assert_eq!(running(&env), None, "a pid reused by a process born later is not the server");
         }
         write(&env, &Record { pid: Some(i32::MAX as i64 - 7), url: Some(url(1, "t")), ..Default::default() }).unwrap();
         assert_eq!(running(&env), None);
+        // Linux: start ticks and the boot decide, whatever the wall clock did since
+        if let (Some(ticks), Some(boot)) = (crate::os::start_ticks(me), boot_id()) {
+            let r = Record { pid: Some(me), url: Some(url(1, "t")), born_ms: Some(1), start_ticks: Some(ticks), boot_id: Some(boot.clone()), ..Default::default() };
+            write(&env, &r).unwrap();
+            assert!(running(&env).is_some(), "a birth off by a clock step does not matter");
+            write(&env, &Record { start_ticks: Some(ticks + 1), ..r.clone() }).unwrap();
+            assert_eq!(running(&env), None);
+            write(&env, &Record { boot_id: Some("another-boot".into()), ..r }).unwrap();
+            assert_eq!(running(&env), None);
+        }
     }
 
     #[test]
@@ -450,14 +504,26 @@ mod tests {
             ("TMUX", "x"),
             ("ACTO_SESSION_ID", "a"),
             ("ADMIRALTY_ACTO_PANE", "p"),
+            ("ADMIRALTY_STATE", "/ui.json"),
             (SWITCH, "1"),
+            (BIN_VAR, "/a"),
+            // the user's own config: what a job its actions start must run with
+            ("ANTHROPIC_BASE_URL", "https://gw"),
+            ("CLAUDE_CODE_USE_BEDROCK", "1"),
+            ("AWS_REGION", "us-west-2"),
+            ("HTTPS_PROXY", "http://proxy:3128"),
+            ("CLAUDE_CONFIG_DIR", "/cc"),
+            ("ComSpec", "C:\\cmd.exe"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .collect();
         let mut kept: Vec<String> = serve_env(&vars).into_keys().collect();
         kept.sort();
-        assert_eq!(kept, ["HERDR_BIN_PATH", "HOME", "LC_ALL", "NIMITZ_HOME", "PATH"]);
+        assert_eq!(
+            kept,
+            ["ADMIRALTY_STATE", "ANTHROPIC_BASE_URL", "AWS_REGION", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CONFIG_DIR", "ComSpec", "HERDR_BIN_PATH", "HOME", "HTTPS_PROXY", "LC_ALL", "NIMITZ_HOME", "PATH"]
+        );
     }
 
     #[test]

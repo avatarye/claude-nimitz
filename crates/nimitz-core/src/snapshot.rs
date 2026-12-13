@@ -693,7 +693,8 @@ fn mins(s: f64) -> String {
     if s < 3600.0 { format!("{}m", (s / 60.0) as u64) } else if s < 86400.0 { format!("{}h", (s / 3600.0) as u64) } else { format!("{}d", (s / 86400.0) as u64) }
 }
 
-fn idle_hint(needs: &str) -> bool {
+/// A job's `needs` that only says it waits for its next prompt (idle).
+pub(crate) fn idle_hint(needs: &str) -> bool {
     let n = needs.trim().to_lowercase();
     n.starts_with("send a prompt") || n.starts_with("waiting for a prompt") || n.is_empty()
 }

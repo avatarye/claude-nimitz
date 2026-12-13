@@ -157,7 +157,7 @@ machine, and starts it in the background when it does not (one line on
 stderr says so). It keeps its port and token in
 `$NIMITZ_STATE/admiralty-serve.json`, so its URL stays the same across
 restarts and reboots; `nimitz doctor` shows it. `nimitz machine set <label>
---admiralty-web off` keeps it off on that machine (`on` undoes it; a nimitz
+--admiralty-web off` stops the one that runs and keeps it off on that machine (`on` undoes it; a nimitz
 older than 0.7.25 refuses the file then), and `NIMITZ_ADMIRALTY_WEB=0` keeps
 it off for one process. The admiralty README's Web GUI section has the rest.
 
