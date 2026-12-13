@@ -131,6 +131,9 @@ struct E2e {
     /// the nimitz the commands, the hooks and the members' PATH run: this
     /// build, or (the upgrade case) an older one first (`use_bin`)
     bin: std::cell::RefCell<String>,
+    /// the folders this test trusted for a launch by hand (`claude`): their
+    /// trust goes in `drop`, so a fresh machine needs no dialog accepted
+    trusted: std::cell::RefCell<Vec<PathBuf>>,
 }
 
 impl E2e {
@@ -175,6 +178,7 @@ impl E2e {
             pins_before: vec![],
             done: Cell::new(false),
             bin: std::cell::RefCell::new(EXE.to_string()),
+            trusted: Default::default(),
         };
         w.live_before = w.live_fleet();
         w.pins_before = w.pins();
@@ -244,7 +248,18 @@ impl E2e {
     }
 
     /// The native `claude <args>` in `cwd`, scrubbed.
+    /// `claude` in `cwd`; a background launch there (`--bg`) in a folder of
+    /// this test's own is trusted first, as `nimitz start` trusts a member's
     fn claude(&self, cwd: &Path, args: &[&str]) -> (i32, String) {
+        if args.contains(&"--bg") && cwd.starts_with(&self.base) && !self.trusted.borrow().iter().any(|d| d == cwd) {
+            nimitz_core::trust::write(&self.env, cwd).unwrap_or_else(|e| panic!("trust {}: {e}", cwd.display()));
+            self.trusted.borrow_mut().push(cwd.to_path_buf());
+        }
+        self.claude_as_is(cwd, args)
+    }
+
+    /// `claude` in `cwd`, its trust left as it is
+    fn claude_as_is(&self, cwd: &Path, args: &[&str]) -> (i32, String) {
         let mut c = self.scrubbed(&self.native);
         c.args(args).current_dir(cwd);
         Self::run(c)
@@ -621,6 +636,12 @@ impl Drop for E2e {
         }
         for own in nimitz_core::pins::own(&self.env) {
             let _ = nimitz_core::pins::unpin(&self.env, &own);
+        }
+        // the trust this test wrote, and that nimitz wrote for its ship
+        for dir in self.trusted.borrow().iter().chain([&self.ship_dir()]) {
+            if let Err(e) = nimitz_core::trust::forget(&self.env, dir) {
+                println!("[WARN] e2e #{}: the trust of {} is left: {e}", self.n, dir.display());
+            }
         }
         let tag = nimitz_core::evidence::project_dir_name(&self.base.to_string_lossy());
         for e in std::fs::read_dir(home().join(".claude").join("projects")).into_iter().flatten().flatten() {
@@ -1867,7 +1888,7 @@ fn e2e_trust_lets_a_background_job_start_in_an_untrusted_repo() {
     let _forget = Forget(&w.env, repo.clone());
     assert!(nimitz_core::trust::untrusted(&w.env, &repo).is_some(), "the test repo starts untrusted");
     let name = format!("[{}]-TRUST", w.fleet);
-    let launch = || w.claude(&repo, &["--bg", "--name", &name, "--model", &cheap_model(), "Reply with the word ok and nothing else."]);
+    let launch = || w.claude_as_is(&repo, &["--bg", "--name", &name, "--model", &cheap_model(), "Reply with the word ok and nothing else."]);
     let (code, out) = launch();
     println!("before: exit {code}: {out}");
     assert!(out.to_lowercase().contains("trust"), "refused for want of trust:\n{out}");

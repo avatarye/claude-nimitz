@@ -116,6 +116,19 @@ fn dispatch(argv: Vec<String>) -> i32 {
         "hook" => return hook(argv.get(1).map(String::as_str).unwrap_or("")),
         "__notify" => return notify::deliver_cmd(argv.get(1).map(String::as_str).unwrap_or("")),
         "__self-end" => return self_end::helper(&argv[1..]),
+        // undo `nimitz trust <folder>` (test harnesses' own temp folders)
+        "__untrust" => {
+            let vars = nimitz_core::os::env_vars();
+            let env = nimitz_core::env::Env::from_vars(&vars);
+            let Some(dir) = argv.get(1) else { return 2 };
+            return match nimitz_core::trust::forget(&env, std::path::Path::new(dir)) {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("[ERROR] {e}");
+                    1
+                }
+            };
+        }
         // what this machine's Admiralty does with an envelope from `<ip>` (stdin):
         // the relay's checks and delivery without a listener (tests, debugging)
         "__relay-in" => {

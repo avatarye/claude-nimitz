@@ -666,6 +666,11 @@ class Run:
         ]
         jobs, plog = [], self.log("probe")
         try:
+            # its folder trusted as `nimitz start` trusts a member's (undone in
+            # drop_probe): a fresh machine needs no dialog accepted by hand
+            r = self.sh.run([str(self.nimitz_built()), "trust", str(work), "--yes"], timeout=60, log=plog)
+            if r.code != 0:
+                return (False, "nimitz trust failed for the probe's folder", r.out), (None, "not run: no probe jobs")
             for name, prompt in asks:
                 r = self.sh.run(["claude", "--bg", "--name", name, "--model", self.cheap_model(), "--permission-mode", "default",
                                  "--settings", str(settings), prompt], cwd=work, timeout=120, log=plog)
@@ -740,6 +745,8 @@ class Run:
             if not cwd or under(cwd):
                 mine.add(j)
         self.stop_jobs(sorted(mine), self.log("probe"))
+        if self.wt:
+            self.sh.run([str(self.nimitz_built()), "__untrust", str(base / "work")], timeout=60, log=self.log("probe"))
         projects = self.cfg.claude_home / "projects"
         for p in projects.glob(f"*-ccv-probe-{os.getpid()}-work") if projects.is_dir() else []:
             shutil.rmtree(p, ignore_errors=True)
