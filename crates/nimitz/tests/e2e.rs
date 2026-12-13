@@ -155,6 +155,8 @@ impl E2e {
             ("NIMITZ_CLAUDE_BIN", b("bin/claude-cheap")),
             ("NIMITZ_NATIVE_CLAUDE_BIN", native.clone()),
             ("NIMITZ_MUX", "none".into()),
+            // the members' nimitz is the installed one (PATH): never a web page for this world
+            ("NIMITZ_ADMIRALTY_WEB", "0".into()),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))
@@ -223,6 +225,7 @@ impl E2e {
             .env("NIMITZ_CLAUDE_BIN", b("bin/claude-cheap"))
             .env("NIMITZ_NATIVE_CLAUDE_BIN", &self.native)
             .env("NIMITZ_MUX", "none")
+            .env("NIMITZ_ADMIRALTY_WEB", "0")
             .env("NIMITZ_VERBOSE", "1");
         c
     }
@@ -288,7 +291,7 @@ impl E2e {
         // F6), and a member running `nimitz status` must never reach that Herdr
         let s = json!({
             "enabledPlugins": {"nimitz@claude-nimitz": false},
-            "env": {"NIMITZ_STATE": self.base.join("state"), "NIMITZ_HOME": self.base.join("nimitz"), "NIMITZ_MUX": "none", "HERDR_ENV": "", "NIMITZ_HERDR_SESSION": ""},
+            "env": {"NIMITZ_STATE": self.base.join("state"), "NIMITZ_HOME": self.base.join("nimitz"), "NIMITZ_MUX": "none", "HERDR_ENV": "", "NIMITZ_HERDR_SESSION": "", "NIMITZ_ADMIRALTY_WEB": "0"},
             "hooks": hooks,
         });
         write(&dir.join(".claude").join("settings.json"), &serde_json::to_string_pretty(&s).unwrap());

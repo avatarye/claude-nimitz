@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A test's world never gets an Admiralty web page.** The end-to-end
+  tests' members run the installed nimitz, and with 0.7.25's auto-start one
+  of them started a web page for its test world, which outlived the test on
+  port 7690. A member now gets `NIMITZ_ADMIRALTY_WEB` as the nimitz that
+  launched it had it set, and the end-to-end harness sets it off.
+
 ## 0.7.25 (2026-12-13)
 
 Tested with Claude Code 2.1.288 - 2.1.346.

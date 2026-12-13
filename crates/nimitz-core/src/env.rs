@@ -24,6 +24,11 @@ pub struct Env {
     /// overrides it, tests): a job that ended before it ended with the
     /// machine (`snapshot::parked_or_stopped`)
     pub boot_s: Option<f64>,
+    /// `NIMITZ_ADMIRALTY_WEB` as the caller set it (`admiralty_web::SWITCH`):
+    /// a member launched from here gets it too (`claude::settings_json`), so
+    /// a world with the web page off (a test's) keeps it off in its members'
+    /// own nimitz commands
+    pub admiralty_web: Option<String>,
 }
 
 /// `$HOME` from the given vars first (tests), then the process env; on
@@ -219,6 +224,7 @@ impl Env {
                 Some(v) => v.parse().ok(),
                 None => crate::os::boot_secs(),
             },
+            admiralty_web: get(crate::admiralty_web::SWITCH),
         }
     }
 
