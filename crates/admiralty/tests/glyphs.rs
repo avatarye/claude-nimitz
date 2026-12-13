@@ -60,6 +60,19 @@ fn borders_stay_put_when_the_terminal_draws_icons_two_cells_wide() {
         eprintln!("[WARN] no tmux: skipped");
         return;
     }
+    // only tmux 3.5 and later can draw a codepoint two cells wide (its
+    // `codepoint-widths` option); an older one draws icons one cell wide
+    // whatever this test asks, so there is nothing to compare
+    let probe = format!("adm-wide-probe-{}", std::process::id());
+    let tp = |args: &[&str]| std::process::Command::new("tmux").arg("-L").arg(&probe).args(args).output().unwrap();
+    assert!(tp(&["-f", "/dev/null", "new-session", "-d", "sleep 30"]).status.success());
+    let can = tp(&["set", "-s", "codepoint-widths", "U+E000=2"]);
+    tp(&["kill-server"]);
+    if !can.status.success() {
+        let v = std::process::Command::new("tmux").arg("-V").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+        eprintln!("[WARN] {v} has no codepoint-widths option (tmux 3.5 added it): skipped, {}", String::from_utf8_lossy(&can.stderr).trim());
+        return;
+    }
     let bin = env!("CARGO_BIN_EXE_admiralty");
     let wide = |c: char| (0xE000..=0xF8FF).contains(&(c as u32)) || c as u32 >= 0xF0000;
     let run = |two: bool| -> Vec<String> {
@@ -69,7 +82,8 @@ fn borders_stay_put_when_the_terminal_draws_icons_two_cells_wide() {
         let cmd = format!("sleep 0.5; NIMITZ_NO_ANIM=1 ADMIRALTY_NO_CLIPBOARD=1 TERM=xterm-256color exec '{bin}' --demo");
         assert!(t(&["-f", "/dev/null", "new-session", "-d", "-x", "200", "-y", "50", &cmd]).status.success());
         if two {
-            t(&["set", "-s", "codepoint-widths", "U+E000-U+F8FF=2,U+F0000-U+FFFFD=2"]);
+            let set = t(&["set", "-s", "codepoint-widths", "U+E000-U+F8FF=2,U+F0000-U+FFFFD=2"]);
+            assert!(set.status.success(), "codepoint-widths: {}", String::from_utf8_lossy(&set.stderr));
         }
         let cap = || String::from_utf8_lossy(&t(&["capture-pane", "-p", "-N"]).stdout).into_owned();
         let end = std::time::Instant::now() + std::time::Duration::from_secs(10);

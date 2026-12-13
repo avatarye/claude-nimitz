@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -286,12 +287,14 @@ class PassAndFail(Base):
     KNOWN = ("     Running tests/glyphs.rs (/t/debug/deps/glyphs-0123abcd)\n"
              "test borders_stay_put_when_the_terminal_draws_icons_two_cells_wide ... FAILED\ntest result: FAILED. 644 passed; 1 failed\n")
 
+    @mock.patch.object(ccv, "KNOWN_FAILURES", {"borders_stay_put_when_the_terminal_draws_icons_two_cells_wide"})
     def test_a_known_unit_failure_does_not_fail_the_run(self):
         unit = self.KNOWN + "error: 1 target failed:\n    `-p admiralty --test glyphs`\n"
         code, out = self.run_it(FakeSh(self.rules(unit=unit)))
         self.assertEqual(code, 0, out)
         self.assertIn("1 known failure", out)
 
+    @mock.patch.object(ccv, "KNOWN_FAILURES", {"borders_stay_put_when_the_terminal_draws_icons_two_cells_wide"})
     def test_a_failing_exit_with_no_target_listed_fails_beside_a_known_failure(self):
         code, out = self.run_it(FakeSh(self.rules(unit=self.KNOWN)))
         self.assertEqual(code, 1, out)
@@ -399,6 +402,7 @@ class PassAndFail(Base):
         self.assertTrue(sh.ran("push -q origin dev"))
         self.assertIn("changed after the merge", out)
 
+    @mock.patch.object(ccv, "KNOWN_FAILURES", {"borders_stay_put_when_the_terminal_draws_icons_two_cells_wide"})
     def test_a_crashed_test_binary_is_not_hidden_by_a_known_failure(self):
         unit = ("     Running tests/glyphs.rs (/t/debug/deps/glyphs-0123abcd)\n"
                 "test borders_stay_put_when_the_terminal_draws_icons_two_cells_wide ... FAILED\n"
