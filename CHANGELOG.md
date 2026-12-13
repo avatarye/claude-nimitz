@@ -7,6 +7,11 @@
 - **The Admiralty page marks members with a Herdr pane open.** A small dot
   in the indent left of a row shows that the member has a pane in Herdr
   (the one a jump goes to).
+- **The Admiralty page runs acts and messages as ops, in an ops panel.** A
+  confirmed act or a message answers at once and runs on its own; a panel
+  above the quick switch shows each op (planning, running, done or failed,
+  with its time) until 45 s after it ends. A confirm within 30 s of its plan
+  runs that plan instead of planning again.
 
 ### Changed
 
@@ -18,6 +23,17 @@
   question, listed as waiting on the user, or answered; at most one line
   says it waits in that member's pane. Members ask the user only about
   decisions that are their own.
+
+### Fixed
+
+- **Open pane gives a ship its own tab** in its squadron's workspace (made
+  when missing), instead of a split beside its commodore. A pane that opened
+  before Herdr named it an agent is a success with a note, not a failure.
+- **The ops rows no longer flash** on every timer tick; the toast sits above
+  the ops panel, and the details panel's Stop stays on its row.
+- **On Windows, Acto's bare `herdr` tab is only the fallback** for the
+  default Herdr session, as on other systems, so a jump no longer brings two
+  tabs forward.
 
 ## 0.7.28 (2026-12-13)
 
