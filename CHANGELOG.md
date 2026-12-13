@@ -17,7 +17,8 @@
 - **The end-to-end tests need no trust dialog accepted by hand.** The
   harness and `tools/cc-validate`'s probe trust the folders they launch
   Claude Code in, and remove that trust afterwards; before, they passed
-  only where `~/.cache/nimitz-e2e` had been trusted once by hand.
+  only where `~/.cache/nimitz-e2e` had been trusted once by hand. The
+  test that starts a whole fleet trusts its leads' folder the same way.
 - **A machine without tmux fails only the end-to-end tests that need it.**
   Before, the first tmux call's panic was followed by a second one in the
   harness's cleanup, which aborted every test in the binary.

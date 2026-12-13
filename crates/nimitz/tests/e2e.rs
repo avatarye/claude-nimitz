@@ -251,11 +251,18 @@ impl E2e {
     /// `claude` in `cwd`; a background launch there (`--bg`) in a folder of
     /// this test's own is trusted first, as `nimitz start` trusts a member's
     fn claude(&self, cwd: &Path, args: &[&str]) -> (i32, String) {
-        if args.contains(&"--bg") && cwd.starts_with(&self.base) && !self.trusted.borrow().iter().any(|d| d == cwd) {
-            nimitz_core::trust::write(&self.env, cwd).unwrap_or_else(|e| panic!("trust {}: {e}", cwd.display()));
-            self.trusted.borrow_mut().push(cwd.to_path_buf());
+        if args.contains(&"--bg") && cwd.starts_with(&self.base) {
+            self.trust(cwd);
         }
         self.claude_as_is(cwd, args)
+    }
+
+    /// Trust `dir` for Claude Code, as the user would once; Drop forgets it
+    fn trust(&self, dir: &Path) {
+        if !self.trusted.borrow().iter().any(|d| d == dir) {
+            nimitz_core::trust::write(&self.env, dir).unwrap_or_else(|e| panic!("trust {}: {e}", dir.display()));
+            self.trusted.borrow_mut().push(dir.to_path_buf());
+        }
     }
 
     /// `claude` in `cwd`, its trust left as it is
@@ -993,6 +1000,8 @@ fn e2e_07_slow_lead_is_a_pinned_background_job_attach_detach_unpin() {
     let w = E2e::new(7);
     w.ok(&["fleet", "new", &w.fleet, "--machine", "e2e", "--yes"]);
     w.settings(&w.fleet_dir().join("admiral"));
+    // the leads' folder: `start` of a whole fleet never trusts it (the user does)
+    w.trust(&w.base.join("nimitz"));
     let pins0 = w.pins();
     let out = w.ok(&["start", &format!("{}/...", w.fleet), "--yes"]);
     println!("{out}");
