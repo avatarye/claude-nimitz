@@ -330,6 +330,7 @@ widths; DETAIL takes the rest of a wide or fullscreen terminal.
 | `docs/design/cc-control-model.md` | How `nimitz` controls Claude Code sessions: jobs, identity, pins, parking. |
 | `docs/design/harness.md` | A fleet's harness: rules, agents, skills, settings. |
 | `docs/design/kb.md` | The knowledge base and its two subagents. |
+| `docs/design/kb-notes.md` | Proposed: automatic notes and note rules. |
 | `docs/design/migrations.md` | Format versions of every file nimitz owns, the chained migrations, the cross-machine guard. |
 | `docs/design/rules-size.md` | The role rules and how they reach a member. |
 | `docs/design/plan-v3.md` | The plan: decisions, vocabulary, setup and CRUD, adapters, compatibility, phases. |
