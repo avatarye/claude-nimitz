@@ -590,5 +590,12 @@ class Helpers(unittest.TestCase):
         self.assertIn("SessionStart: lacks cwd", summary)
 
 
+class ScrubbedEnv(unittest.TestCase):
+    def test_a_package_managers_bin_dir_that_exists_is_on_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = ccv.scrubbed_env("/h", package_bins=[d, d + "/missing"])
+            self.assertEqual(env["PATH"], f"/h/.cargo/bin:/h/.local/bin:{d}:/usr/bin:/bin")
+
+
 if __name__ == "__main__":
     unittest.main()

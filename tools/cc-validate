@@ -326,10 +326,16 @@ class Sh:
         return r
 
 
-def scrubbed_env(home):
+# where a package manager puts tmux and herdr outside /usr/bin (Homebrew on
+# macOS: /opt/homebrew on Apple silicon, /usr/local on Intel)
+PACKAGE_BINS = ["/opt/homebrew/bin", "/usr/local/bin"]
+
+
+def scrubbed_env(home, package_bins=PACKAGE_BINS):
+    extra = "".join(f"{d}:" for d in package_bins if os.path.isdir(d))
     env = {
         "HOME": str(home),
-        "PATH": f"{home}/.cargo/bin:{home}/.local/bin:/usr/bin:/bin",
+        "PATH": f"{home}/.cargo/bin:{home}/.local/bin:{extra}/usr/bin:/bin",
         "TERM": "xterm-256color",
         "LANG": "C.UTF-8",
         "USER": os.environ.get("USER", ""),

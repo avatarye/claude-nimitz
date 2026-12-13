@@ -18,6 +18,17 @@
   harness and `tools/cc-validate`'s probe trust the folders they launch
   Claude Code in, and remove that trust afterwards; before, they passed
   only where `~/.cache/nimitz-e2e` had been trusted once by hand.
+- **A machine without tmux fails only the end-to-end tests that need it.**
+  Before, the first tmux call's panic was followed by a second one in the
+  harness's cleanup, which aborted every test in the binary.
+- **The fake Herdr's call log no longer mixes two calls in one line.** It
+  wrote a line in several writes, so a server's background poll and a jump
+  running at once could interleave; the Admiralty ssh jump test failed now
+  and then on that.
+- **`tools/cc-validate` finds tmux and Herdr on macOS.** The PATH it gives
+  the tests had only `/usr/bin` and `/bin` past the user's own folders, so on
+  a Mac with Homebrew the end-to-end tests found neither; it now adds
+  `/opt/homebrew/bin` and `/usr/local/bin` where they exist.
 
 ## 0.7.27 (2026-12-13)
 
