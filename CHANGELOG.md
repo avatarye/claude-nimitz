@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.27 (unreleased)
 
 ### Added
 
@@ -18,6 +18,10 @@
 
 ### Fixed
 
+- **An Acto jump focuses one tab.** When two Acto tabs show the same Herdr
+  (a second window onto it, in another workspace), Admiralty's jump focused
+  each in turn and left the last one's workspace in front. It now focuses
+  one: the one in the workspace in front, else the first.
 - **Tests never find this machine's own Herdr.** Sandboxes and the
   multiplexer tests set `NIMITZ_HERDR_INSTALL_DIRS` empty, so a Herdr
   installed in `/opt/homebrew/bin` no longer fails three tests.
@@ -27,6 +31,18 @@
   in a home that several machines share through a synced folder, each
   machine's server wrote over the others' and the sync made conflicted
   copies. A server now removes the old file and those copies.
+
+### Upgrading
+
+- Live members get rules v14 at their next prompt; nothing to run.
+- Update the Claude Code plugin (`claude plugin update nimitz`, then
+  `/reload-plugins` in a running session).
+- Restart each machine's Admiralty web page to get the relay listener: stop
+  `admiralty serve` (`nimitz doctor` names it), and the next nimitz command
+  starts the new one on the same URL. `nimitz doctor` then says whether
+  signals from other machines are taken in.
+- A signal to another machine needs Tailscale on both, and the new
+  Admiralty running on the receiving machine.
 
 ## 0.7.26 (2026-12-13)
 
