@@ -319,8 +319,8 @@ mod tests {
         // another machine's Herdr (an Acto remote host) is never ours, even named alike
         let remote = json!({"panes": {
             "lona": {"tabs": [{"name": "HERDR", "source": {"kind": "shell"}, "resume": "herdr"}]},
-            "pive": {"tabs": [{"name": "pive2", "source": {"kind": "herdr", "session": "default", "host": "home-server"}}]},
-            "desi": {"tabs": [{"name": "desi2", "source": {"kind": "shell", "host": "home-server"}, "resume": "herdr"}]},
+            "pive": {"tabs": [{"name": "pive2", "source": {"kind": "herdr", "session": "default", "host": "far-rack"}}]},
+            "desi": {"tabs": [{"name": "desi2", "source": {"kind": "shell", "host": "far-rack"}, "resume": "herdr"}]},
         }});
         assert_eq!(targets(&remote, "default", None), vec![("lona".to_string(), Some("HERDR".to_string()))]);
         let ws = json!({"workspaces": {
