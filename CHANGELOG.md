@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.28 (unreleased)
 
 ### Changed
 
