@@ -4,10 +4,6 @@
 
 Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit, end-to-end, hooks, formats).
 
-### Upgrading
-
-- Live members get rules v16 at their next prompt; nothing to run.
-
 ### Added
 
 - **The Admiralty page marks members with a Herdr pane open.** A small dot
@@ -40,6 +36,10 @@ Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit, end-to-end,
 - **On Windows, Acto's bare `herdr` tab is only the fallback** for the
   default Herdr session, as on other systems, so a jump no longer brings two
   tabs forward.
+
+### Upgrading
+
+- Live members get rules v16 at their next prompt; nothing to run.
 
 ## 0.7.28 (2026-12-13)
 
