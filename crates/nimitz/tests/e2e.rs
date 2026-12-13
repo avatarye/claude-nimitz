@@ -518,7 +518,12 @@ impl E2e {
         self.tmux_used.set(true);
         let mut c = self.scrubbed("tmux");
         c.arg("-L").arg(&self.tmux).args(args);
-        Self::run(c)
+        // an error, never a panic: Drop calls this too, and a second panic
+        // there aborts every test in the binary
+        match c.output() {
+            Ok(o) => (o.status.code().unwrap_or(-1), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))),
+            Err(e) => (-1, format!("tmux: {e} (the attach tests need tmux on PATH)")),
+        }
     }
 
     fn pane(&self) -> String {
