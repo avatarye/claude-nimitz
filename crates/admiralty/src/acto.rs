@@ -61,6 +61,11 @@ pub fn targets(layout: &Value, herdr: &str, explicit: Option<&str>) -> Vec<(Stri
     let (mut out, mut bare) = (vec![], vec![]);
     for (pane, p) in panes.into_iter().flatten() {
         for t in p["tabs"].as_array().into_iter().flatten() {
+            // another machine's tab (Acto's remote host): its Herdr is not ours,
+            // whatever its session is called
+            if t["source"]["host"].as_str().is_some_and(|h| !h.is_empty()) {
+                continue;
+            }
             let shows = match t["source"]["kind"].as_str() {
                 Some("herdr") => t["source"]["session"] == herdr,
                 // a shell tab running Herdr: Acto keeps its command as `resume`
@@ -311,6 +316,13 @@ mod tests {
             "term": {"tabs": [{"name": "t1", "source": {"kind": "herdr", "session": "default"}}]},
         }});
         assert_eq!(targets(&both, "default", None), vec![("term".to_string(), Some("t1".to_string()))]);
+        // another machine's Herdr (an Acto remote host) is never ours, even named alike
+        let remote = json!({"panes": {
+            "lona": {"tabs": [{"name": "HERDR", "source": {"kind": "shell"}, "resume": "herdr"}]},
+            "pive": {"tabs": [{"name": "pive2", "source": {"kind": "herdr", "session": "default", "host": "home-server"}}]},
+            "desi": {"tabs": [{"name": "desi2", "source": {"kind": "shell", "host": "home-server"}, "resume": "herdr"}]},
+        }});
+        assert_eq!(targets(&remote, "default", None), vec![("lona".to_string(), Some("HERDR".to_string()))]);
         let ws = json!({"workspaces": {
             "nimitz": {"root": {"type": "split", "children": [{"type": "pane", "pane": "web"}, {"type": "pane", "pane": "herdr"}]}},
             "other": {"root": {"type": "pane", "pane": "kado"}},
