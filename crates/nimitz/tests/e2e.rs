@@ -649,8 +649,20 @@ impl Drop for E2e {
         for own in nimitz_core::pins::own(&self.env) {
             let _ = nimitz_core::pins::unpin(&self.env, &own);
         }
-        // the trust this test wrote, and that nimitz wrote for its ship
-        for dir in self.trusted.borrow().iter().chain([&self.ship_dir()]) {
+        // the trust this test wrote, that nimitz wrote for its ship, and any
+        // other folder under this test's base Claude Code's file trusts (a
+        // folder a command trusted, a key Claude Code wrote back late)
+        let base = self.base.to_string_lossy().into_owned();
+        let mut dirs: Vec<PathBuf> = self.trusted.borrow().iter().cloned().chain([self.ship_dir()]).collect();
+        for file in nimitz_core::trust::files(&self.env) {
+            let v: serde_json::Value = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+            for k in v["projects"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() {
+                if (k == base || k.starts_with(&format!("{base}/"))) && !dirs.iter().any(|d| d.as_os_str() == k.as_str()) {
+                    dirs.push(PathBuf::from(k));
+                }
+            }
+        }
+        for dir in &dirs {
             if let Err(e) = nimitz_core::trust::forget(&self.env, dir) {
                 println!("[WARN] e2e #{}: the trust of {} is left: {e}", self.n, dir.display());
             }
