@@ -1,9 +1,35 @@
 # Changelog
 
-## Unreleased
+## 0.7.25 (unreleased)
+
+### Added
+
+- **nimitz starts the Admiralty web page, on a URL that stays the same.**
+  Every `nimitz` command but the hook makes sure `admiralty serve` runs on
+  this machine; when none does, it starts one in the background and says so
+  in one line. The server keeps its port and token in
+  `$NIMITZ_STATE/admiralty-serve.json`, so its URL survives a restart or a
+  reboot: a bookmark or a forwarded port keeps working. `--port N` and
+  `--token T` replace the kept ones, `--new-token` makes a new token. It runs
+  with the caller's env minus whatever names a member, a pane or a Claude
+  Code session, so its actions are never a member's and keep the user's own
+  provider settings; its log (which holds the URL) is this user's only.
+  `nimitz doctor` shows its URL, or why it is not running;
+  `nimitz machine set <label> --admiralty-web off` stops the one that runs
+  and keeps it off on that machine (the key raises `machines.toml`'s
+  `min_nimitz` to 0.7.25).
 
 ### Changed
 
+- **Rules v13: a question waits in the member's own pane.** A question
+  from a member whose own session shows in a multiplexer pane stays there:
+  its lead and the admiral don't relay it, don't report it as needs-you and
+  don't answer it for the user; they may say once that it waits in its
+  pane. This wins over a fleet rule that passes every needs-you on. A
+  member with no pane is relayed as before. `nimitz status --json` marks
+  such a needs-you `pane_local` (beside its `pane`), so a lead's monitor
+  can leave it out without guessing. Running members get the new rules at
+  their next prompt.
 - **A ship with its own pane keeps its questions to itself.** A ship whose
   session shows in a multiplexer pane is answered there: its needs-you notice
   is no longer relayed to its commodore (the notice says `skipped`), so the
@@ -12,6 +38,41 @@
 - **Admiralty: a done status.** An idle member whose Herdr pane says done (a
   finished turn nobody has looked at yet) shows as done, in the TUI and the
   web page, with its own filter chip.
+- **Admiralty web: done crew fold under each member, as in the TUI.** A
+  member's crew that finished over 30 minutes ago go under one `+N done` row
+  below its other crew, closed at first (the TUI's rule: a nested crew goes
+  with its parent, a running one keeps its parent in view, a Workflow run
+  folds as one). A click or enter on the row opens or closes it, and so does
+  `z` on the member or one of its crew; each member's choice is kept in the
+  browser. The Done crew chip now opens every `+N done` at once, instead of
+  `z` switching it for every fleet. A name search finds a crew in a closed
+  row.
+
+### Fixed
+
+- **A start Claude Code holds on an MCP server approval needs you, and
+  leaves nothing behind.** Claude Code holds a new job before its session
+  begins when the folder's `.mcp.json` has a project MCP server nobody
+  approved (`state: blocked`, "approve 1 new project MCP server (Notion)").
+  `nimitz start` waited 15 s for a session that never began, refused
+  `lineage.broken`, and left the job parked with no conversation, so `nimitz
+  open` then refused `history.lost`. Now the start sees the held job at
+  once and says `start.blocked`: "needs you", the question, and the fix (the
+  server, as `.mcp.json` spells it, in `enabledMcpjsonServers`, or
+  `disabledMcpjsonServers` to keep it off, in the folder's
+  `.claude/settings.local.json`). The held job of a cold launch is stopped
+  and removed; the next start runs once the server is approved.
+
+### Upgrading
+
+- A running `admiralty serve` from 0.7.24 is taken over at the first nimitz
+  command: its port and token are kept, so its URL stays. It still runs the
+  old page (no `+N done`) until it stops: stop it (`kill <pid>`; `nimitz
+  doctor` names it), and the next nimitz command starts the new one on the
+  same URL.
+- `--admiralty-web off` raises `machines.toml`'s `min_nimitz` to 0.7.25.
+  Where `NIMITZ_HOME` is shared between machines, set it only once every
+  machine runs 0.7.25, or the older ones refuse the file.
 
 ## 0.7.24 (2026-12-06)
 

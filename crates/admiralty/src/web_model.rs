@@ -180,6 +180,9 @@ pub struct CrewView {
     pub age: String,
     /// done within the last `view::CREW_RECENT_S`
     pub recent: bool,
+    /// folds into its member's `+N done` row, as in the TUI
+    /// (`view::folded_crew_ids`, no name filter: the page applies its own)
+    pub fold: bool,
     pub workflow: Option<String>,
     /// the agent type (Explore, general-purpose, ...)
     pub kind: Option<String>,
@@ -434,7 +437,7 @@ fn topic(m: &Member) -> String {
     m.issues.iter().max_by_key(|i| i.severity).map(|i| i.message.clone()).unwrap_or_default()
 }
 
-fn crew_view(c: &Crew, now: f64, ctx: Option<&crate::usage::Ctx>) -> CrewView {
+fn crew_view(c: &Crew, now: f64, ctx: Option<&crate::usage::Ctx>, fold: bool) -> CrewView {
     let work = view::crew_work(c);
     CrewView {
         id: c.agent_id.clone(),
@@ -443,6 +446,7 @@ fn crew_view(c: &Crew, now: f64, ctx: Option<&crate::usage::Ctx>) -> CrewView {
         about: c.description.clone().filter(|d| !d.is_empty()).unwrap_or_else(|| c.label.clone()),
         age: view::age_or_unknown(now - c.last_write),
         recent: matches!(work, Work::Busy | Work::Idle | Work::Failed) || now - c.last_write < view::CREW_RECENT_S,
+        fold,
         workflow: c.workflow_name.clone().or_else(|| c.workflow.clone()),
         kind: c.agent_type.clone().filter(|k| !k.is_empty()),
         model: ctx.map(|x| x.model.clone()),
@@ -495,11 +499,13 @@ pub fn member_view(b: &Bundle, m: &Member, now: f64, meta: &Meta) -> MemberView 
         short_id: m.session.as_ref().and_then(|s| s.short_id.clone()),
         cwd: m.session.as_ref().map(|s| s.cwd.clone()).filter(|c| !c.is_empty()).or_else(|| m.cwd.clone()),
         effort: m.effort.clone(),
-        crew: m
-            .crew
-            .iter()
-            .map(|c| crew_view(c, now, m.session.as_ref().and_then(|s| meta.ctx.get(&crate::usage::crew_key(&s.session_id, &c.agent_id)))))
-            .collect(),
+        crew: {
+            let folds = view::folded_crew_ids(&m.crew, now, "");
+            m.crew
+                .iter()
+                .map(|c| crew_view(c, now, m.session.as_ref().and_then(|s| meta.ctx.get(&crate::usage::crew_key(&s.session_id, &c.agent_id))), folds.contains(&c.agent_id)))
+                .collect()
+        },
         tasks: m.tasks.iter().map(task_view).collect(),
         copies: m.extra_rows.len(),
         issues: m.issues.iter().map(issue).collect(),
@@ -657,5 +663,68 @@ mod tests {
     #[test]
     fn the_model_is_pure() {
         assert_eq!(demo_model(), demo_model());
+    }
+
+    fn crew(id: &str, parent: Option<&str>, running: bool, age_s: f64, workflow: Option<&str>) -> Crew {
+        Crew {
+            agent_id: id.into(),
+            parent_id: parent.map(String::from),
+            label: id.into(),
+            agent_type: Some("general-purpose".into()),
+            description: Some(id.into()),
+            teammate: false,
+            running,
+            failed: false,
+            last_write: fixtures::NOW - age_s,
+            workflow: workflow.map(String::from),
+            workflow_name: None,
+            phase: None,
+        }
+    }
+
+    /// The crew the page folds into a member's `+N done` are the TUI's: done
+    /// over 30 min ago, a nested crew with its parent, a running child keeps
+    /// its old parent out, a Workflow run as one (one recent agent keeps the
+    /// whole run out).
+    #[test]
+    fn crew_fold_as_the_tuis_plus_n_done() {
+        let mut b = fixtures::demo();
+        crate::data::mark_panes(&mut b);
+        let h = 3600.0;
+        let mut id = String::new();
+        for f in &mut b.snap.fleets {
+            for sq in &mut f.squadrons {
+                for m in &mut sq.ships {
+                    if m.crew.iter().any(|c| c.agent_id == "sa-1") {
+                        m.crew.extend([
+                            crew("recent", None, false, 600.0, None),
+                            crew("old-a", None, false, 3.0 * h, None),
+                            crew("old-a-kid", Some("old-a"), false, 4.0 * h, None),
+                            crew("old-b", None, false, 5.0 * h, None),
+                            crew("old-b-kid", Some("old-b"), true, 10.0, None),
+                            crew("wf-old-1", None, false, 2.0 * h, Some("wf_old")),
+                            crew("wf-old-2", None, false, 3.0 * h, Some("wf_old")),
+                            crew("wf-mix-1", None, false, 2.0 * h, Some("wf_mix")),
+                            crew("wf-mix-2", None, false, 60.0, Some("wf_mix")),
+                        ]);
+                        id = m.id.0.clone();
+                    }
+                }
+            }
+        }
+        let model = build(&b, fixtures::NOW, &Meta { live: false, mode: "demo".into(), nimitz_version: None, ctx: HashMap::new(), usage: None, quick: Default::default() });
+        let m = members(&model).into_iter().find(|x| x.id == id).expect("the ship");
+        let folds: std::collections::BTreeSet<&str> = m.crew.iter().filter(|c| c.fold).map(|c| c.id.as_str()).collect();
+        // sa-3 is the demo's own crew done 40 min ago
+        assert_eq!(folds, ["old-a", "old-a-kid", "sa-3", "wf-old-1", "wf-old-2"].into(), "{folds:?}");
+        // the TUI's count of `+N done` entries: old-a, sa-3 and the run wf_old
+        let src = b.snap.fleets.iter().flat_map(crate::view::fleet_members).find(|x| x.id.0 == id).unwrap();
+        assert_eq!(crate::view::folded_crew(&src.crew, fixtures::NOW, ""), 3);
+        // every member of the demo: the page folds what the TUI folds
+        for x in b.snap.fleets.iter().flat_map(crate::view::fleet_members) {
+            let want = crate::view::folded_crew_ids(&x.crew, fixtures::NOW, "");
+            let got: std::collections::HashSet<String> = members(&model).into_iter().find(|v| v.id == x.id.0).map(|v| v.crew.iter().filter(|c| c.fold).map(|c| c.id.clone()).collect()).unwrap_or_default();
+            assert_eq!(got, want, "{}", x.id.0);
+        }
     }
 }

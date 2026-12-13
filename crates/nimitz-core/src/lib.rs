@@ -22,6 +22,7 @@ pub mod registry;
 
 // core-sessions
 pub mod active;
+pub mod admiralty_web;
 pub mod claude;
 pub mod evidence;
 pub mod fleet_settings;

@@ -321,6 +321,13 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .node.ext>.node-in>.cbox>.crew{border-radius:calc(var(--live-h) / 2) calc(var(--live-h) / 2) 0 0;border-bottom-color:transparent}
 .node.ext>.node-in>.cbox .f-det>div{background:linear-gradient(var(--sb),var(--sb)),rgba(31,32,27,.72);border:0 solid var(--sk);border-width:0 1px 1px;border-radius:0 0 calc(var(--live-h) / 2) calc(var(--live-h) / 2);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .node.open>.node-in>.cbox .det{padding-bottom:12px}
+/* a member's +N done (the TUI's): its crew that finished over 30 min ago, under one row; a click opens or closes it.
+   Its badge is the crew chevron: right while closed, down while open */
+.rk-cfold>.node-in>.cbox>.crew{cursor:pointer;background:transparent;border-style:dashed;color:var(--fg3)}
+.rk-cfold>.node-in>.cbox>.crew:hover{border-style:solid}
+.rk-cfold .cb svg{transition:transform var(--dur) var(--ease);transform:rotate(-90deg)}
+.rk-cfold.cfo .cb svg{transform:none}
+.rk-cfold .cfh{flex:1 1 auto;min-width:0;font:11px/16px var(--sans);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* stowaways: a heading, then their rows */
 .grp{display:flex;align-items:center;gap:6px;margin:var(--s10,10px) 0 var(--s4,4px)}
 .grp .gb{width:var(--s16,16px);height:var(--s16,16px);flex:none;border-radius:50%}
@@ -842,7 +849,7 @@ const mins=a=>{const m=/^(\d+)([smhd])$/.exec(a||'');return m?+m[1]*({s:1/60,m:1
 const RANKNAME={fleet:'Fleet',admiral:'Admiral',commodore:'Commodore',ship:'Ship',stow:'Stowaway'};
 
 /* ---------------- server data -> the design's node shape ---------------- */
-let FLEETS=MOCK?MOCK_FLEETS():{}, FL=Object.keys(FLEETS), M=null;   /* M: the last model from the server */
+let FLEETS=MOCK?foldMock(MOCK_FLEETS()):{}, FL=Object.keys(FLEETS), M=null;   /* M: the last model from the server */
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const STATUS={needs_you:'needs',busy:'busy',idle:'idle',done:'fresh',stopped:'stopped',parked:'parked',not_started:'notstarted',unknown:'unknown'};
 /* the text Approve and Deny send through `nimitz signal` */
@@ -858,15 +865,29 @@ function askOf(a){
 }
 function memberOf(m,gstate){
   const kids=[];
-  m.crew.forEach(c=>kids.push({id:'c:'+m.id+':'+c.id,rank:'crew',name:c.name,state:c.work,age:c.age,topic:esc(c.about),old:!c.recent,
+  m.crew.forEach(c=>kids.push({id:'c:'+m.id+':'+c.id,rank:'crew',name:c.name,state:c.work,age:c.age,topic:esc(c.about),old:!c.recent,fold:c.fold,
     model:c.model,ctx:c.ctx_pct,cused:c.ctx_used,cwin:c.ctx_window,tout:c.tokens_out,kind:c.kind,wf:c.workflow,aid:c.id}));
   m.tasks.forEach(t=>kids.push({id:'t:'+m.id+':'+t.id,rank:'job',name:'#'+t.id+(t.owner?' '+t.owner:''),state:t.work,age:'',topic:esc(t.subject),owner:t.owner,tid:t.id}));
   return{id:m.id,rank:m.rank,name:m.rank==='commodore'?m.squadron:m.name,squad:m.squadron||'',state:STATUS[m.status]||'unknown',age:m.age,
     topic:esc(m.topic),err:m.worst==='error',warn:m.worst==='warn',live:m.live,gstate,ask:askOf(m.ask),
     model:m.model,ctx:m.ctx_pct,cused:m.ctx_used,cwin:m.ctx_window,tout:m.tokens_out,cost:m.cost_usd,
     folder:m.cwd||'',sid:m.short_id||(m.session_id||'').slice(0,8)||'none',pane:m.pane||'none',acts:m.acts,issues:m.issues,effort:m.effort,reasons:m.reasons,
-    sname:m.session_name,copies:m.copies,target:m.id,fullsid:m.session_id,kids};
+    sname:m.session_name,copies:m.copies,target:m.id,fullsid:m.session_id,kids:foldCrew(m.id,kids)};
 }
+/* the TUI's +N done: a member's crew that finished over 30 min ago go under one row after its other crew, closed until it is
+   opened. The server says which crew fold (`fold`: the TUI's rule, so a nested crew follows its parent and a Workflow run
+   folds as one); the demo page goes by age. */
+function foldsAway(k){return k.rank==='crew'&&(k.fold!==undefined?!!k.fold:(k.state==='done'&&mins(k.age)>30));}
+function foldCrew(of,kids){
+  const old=kids.filter(foldsAway);if(!old.length)return kids;
+  old.forEach(k=>k.cfOf=of);
+  const young=old.reduce((a,k)=>a&&mins(a.age)<=mins(k.age)?a:k,null);
+  const rest=kids.filter(k=>!foldsAway(k)),at=rest.map(k=>k.rank).lastIndexOf('crew')+1;
+  rest.splice(at,0,{id:'cf:'+of,rank:'cfold',name:'+'+old.length+' done',state:'done',age:young?young.age:'',of,kids:old});
+  return rest;
+}
+/* the demo world: every member's crew, as the server's */
+function foldMock(fl){Object.values(fl).forEach(f=>{const w=d=>{if(['admiral','commodore','ship'].includes(d.rank)&&d.kids)d.kids=foldCrew(d.id,d.kids);(d.kids||[]).forEach(w)};w(f.root);});return fl;}
 function stowOf(s,fleet){
   return{id:'s:'+s.session_id,rank:'stow',name:s.name,state:s.legacy?'legacy':s.live?'live':'dead',age:s.age,fix:s.fix||'',err:s.issues.some(i=>i.severity==='error'),
     live:s.live,folder:s.cwd,sid:s.short_id||s.session_id.slice(0,8),pane:s.pane||'none',acts:s.acts,issues:s.issues,target:'stowaway:'+s.session_id,fullsid:s.session_id,unassigned:!fleet};
@@ -887,7 +908,7 @@ const sigOf=fl=>Object.keys(fl).map(f=>{const w=d=>d.id+'|'+d.rank+(d.kids?'('+d
 
 /* ---------------- state ---------------- */
 const HIDE0=['done'];   /* the filter kinds hidden on a fresh page (see KINDS) */
-const S={fleets:new Set(FL.slice(0,1)),view:'fleet',open:new Set(),folded:new Set(),peek:new Set(),
+const S={fleets:new Set(FL.slice(0,1)),view:'fleet',open:new Set(),folded:new Set(),peek:new Set(),crewOpen:new Set(),   /* crewOpen: the members whose +N done is open (kept in this browser) */
   f:{hide:new Set(HIDE0),excl:null,saved:null,q:''},search:false,live:!STATIC};
 const shownFleets=()=>S.f.q||S.all?FL:FL.filter(f=>S.fleets.has(f));   /* search looks in every fleet */
 let N={},roots=[];
@@ -941,6 +962,8 @@ function buildNode(d,parent,fleet){
   let inner;
   if(d.rank==='fleet'){n.fleetNode=true;inner=fleetHTML(d);}
   else if(n.member)inner=cardHTML(d);
+  else if(d.rank==='cfold'){n.cfold=true;inner=`<div class="cbox"><div class="crew" data-act="cfold" role="button" aria-expanded="false"><span class="cb">${bx('crew')}</span><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="cfh"></span><span class="sp"></span>
+    <span class="cap mage"><span class="av"></span></span></div></div>`;}
   else if(n.group)inner=`<div class="grp"><span class="gb">${bx('stow','Stowaways')}</span><span class="gt"><b>Stowaways</b><span>sessions with no nimitz labels</span></span></div>`;
   else inner=`<div class="cbox"><div class="crew"><button class="cb" data-act="open" aria-expanded="false" aria-label="${RANKNAME[d.rank]||d.rank} ${esc(d.name)}: show details">${bx(d.rank)}</button><span class="cn">${esc(d.name)}</span><span class="sst"><i class="dot"></i></span><span class="sp"></span><span class="iss"></span>
     <span class="cap mage"><span class="av"></span></span><span class="cap mctx"><i class="ring"></i></span><span class="mdl"></span><button class="ib pane ibi" data-act="open" title="Details" aria-expanded="false" aria-label="Show details">${ico('g-info')}</button></div>
@@ -949,7 +972,8 @@ function buildNode(d,parent,fleet){
   if(n.member){n.q={rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),sst:$('.sst',li),sl:$('.sl',li),ctx:$('.mctx',li),age:$('.mage',li),pane:$('.pane',li),bdg:$('.bdg',li),row:$('.row',li),
     said:$('.said',li),fsaid:$('.f-said',li),iss:$('.iss',li),mdl:$('.mdl',li),ask:$('.f-ask',li),askw:$('.askw',li),det:$('.f-det',li),detw:$('.detw',li),card:$('.card',li)};}
   if(n.fleetNode)n.q={card:$('.card',li),row:$('.row',li),bdg:$('.bdg',li),sst:$('.sst',li),rib:$('.rib',li),beads:$('.beads',li),rl:$('.rl',li),pane:$('.pane',li),det:$('.f-det',li),detw:$('.detw',li)};
-  if(!n.member&&!n.group&&!n.fleetNode){n.crewish=true;n.q={card:$('.cbox',li),cb:$('.cb',li),sst:$('.sst',li),age:$('.mage',li),ctx:$('.mctx',li),mdl:$('.mdl',li),pane:$('.pane',li),det:$('.f-det',li),detw:$('.detw',li)};}
+  if(n.cfold)n.q={card:$('.cbox',li),row:$('.crew',li),cn:$('.cn',li),sst:$('.sst',li),hint:$('.cfh',li),age:$('.mage',li)};
+  else if(!n.member&&!n.group&&!n.fleetNode){n.crewish=true;n.q={card:$('.cbox',li),cb:$('.cb',li),sst:$('.sst',li),age:$('.mage',li),ctx:$('.mctx',li),mdl:$('.mdl',li),pane:$('.pane',li),det:$('.f-det',li),detw:$('.detw',li)};}
   N[d.id]=n;
   if(d.kids&&d.kids.length){const ul=$('.kids',li);d.kids.forEach(k=>{const c=buildNode(k,n,fleet);n.kids.push(c);ul.appendChild(c.el)});}
   return n;
@@ -967,7 +991,7 @@ function buildFleet(){   /* every fleet is built once; a fleet that is switched 
 }
 
 /* ---------------- sync: patch one node's text from its data ---------------- */
-function crewSummary(d){const c=(d.kids||[]).filter(k=>k.rank==='crew'),j=(d.kids||[]).filter(k=>k.rank==='job');
+function crewSummary(d){const c=(d.kids||[]).flatMap(k=>k.rank==='cfold'?k.kids:[k]).filter(k=>k.rank==='crew'),j=(d.kids||[]).filter(k=>k.rank==='job');
   const cnt=(a,s)=>a.filter(k=>k.state===s).length;const parts=[];
   ['busy','failed','done'].forEach(s=>{const x=cnt(c,s);if(x)parts.push(x+' '+s)});
   return{crew:parts.join(', ')||'none',jobs:j.length?j.map(k=>k.name+' '+k.state).join(', '):'none'};}
@@ -1002,6 +1026,8 @@ function mdlSet(el,d){const mi=modelIcon(d.model),mk=mi?mi.g+mi.t:'';
   el.title=d.model?modelName(d.model):'';if(d.model)el.setAttribute('aria-label','Model: '+modelName(d.model));else el.removeAttribute('aria-label');}
 function sync(n){
   if(n.fleetNode)return fleetSync(n);
+  if(n.cfold){const d=n.d,q=n.q;n.el.dataset.st='idle';q.sst.className='sst st-idle';q.cn.textContent=d.name;
+    q.age.hidden=!d.age;$('.av',q.age).textContent=d.age||'';q.age.title=d.age?'the newest finished '+d.age+' ago':'';return;}
   const d=n.d,st=ST[d.state]||ST.idle;
   if(!n.member){
     if(n.group)return;
@@ -1073,7 +1099,6 @@ const isLive=x=>x.live!==undefined?x.live:(x.state!=='stopped'&&x.state!=='dead'
 function fleetSum(f){const m=allMembers(f),c=s=>m.filter(x=>x.state===s).length;return{live:m.filter(isLive).length,need:c('needs'),busy:c('busy'),idle:c('idle'),err:m.filter(isErr).length};}
 const isErr=m=>!!m.err||m.state==='dead';
 const isFlagged=m=>m.state==='needs'||isErr(m)||!!m.warn||m.state==='legacy';
-const oldDone=d=>d.old!==undefined?(d.old&&d.state==='done'):(d.state==='done'&&mins(d.age)>30);
 /* usage: the pair shows the weekly limit, or the 5-hour one once that reaches 80%. Not collected yet on live data: the ring hides. */
 let U=MOCK?{wk:38,wkLeft:'2d',wkLeftP:37,wkReset:'Thu 09:00, in 2d 14h',h5:64,h5Left:'1h52',h5LeftP:37,h5Reset:'in 1h 52m'}:{empty:true,state:'absent'};
 const lvl=v=>v>=95?'crit':v>=80?'hot':'';
@@ -1142,14 +1167,14 @@ function stateOf(d){
    (exclusive); a right click on the same chip again puts every chip back as it was before. While exclusive, a right click on
    another chip moves the exclusive view there (the saved chips stay); a left click on any chip ends it and keeps the chips as
    they now are. Not saved across reloads. */
-const KINDS=[['stow','Stowaways','','Sessions in fleet scope with no nimitz labels'],['done','Done crew','','Crew and jobs that finished over 30 minutes ago'],
+const KINDS=[['stow','Stowaways','','Sessions in fleet scope with no nimitz labels'],['done','Done crew','','Crew that finished over 30 minutes ago (each member’s +N done; shown: every +N done is open)'],
   ['needs','Needs you','needs','Waiting on you'],['broken','broken','error','Dead, failed or with an error'],['warn','warning','warn','A warning (legacy, pending, an issue)'],
   ['busy','busy','busy','Working'],['fresh','done','done','Finished a turn you have not looked at yet (its Herdr pane says done)'],['idle','idle','idle','Live and waiting'],['stopped','stopped','stopped','Stopped, parked or not started'],['unknown','unknown','unk','State not known here (another machine)']];
 const BAR=['needs','broken','warn','busy','fresh','idle','stopped','unknown','stow','done'];
 
 function kindOf(d){
   if(d.rank==='stow'||d.rank==='grp')return'stow';
-  if((d.rank==='crew'||d.rank==='job')&&oldDone(d))return'done';
+  if(d.rank==='cfold'||foldsAway(d))return'done';
   if(d.state==='needs')return'needs';
   if(isErr(d)||d.state==='failed')return'broken';
   if(d.warn||d.state==='legacy'||d.state==='pending')return'warn';
@@ -1168,7 +1193,7 @@ function buildToggles(){
   $('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();paint();});
 }
 /* every row (members, stowaways, crew, jobs) of the fleets shown */
-function rowsShown(){const out=[];shownFleets().forEach(fl=>{const w=d=>{if(d.rank!=='grp'&&d.id)out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);(FLEETS[fl].stow||[]).forEach(w)});return out;}
+function rowsShown(){const out=[];shownFleets().forEach(fl=>{const w=d=>{if(d.rank!=='grp'&&d.rank!=='cfold'&&d.id)out.push(d);(d.kids||[]).forEach(w)};w(FLEETS[fl].root);(FLEETS[fl].stow||[]).forEach(w)});return out;}
 function paintToggles(){
   const shown=shownFleets(),f=S.f,press=(sel,on)=>$(sel).setAttribute('aria-pressed',!!on);
   const n={};rowsShown().forEach(d=>{const k=kindOf(d);n[k]=(n[k]||0)+1;});
@@ -1184,10 +1209,15 @@ function paintToggles(){
 const sameSet=(a,b)=>a.size===b.size&&[...a].every(x=>b.has(x));
 const filterOn=()=>!sameSet(S.f.hide,new Set(HIDE0))||!!S.f.q;
 const visibleKind=d=>!S.f.hide.has(kindOf(d));
+/* a member's +N done is open: the Done crew chip shows them all, else it was opened here (not in an exclusive view) */
+const crewOpen=of=>!S.f.hide.has('done')||(!S.f.excl&&S.crewOpen.has(of));
+const nameHit=d=>(d.fleet+'/'+(d.squad||'')+'/'+d.name+' '+(d.fix||'')).toLowerCase().includes(S.f.q.toLowerCase());
 function matches(d){
   const f=S.f;
-  if(!visibleKind(d))return false;
-  if(f.q){const t=(d.fleet+'/'+(d.squad||'')+'/'+d.name+' '+(d.fix||'')).toLowerCase();if(!t.includes(f.q.toLowerCase()))return false;}
+  /* a crew in a closed +N done shows only as a name match (the TUI's `/`) */
+  if(d.cfOf){if(!crewOpen(d.cfOf)&&!(f.q&&!f.excl&&nameHit(d)))return false;}
+  else if(!visibleKind(d))return false;
+  if(f.q&&!nameHit(d))return false;
   return true;
 }
 /* left click: show or hide one kind; ends an exclusive view */
@@ -1206,7 +1236,7 @@ function compute(){
   const fo=filterOn(),shown=new Set(shownFleets());let hidden=0,want=0;
   const walk=(n,fa,off)=>{   /* off: the whole fleet is switched off, so nothing in it counts */
     const d=n.d;
-    if(!n.group&&!n.fleetNode){n.match=matches(d);if(!off&&!n.match)hidden++;n.want=!off&&n.match;if(n.want&&n.member)want++;}
+    if(!n.group&&!n.fleetNode&&!n.cfold){n.match=matches(d);if(!off&&!n.match)hidden++;n.want=!off&&n.match;if(n.want&&n.member)want++;}
     const f=fa||(S.view==='fleet'&&S.folded.has(d.id));
     let desc=false;n.kids.forEach(k=>{if(walk(k,f,off))desc=true});n.desc=desc;
     n.any=n.kids.some(k=>k.any||(k.want&&!k.group&&!k.fleetNode));   /* something in it matches, folded or not */
@@ -1221,10 +1251,13 @@ function compute(){
       if(n.d.rank==='commodore'&&m!=='gone'&&n.kids.some(k=>k.d.rank==='ship'))n.rib=S.folded.has(n.d.id);
     }else if(n.fleetNode){m=fa||!n.any?'gone':'card';n.rib=m!=='gone'&&(S.view==='fleet'?S.folded:S.peek).has(n.d.id);}
     else if(n.group)m='way';
+    else if(n.cfold)m=(fa||pm==='gone'||pm==='stub')?'gone':'card';
     else m=(pm!=='gone'&&!fa&&n.want)?'card':'gone';
     n.cf=n.d.rank==='ship'&&S.view==='fleet'&&S.folded.has(n.d.id);   /* a ship's crew folded away */
     n.mode=m;n.kids.forEach(k=>setMode(k,m,fa||n.rib||n.cf));
     if(n.group)n.mode=n.kids.some(k=>k.mode!=='gone')?'way':'gone';
+    /* closed (or all its crew filtered out): only under a member shown in full, and not in an exclusive view or a search */
+    if(n.cfold&&m!=='gone'&&!n.kids.some(k=>k.mode!=='gone')&&!((pm==='card'||pm==='ask')&&!S.f.excl&&!S.f.q))n.mode='gone';
     const vis=n.kids.filter(k=>k.mode!=='gone');
     n.kids.forEach(k=>{k.last=true;k.nx=''});
     vis.forEach((k,i)=>{k.last=i===vis.length-1;k.nx=vis[i+1]?vis[i+1].d.rank:''});
@@ -1292,6 +1325,10 @@ function paint(){
     if(n.fleetNode){const open=n.mode==='card'&&S.open.has(d.id);el.classList.toggle('open',open);el.classList.toggle('ext',open);el.classList.toggle('ribbed',!!n.rib);
       setFold(n.q.det,open);n.q.pane.setAttribute('aria-expanded',open);
       foldBadge(n.q.bdg,true,!n.rib,(n.rib?'Show fleet ':'Fold fleet ')+d.name,n.rib?'Show the fleet':'Fold the fleet');return;}
+    if(n.cfold){const open=crewOpen(d.of),c=n.kids.length;el.classList.toggle('cfo',open);n.q.row.setAttribute('aria-expanded',open);
+      n.q.hint.textContent=open?'done over 30 min ago':'done over 30 min ago; click shows '+(c>1?'them':'it');
+      n.q.row.title=open?(S.f.hide.has('done')?'Fold them (z)':'The Done crew filter shows every +N done; click it to fold them'):'Show the '+c+' crew done over 30 min ago (z)';
+      n.q.row.setAttribute('aria-label',d.name+' crew of '+(N[d.of]?N[d.of].d.name:d.of)+': '+(open?'shown':'folded'));return;}
     if(n.crewish){const open=n.mode!=='gone'&&n.mode!=='stub'&&S.open.has(d.id);el.classList.toggle('open',open);el.classList.toggle('ext',open);
       setFold(n.q.det,open);n.q.pane.setAttribute('aria-expanded',open);n.q.cb.setAttribute('aria-expanded',open);return;}
     if(!n.member)return;
@@ -1299,7 +1336,7 @@ function paint(){
     const shown=n.mode!=='gone'&&n.mode!=='stub',open=shown&&S.open.has(d.id);
     el.classList.toggle('open',open);
     /* a ship's badge folds its crew (when it has crew to show) */
-    if(d.rank==='ship'){el.classList.toggle('cfold',!!n.cf);foldBadge(n.q.bdg,n.kids.some(k=>visibleKind(k.d)),!n.cf,(n.cf?'Show the crew of ':'Fold the crew of ')+d.name,n.cf?'Show crew':'Fold crew');}
+    if(d.rank==='ship'){el.classList.toggle('cfold',!!n.cf);foldBadge(n.q.bdg,n.kids.some(k=>k.cfold||visibleKind(k.d)),!n.cf,(n.cf?'Show the crew of ':'Fold the crew of ')+d.name,n.cf?'Show crew':'Fold crew');}
     if(n.q.bdg.dataset.act!=='fold')n.q.bdg.setAttribute('aria-expanded',open);
     n.q.pane.setAttribute('aria-expanded',open);
     setFold(n.q.fsaid,open&&!!n.q.said.innerHTML);
@@ -1533,6 +1570,7 @@ app.addEventListener('click',e=>{
     case'open':if(n){if(n.mode==='stub'){S.peek.add(n.d.id);paint();}else toggleOpen(n);}return;
     case'flag':if(S.f.excl!=='needs')exclusiveKind('needs');return;
     case'fold':if(n){const id=n.d.id,set=S.view==='needs'?S.peek:S.folded;change(()=>{set.has(id)?set.delete(id):set.add(id)});}return;
+    case'cfold':if(n&&n.cfold){CUR=n.d.id;crewFoldToggle(n);}return;
   }}
   if(!n||!n.member)return;
   const rep=t.closest('[data-reply]');if(rep){const r=rep.dataset.reply;return answer(n.d,REPLY_TEXT[r]||r);}
@@ -1651,19 +1689,38 @@ function halfPage(dir){
 }
 const nodeOf=r=>r?r.n:null;
 const foldSet=()=>S.view==='needs'?S.peek:S.folded;
-const canFold=n=>n.member&&n.kids.some(k=>visibleKind(k.d));
+const canFold=n=>n.member&&n.kids.some(k=>k.cfold||visibleKind(k.d));
 const folded=n=>S.view==='needs'?!!n.rib:S.folded.has(n.d.id);
 function foldToggle(n){const id=n.d.id,set=foldSet();change(()=>{set.has(id)?set.delete(id):set.add(id)});markCur(true);}
 function keyH(){const r=curRow();if(!r)return;if(r.bead)return setCur(r.host.d.id);const n=r.n;
+  if(n.cfold&&S.crewOpen.has(n.d.of)&&S.f.hide.has('done')&&!S.f.excl)return crewFoldToggle(n);
   if(canFold(n)&&!folded(n))return foldToggle(n);
   let p=n.parent;while(p&&(p.group||p.mode==='gone'))p=p.parent;if(p)setCur(p.d.id);}
 function keyL(){const r=curRow();if(!r)return;if(r.bead)return setCur(r.id);const n=r.n;
+  if(n.cfold&&!crewOpen(n.d.of)&&!S.f.excl)return crewFoldToggle(n);
   if(canFold(n)&&folded(n))return foldToggle(n);
   const all=rows(),i=all.findIndex(x=>x.id===CUR),next=all[i+1];
   if(next&&(next.bead?next.host===n:next.n.parent===n))setCur(next.id);}
+/* z (the TUI's): on a member with crew done over 30 min ago, on its +N done row or on one of its crew: open or close its +N done.
+   A member whose crew is folded away opens with it, so the crew are in view. Else fold / unfold. */
 function keyZ(){const r=curRow();if(!r||r.bead)return;const n=r.n;
-  if(n.member&&n.kids.some(k=>oldDone(k.d))&&!folded(n)){toggleKind('done');return toast((S.f.hide.has('done')?'Hiding':'Showing')+' crew done over 30 min ago (in every fleet)');}
+  const m=n.member?n:n.cfold?n.parent:n.parent&&n.parent.cfold?n.parent.parent:n.parent;
+  const cf=m&&m.member?m.kids.find(k=>k.cfold):null;
+  if(cf&&(n.member||n.cfold||n.crewish))return crewFoldToggle(cf);
+  if(n.crewish&&m&&m.member)return toast(m.d.name+' has no crew done over 30 min ago');
   if(canFold(n))foldToggle(n);}
+function saveCrewOpen(){const known=new Set(Object.values(N).filter(x=>x.member).map(x=>x.d.id));store.set('crewOpen',[...S.crewOpen].filter(id=>known.has(id)));}
+function crewFoldToggle(cf){
+  const id=cf.d.of,m=cf.parent,f=S.f;
+  if(f.excl)return toast('Only '+kindName(f.excl)+' rows are shown: right click that chip to put the filters back',true);
+  if(!f.hide.has('done'))return toast('The Done crew filter shows every +N done; click it to fold them again');
+  /* a member whose crew is folded away opens with its +N done, so the crew are in view */
+  const away=!!(m&&m.member&&folded(m)),open=away||!S.crewOpen.has(id);
+  change(()=>{if(away)foldSet().delete(m.d.id);if(open)S.crewOpen.add(id);else S.crewOpen.delete(id);});
+  saveCrewOpen();
+  /* closed with the cursor on one of its crew: the cursor goes to the +N done row */
+  if(!open&&cf.kids.some(k=>k.d.id===CUR))setCur(cf.d.id);else markCur(true);
+}
 /* a member's data for the cursor row (a bead stands for its ship); crew and jobs have none */
 const curMember=()=>{const r=curRow();if(!r)return null;return r.n.member?r.n.d:null;};
 const hasPane=d=>!!d&&!!d.pane&&d.pane!=='none';
@@ -1673,7 +1730,7 @@ function goTo(id){
   const n=N[id];if(!n)return toast('Not in the fleet any more',true);
   const f=n.d.fleet||(n.parent&&n.parent.d.fleet);
   if(f&&!S.fleets.has(f)&&!S.f.q){S.fleets=new Set([f]);S.peek.clear();}
-  for(let p=n.parent;p;p=p.parent){S.folded.delete(p.d.id);}
+  for(let p=n.parent;p;p=p.parent){S.folded.delete(p.d.id);if(p.cfold)S.crewOpen.add(p.d.of);}
   paint();
   if(n.mode==='gone'){const f=S.f;f.excl=null;f.saved=null;f.hide.delete(kindOf(n.d));if(f.q&&!matches(n.d)){f.q='';S.search=false;$('#q').value='';}paint();}
   paintSheet();setCur(id);
@@ -1701,8 +1758,9 @@ function goMember(d){
   if(hasPane(d))return jumpTo(d);
   if(has(d,'open'))return runAct(d.target,'open','Open '+d.name);
   toast(d.name+': no pane to jump to, and it cannot be opened now',true);}
-function keyEnter(){   /* a member (a bead: its ship): as a click on its box; a fleet row: its badge's action */const r=curRow();if(!r)return;const d=r.n.d;
+function keyEnter(){   /* a member (a bead: its ship): as a click on its box; a +N done: open / close it; a fleet row: its badge's action */const r=curRow();if(!r)return;const d=r.n.d;
   if(r.n.member)return goMember(d);
+  if(r.n.cfold)return crewFoldToggle(r.n);
   if(!r.bead&&canFold(r.n))return foldToggle(r.n);}
 function keyMessage(){const d=needMember('message');if(!d)return;
   if(d.rank==='stow')return toast('A stowaway is no fleet member: adopt it as a ship first (x then d)',true);
@@ -1836,10 +1894,10 @@ const KEYS=[
   {label:'ctrl-d / ctrl-u',help:'half page down / up',keys:{'C-d':()=>halfPage(1),'C-u':()=>halfPage(-1)}},
   {label:'space',help:'find a member or stowaway in every fleet by its path, name or status (fuzzy; all terms must match); enter puts the cursor on it, ctrl-o jumps to its pane',keys:{Space:openFinder}},
   {label:'  in the finder',help:()=>FT.map(t=>'ctrl-'+t[0]+' '+t[2]+(FTD[t[1]]?' (on at first)':'')).join(' / ')+'; the header shows each; kept',keys:{}},
-  {label:'z',help:'fold / unfold; on a member with crew done over 30 min ago: show / hide them (in every fleet)',keys:{z:keyZ}},
+  {label:'z',help:'fold / unfold; on a member with crew done over 30 min ago, its +N done row or one of its crew: show / hide them (kept per member; the Done crew filter shows every +N done)',keys:{z:keyZ}},
   {label:'v',help:()=>'status motion on / off (saved; off at first when the system asks for reduced motion); now '+(document.body.classList.contains('still')?'off':'on'),keys:{v:()=>{const on=document.body.classList.contains('still');setMotion(on);toast('Motion '+(on?'on':'off'));}}},
   {label:'/  n / N',help:'filter by name, in every fleet; next / previous match',keys:{'/':()=>{if(!(S.search||S.f.q))$('[data-t=search]').click();else $('#q').focus();},n:()=>matchStep(1),N:()=>matchStep(-1)}},
-  {label:'enter',help:'a member: jump to its pane, or give it one (nimitz open <id>, confirms), as a click does; a fleet: fold / unfold (z folds a member)',keys:{Enter:keyEnter}},
+  {label:'enter',help:'a member: jump to its pane, or give it one (nimitz open <id>, confirms), as a click does; a +N done row: show / hide its crew; a fleet: fold / unfold (z folds a member)',keys:{Enter:keyEnter}},
   {label:'J / K',help:'next / previous row with a pane',keys:{J:()=>paneStep(1),K:()=>paneStep(-1)}},
   {label:'!',help:'everything waiting on you (enter: its row; ctrl-o: its pane)',keys:{'!':openNeeds}},
   {label:'i',help:'every issue, with its fix command (enter: its row; ctrl-o: its pane; y: copy the fix)',keys:{i:openIssues}},
@@ -1958,6 +2016,8 @@ buildToggles();if(S.f.q)$('#q').value=S.f.q;
  b.setAttribute('aria-label','All fleets');b.innerHTML=ico('g-fleets');$('.hd1').appendChild(b);}
 $('.hd1').appendChild($('#tsearch'));
 S.all=P.get('all')?P.get('all')==='1':store.get('allFleets',false);
+S.crewOpen=new Set(store.get('crewOpen',[]));
+if(P.get('crew'))P.get('crew').split(',').forEach(id=>S.crewOpen.add(MOCK?id.toLowerCase():id.toUpperCase()));
 $('#trow').appendChild($('#hid'));   /* 'N hidden' is the last chip, in the same flow */
 setFilters(P.get('filters')?P.get('filters')!=='closed':store.get('filters',true));
 setQuick(P.get('quick')?P.get('quick')!=='closed':store.get('quickOpen',true));

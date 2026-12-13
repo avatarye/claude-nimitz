@@ -17,8 +17,11 @@ const USAGE: &str = "usage:
        [--ansi]                     with its colours (24-bit ANSI)
        [--height N]                 the whole screen N rows tall, as the TUI draws it
        [--select ID [--detail]]     the cursor on a row (`MAIN/ARGOS/BOLT` or a row id `M:MAIN/ARGOS/BOLT`), its actions menu (`x`) open, the row's detail below it
-  admiralty serve [--port N] [--token T] [--interval SECS] [--open] [--sandbox DIR | --demo | --fixture FILE]
-                                     the side-panel web GUI on 127.0.0.1 (port 7690; 0 picks a free one)
+  admiralty serve [--port N] [--token T | --new-token] [--interval SECS] [--open] [--sandbox DIR | --demo | --fixture FILE]
+                                     the side-panel web GUI on 127.0.0.1; live, it keeps its port and token in
+                                     NIMITZ_STATE/admiralty-serve.json, so its URL stays the same (first port 7690;
+                                     --port 0 picks a free one; --token T or --new-token replaces the kept token).
+                                     nimitz starts it when none runs (`nimitz machine set <label> --admiralty-web off`)
   admiralty sandbox create [--herdr]|env DIR                             a fake world (fake claude, optional fake herdr)
   admiralty herdr toggle|watch|rezoom OVERLAY TAB                         the Herdr plugin's action, overlay pane, and zoom restore
 
@@ -74,7 +77,8 @@ fn main() -> ExitCode {
     let (mut ansi, mut height, mut select, mut detail): (bool, Option<u16>, Option<String>, bool) = (false, None, None, false);
     let mut interval = 2.0f64;
     let mut source = Source::Core;
-    let (mut serve, mut port, mut token, mut open_browser, mut sandboxed): (bool, u16, Option<String>, bool, bool) = (false, web::DEFAULT_PORT, None, false, false);
+    let (mut serve, mut port, mut token, mut open_browser, mut sandboxed): (bool, Option<u16>, Option<String>, bool, bool) = (false, None, None, false, false);
+    let mut new_token = false;
     let mut demo = false;
     let mut exit_after_jump = ["ADMIRALTY_WATCH_EXIT_AFTER_JUMP", "ADMIRALTY_EXIT_AFTER_JUMP"].iter().any(|k| vars.get(*k).map(|v| v == "1").unwrap_or(false));
     let mut i = 0;
@@ -83,6 +87,7 @@ fn main() -> ExitCode {
             "dump" => dump = true,
             "serve" if i == 0 => serve = true,
             "--open" => open_browser = true,
+            "--new-token" => new_token = true,
             "--ansi" => ansi = true,
             "--detail" => detail = true,
             "--exit-after-jump" => exit_after_jump = true,
@@ -98,9 +103,10 @@ fn main() -> ExitCode {
                     "--height" => height = v.parse().ok(),
                     "--select" => select = Some(v.clone()),
                     "--port" => match v.parse() {
-                        Ok(p) => port = p,
+                        Ok(p) => port = Some(p),
                         Err(_) => return fail(&format!("--port {v}: a port number (0 picks a free one)")),
                     },
+                    "--token" if !nimitz_core::admiralty_web::token_valid(v) => return fail(&format!("--token {v:?}: 1 to 128 of A-Z a-z 0-9 - _ . ~ (it goes in the URL as it is)")),
                     "--token" => token = Some(v.clone()),
                     "--fixture" => match load_fixture_file(&PathBuf::from(v)) {
                         Ok(b) => (source, demo) = (Source::Fixture(b), false),
@@ -130,6 +136,10 @@ fn main() -> ExitCode {
         i += 1;
     }
     if serve {
+        if new_token && token.is_some() {
+            return fail("--token and --new-token: one of them");
+        }
+        let token = if new_token { Some(TokenAsk::New) } else { token.map(TokenAsk::Given) };
         return serve_cmd(source, demo, sandboxed, &vars, port, token, interval, open_browser);
     }
     let ascii = ["ADMIRALTY_ICONS", "ADMIRALTY_WATCH_ICONS"].iter().any(|k| vars.get(*k).map(|v| v.eq_ignore_ascii_case("ascii")).unwrap_or(false));
@@ -216,11 +226,29 @@ fn main() -> ExitCode {
     }
 }
 
+/// The token `serve` was asked for.
+enum TokenAsk {
+    Given(String),
+    New,
+}
+
 /// `admiralty serve`: the web GUI until SIGINT or SIGTERM, then the discovery
-/// file is removed.
-fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String, String>, port: u16, token: Option<String>, interval: f64, open_browser: bool) -> ExitCode {
+/// file is removed. Live (the fleets, or a sandbox's), its port and token are
+/// the kept ones (`admiralty_web::Record`), and its record says it runs; a
+/// fixture's or the demo's take a new token each time, and keep nothing.
+#[allow(clippy::too_many_arguments)]
+fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String, String>, port: Option<u16>, token: Option<TokenAsk>, interval: f64, open_browser: bool) -> ExitCode {
+    use nimitz_core::admiralty_web as kept;
     let user_env = nimitz_core::env::Env::from_vars(vars);
     let discovery = Some(web::discovery_path(&user_env));
+    let keeps = matches!(source, Source::Core);
+    let record = if keeps { kept::read(&user_env).unwrap_or_default() } else { Default::default() };
+    let (asked_port, token) = (port, match token {
+        Some(TokenAsk::Given(t)) => Some(t),
+        Some(TokenAsk::New) => None,
+        None => record.token.clone().filter(|t| kept::token_valid(t)),
+    });
+    let port = port.or(record.port).unwrap_or(web::DEFAULT_PORT);
     let (env, live, mode, fixed_now, version, make): (_, _, _, _, _, web::SourceMaker) = match source {
         Source::Core => {
             let v2 = vars.clone();
@@ -251,6 +279,11 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
         Ok(s) => s,
         Err(e) => return fail(&e),
     };
+    if keeps {
+        if let Err(e) = kept::mark_running(&user_env, asked_port, server.port, &server.token) {
+            eprintln!("[WARN] the port and token are not kept ({e}): the next start may get another URL");
+        }
+    }
     println!("[OK] Admiralty ({mode}) at {}", server.url);
     if live {
         println!("     actions run against this machine's fleets; the token guards them");
@@ -263,6 +296,9 @@ fn serve_cmd(source: Source, demo: bool, sandboxed: bool, vars: &HashMap<String,
     }
     web::wait_for_stop_signal();
     server.shutdown();
+    if keeps {
+        kept::mark_stopped(&user_env);
+    }
     println!("[OK] stopped");
     ExitCode::SUCCESS
 }

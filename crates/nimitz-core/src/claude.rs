@@ -69,6 +69,17 @@ impl Row {
 /// multiplexer names, `NIMITZ_COLUMNS`, every `HERDR_*`, `CLAUDE_PID`, `CLAUDECODE`,
 /// `CLAUDE_BG_*`, and the session-scoped `CLAUDE_CODE_*` below.
 pub fn scrub_child_env(c: &mut Command) {
+    for (k, _) in std::env::vars_os() {
+        let k = k.to_string_lossy().into_owned();
+        if session_state_var(&k) {
+            c.env_remove(&k);
+        }
+    }
+}
+
+/// Is `k` one of the caller's session-state variables `scrub_child_env`
+/// removes (never the user's own config)?
+pub fn session_state_var(k: &str) -> bool {
     const NAMES: &[&str] = &[
         "NIMITZ_ID", "NIMITZ_ROLE", "NIMITZ_FLEET", "NIMITZ_SQUADRON", "NIMITZ_PARENT",
         "NIMITZ_MUX", "NIMITZ_HERDR_SESSION", "NIMITZ_HERDR_SOCKET", "NIMITZ_HOOK_PID", "NIMITZ_HOOK_SESSION_FILE",
@@ -87,12 +98,7 @@ pub fn scrub_child_env(c: &mut Command) {
         "CLAUDE_CODE_HOST_WORKTREE", "CLAUDE_CODE_HOST_WORKTREE_FENCE",
     ];
     const PREFIXES: &[&str] = &["HERDR_", "CLAUDE_BG_", "CLAUDE_CODE_RESUME_", "CLAUDE_BRIDGE_"];
-    for (k, _) in std::env::vars_os() {
-        let k = k.to_string_lossy().into_owned();
-        if NAMES.contains(&k.as_str()) || PREFIXES.iter().any(|p| k.starts_with(p)) {
-            c.env_remove(&k);
-        }
-    }
+    NAMES.contains(&k) || PREFIXES.iter().any(|p| k.starts_with(p))
 }
 
 pub fn run(cmd: &[String], cwd: Option<&str>) -> (i32, String) {

@@ -3430,6 +3430,32 @@ fn a_ship_with_its_own_pane_is_not_relayed_to_its_lead() {
     assert!(rx.recv_timeout(std::time::Duration::from_millis(500)).is_err(), "nothing went to the lead's inbox");
 }
 
+/// `status --json` marks a needs-you whose question waits in the member's
+/// own pane `pane_local`, so a lead's monitor need not guess (rules v13); a
+/// needs-you with no pane of its own is not marked.
+#[cfg(unix)]
+#[test]
+fn status_marks_a_question_waiting_in_the_members_own_pane() {
+    let sb = Sb::new(true);
+    let sid = sb.member("MAIN/ARGOS/CLEAN")["session"]["session_id"].as_str().unwrap().to_string();
+    for e in std::fs::read_dir(sb.base.join("claude_home").join("sessions")).unwrap().flatten() {
+        let mut v: Value = serde_json::from_slice(&std::fs::read(e.path()).unwrap()).unwrap_or_default();
+        if v["sessionId"] == sid.as_str() {
+            v["status"] = Value::from("waiting");
+            v["waitingFor"] = Value::from("approve Bash");
+            std::fs::write(e.path(), v.to_string()).unwrap();
+        }
+    }
+    let m = sb.member("MAIN/ARGOS/CLEAN");
+    assert_eq!((m["status"].as_str(), m["pane"].is_null(), m.get("pane_local")), (Some("NeedsYou"), true, None), "no pane: the lead's to pass on: {m}");
+    sb.pane_for("MAIN/ARGOS/CLEAN");
+    let m = sb.member("MAIN/ARGOS/CLEAN");
+    assert_eq!((m["status"].as_str(), m["pane"].is_string(), m["pane_local"].as_bool()), (Some("NeedsYou"), true, Some(true)), "{m}");
+    // an idle member in its pane is not marked
+    let idle = sb.member("MAIN/ARGOS");
+    assert!(idle.get("pane_local").is_none(), "{idle}");
+}
+
 /// A needs-you notice goes into the lead's inbox socket as a cross-session
 /// message from nimitz, nothing typed. `nimitz signal` types while the lead's
 /// pane can take it (the user's own words keep their authority).
@@ -4091,4 +4117,173 @@ fn a_signal_reaches_a_non_member_session_by_its_inbox() {
     let r = sb.run(&["signal", "session:specto-rasel", "hi", "--type", "--yes"]);
     assert!(r.code == 2 && r.out.contains("never types into a pane that is no member's"), "{}", r.out);
     assert!(rx.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "nothing sent by a refused signal");
+}
+
+/// Every command but the hook starts the Admiralty web page when none runs:
+/// once (the next command finds it starting, or failed and not yet due
+/// again), detached, with an env that names no member, pane or Claude Code
+/// session, and its token kept before it answers. A sandbox and a
+/// development build start nothing unless `NIMITZ_ADMIRALTY_WEB=1`.
+#[cfg(unix)]
+#[test]
+fn a_command_starts_the_admiralty_web_page_once_with_a_clean_env() {
+    use std::os::unix::fs::PermissionsExt;
+    let sb = Sb::new(false);
+    let log = sb.base.join("fake-admiralty.log");
+    let fake = sb.base.join("fake-admiralty");
+    std::fs::write(&fake, format!("#!/bin/sh\n{{ echo \"args: $*\"; env | sort; }} >> '{}'\necho 'cannot listen on 127.0.0.1:7690: Address already in use'\n", log.display())).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let state = PathBuf::from(&sb.vars["NIMITZ_STATE"]);
+    let starts = || std::fs::read_to_string(&log).unwrap_or_default().matches("args: ").count();
+    let wait_for = |n: usize| {
+        let t = std::time::Instant::now();
+        while starts() < n && t.elapsed() < std::time::Duration::from_secs(10) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        // and nothing more after it
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(starts(), n, "{}", std::fs::read_to_string(&log).unwrap_or_default());
+    };
+    let fake_s = fake.to_str().unwrap();
+    // the sandbox's own env says off
+    let r = raw(&sb.vars, &["status"], &[("NIMITZ_ADMIRALTY_BIN", fake_s)], None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    wait_for(0);
+    // the hook never starts it
+    let r = raw(&sb.vars, &["hook", "SessionStart"], &[("NIMITZ_ADMIRALTY_WEB", "1"), ("NIMITZ_ADMIRALTY_BIN", fake_s)], Some("{}"));
+    assert_eq!(r.code, 0, "{}", r.out);
+    wait_for(0);
+    // a member's command, in a pane, inside Claude Code
+    let on = [
+        ("NIMITZ_ADMIRALTY_WEB", "1"),
+        ("NIMITZ_ADMIRALTY_BIN", fake_s),
+        ("NIMITZ_ID", "MAIN/ARGOS/BOLT"),
+        ("NIMITZ_ROLE", "ship"),
+        ("HERDR_PANE_ID", "p9"),
+        ("CLAUDECODE", "1"),
+        ("LC_ALL", "C"),
+    ];
+    let r = raw(&sb.vars, &["status"], &on, None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("[INFO] started the Admiralty web page at http://127.0.0.1:7690/ "), "{}", r.out);
+    wait_for(1);
+    let seen = std::fs::read_to_string(&log).unwrap();
+    assert!(seen.starts_with("args: serve\n"), "{seen}");
+    for gone in ["NIMITZ_ID=", "NIMITZ_ROLE=", "HERDR_PANE_ID=", "CLAUDECODE=", "NIMITZ_ADMIRALTY_WEB=", "NIMITZ_ADMIRALTY_BIN="] {
+        assert!(!seen.lines().any(|l| l.starts_with(gone)), "{gone} reached the server: {seen}");
+    }
+    for kept in [format!("NIMITZ_STATE={}", sb.vars["NIMITZ_STATE"]), format!("NIMITZ_HOME={}", sb.vars["NIMITZ_HOME"]), "LC_ALL=C".into()] {
+        assert!(seen.lines().any(|l| l == kept), "{kept} missing: {seen}");
+    }
+    let rec: Value = serde_json::from_str(&std::fs::read_to_string(state.join("admiralty-serve.json")).unwrap()).unwrap();
+    let token = rec["token"].as_str().unwrap().to_string();
+    assert_eq!(token.len(), 32, "{rec}");
+    // the server prints its URL, token and all, into its log: this user's only
+    assert_eq!(std::fs::metadata(state.join("admiralty-serve.log")).unwrap().permissions().mode() & 0o777, 0o600);
+    // the next command: it is starting, nothing more
+    let r = raw(&sb.vars, &["status"], &on, None);
+    assert!(!r.out.contains("started the Admiralty"), "{}", r.out);
+    wait_for(1);
+    // two minutes on, still no server: doctor says why, and nothing starts
+    std::fs::write(state.join("admiralty-serve.start"), format!("{}\n", nimitz_core::evidence::now() - 120.0)).unwrap();
+    let r = raw(&sb.vars, &["doctor"], &on, None);
+    assert!(r.out.contains("Admiralty web page: not running; the start 2m ago ended: cannot listen on 127.0.0.1:7690: Address already in use"), "{}", r.out);
+    wait_for(1);
+    // past the retry: started again, with the same token
+    std::fs::write(state.join("admiralty-serve.start"), format!("{}\n", nimitz_core::evidence::now() - 700.0)).unwrap();
+    let r = raw(&sb.vars, &["status"], &on, None);
+    assert!(r.out.contains("[INFO] started the Admiralty web page"), "{}", r.out);
+    wait_for(2);
+    let rec: Value = serde_json::from_str(&std::fs::read_to_string(state.join("admiralty-serve.json")).unwrap()).unwrap();
+    assert_eq!(rec["token"].as_str(), Some(token.as_str()));
+}
+
+/// A new job Claude Code holds before its session begins (a project MCP
+/// server nobody approved: `state: blocked`, `needs`) is a `start.blocked`
+/// that needs the user, at once and not after 15 s, naming the server as the
+/// folder's `.mcp.json` spells it and where to approve it; the held job is
+/// stopped and removed, so no member is left on a job with no conversation
+/// (`history.lost`), and the start runs once the answer is given.
+#[test]
+fn a_start_claude_code_holds_on_an_mcp_approval_needs_you_and_leaves_nothing() {
+    let sb = Sb::new(false);
+    let cwd = PathBuf::from(sb.member("MAIN/ARGOS/FRESH")["cwd"].as_str().unwrap());
+    std::fs::write(cwd.join(".mcp.json"), r#"{"mcpServers": {"notion": {"command": "npx", "args": ["notion-mcp"]}}}"#).unwrap();
+    let world = sb.base.join("world.json");
+    let set = |v: Option<&str>| {
+        let mut w: Value = serde_json::from_slice(&std::fs::read(&world).unwrap()).unwrap();
+        match v {
+            Some(v) => w["blocked_start"] = Value::from(v),
+            None => {
+                w.as_object_mut().unwrap().remove("blocked_start");
+            }
+        }
+        std::fs::write(&world, serde_json::to_vec(&w).unwrap()).unwrap();
+    };
+    set(Some("approve 1 new project MCP server (Notion) — attach to respond"));
+    let t = std::time::Instant::now();
+    let r = sb.run(&["start", "MAIN/ARGOS/FRESH", "--yes"]);
+    assert!(t.elapsed() < std::time::Duration::from_secs(10), "it said so at once, not after the 15 s wait");
+    assert_ne!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("start.blocked") || r.out.contains("needs you: MAIN/ARGOS/FRESH did not start"), "{}", r.out);
+    assert!(r.out.contains("approve 1 new project MCP server (Notion)"), "{}", r.out);
+    assert!(r.out.contains(r#""enabledMcpjsonServers": ["notion"]"#), "the server as .mcp.json spells it: {}", r.out);
+    assert!(!r.out.contains("lineage.broken"), "{}", r.out);
+    // nothing left behind: no job, no session, no lineage or history issue
+    let m = sb.member("MAIN/ARGOS/FRESH");
+    assert!(m["session"].is_null(), "{m}");
+    let codes: Vec<&str> = m["issues"].as_array().unwrap().iter().filter_map(|i| i["code"].as_str()).collect();
+    assert!(!codes.iter().any(|c| *c == "history.lost" || *c == "lineage.broken"), "{codes:?}");
+    // approved: the next start runs
+    set(None);
+    let r = sb.run(&["start", "MAIN/ARGOS/FRESH", "--yes"]);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(sb.member("MAIN/ARGOS/FRESH")["session"]["session_id"].is_string());
+}
+
+/// `machine set <this machine> --admiralty-web off` never starts the web
+/// page first, and stops the one that runs (its port and token stay kept).
+#[cfg(unix)]
+#[test]
+fn turning_the_admiralty_web_page_off_starts_nothing_and_stops_the_running_one() {
+    use std::os::unix::fs::PermissionsExt;
+    let sb = Sb::new(false);
+    let log = sb.base.join("fake-admiralty.log");
+    let fake = sb.base.join("fake-admiralty");
+    std::fs::write(&fake, format!("#!/bin/sh\necho \"args: $*\" >> '{}'\n", log.display())).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let on = [("NIMITZ_ADMIRALTY_WEB", "1"), ("NIMITZ_ADMIRALTY_BIN", fake.to_str().unwrap())];
+    // the label this machine's settings go under (`provider::this_machine`)
+    let me = nimitz_core::provider::this_machine(&nimitz_core::env::Env::from_vars(&sb.vars.clone().into_iter().collect())).unwrap();
+    // a server that runs: a process the record names
+    let state = PathBuf::from(&sb.vars["NIMITZ_STATE"]);
+    let mut server = Command::new("sleep").arg("60").spawn().unwrap();
+    let pid = server.id() as i64;
+    let rec = nimitz_core::admiralty_web::Record {
+        port: Some(7691),
+        token: Some("t0k3n".into()),
+        pid: Some(pid),
+        born_ms: nimitz_core::os::process_birth_ms(pid),
+        url: Some("http://127.0.0.1:7691/?t=t0k3n".into()),
+        ..Default::default()
+    };
+    nimitz_core::admiralty_web::write(&nimitz_core::sandbox::env(&sb.base), &rec).unwrap();
+    assert!(state.join("admiralty-serve.json").is_file());
+    let env = nimitz_core::env::Env::from_vars(&sb.vars.clone().into_iter().collect());
+    assert_eq!(env.state, state);
+    assert!(nimitz_core::admiralty_web::running(&env).is_some(), "the record names a running server");
+    let r = raw(&sb.vars, &["machine", "set", &me, "--admiralty-web", "off", "--yes"], &on, None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains(&format!("stopped the Admiralty web page (pid {pid})")), "{}", r.out);
+    let t = std::time::Instant::now();
+    while server.try_wait().unwrap().is_none() && t.elapsed() < std::time::Duration::from_secs(5) {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(server.try_wait().unwrap().is_some(), "the running server got its stop");
+    assert!(!std::fs::read_to_string(&log).unwrap_or_default().contains("args:"), "and nothing was started");
+    // off: the next command starts nothing (unless the switch forces it)
+    let r = raw(&sb.vars, &["status"], &[("NIMITZ_ADMIRALTY_BIN", fake.to_str().unwrap()), ("NIMITZ_ADMIRALTY_WEB", "")], None);
+    assert_eq!(r.code, 0, "{}", r.out);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(!std::fs::read_to_string(&log).unwrap_or_default().contains("args:"));
 }

@@ -91,10 +91,17 @@ pub struct MachineSettings {
     pub native_claude_bin: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// `false`: nimitz never starts the Admiralty web page here
+    /// (`admiralty_web::ensure`); unset is on (a file with this key carries
+    /// `ADMIRALTY_WEB_MIN_NIMITZ`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admiralty_web: Option<bool>,
 }
 
 /// The oldest nimitz that knows `native_claude_bin` (0.7.16 refuses the key).
 pub const NATIVE_BIN_MIN_NIMITZ: &str = "0.7.17";
+/// The oldest nimitz that knows `admiralty_web` (0.7.24 refuses the key).
+pub const ADMIRALTY_WEB_MIN_NIMITZ: &str = "0.7.25";
 
 /// `H/machines.toml`: each machine's own settings, by label (shared: a lead
 /// may set another machine's; only that machine uses them). A nimitz older
@@ -234,16 +241,32 @@ fn known_labels(env: &Env) -> Vec<String> {
 /// `nimitz machine set <label> [--claude-bin P] [--native-bin P] [--provider P]`
 /// (`Some("")` clears one). The file is shared; a machine reads its own label's.
 pub fn plan_machine_set(env: &Env, label: &str, claude_bin: Option<&str>, native_bin: Option<&str>, provider: Option<&str>) -> Plan {
+    plan_machine_set_with(env, label, claude_bin, native_bin, provider, None)
+}
+
+/// `plan_machine_set`, and `--admiralty-web on|off` (`Some("")` clears it:
+/// on, the default).
+pub fn plan_machine_set_with(env: &Env, label: &str, claude_bin: Option<&str>, native_bin: Option<&str>, provider: Option<&str>, admiralty_web: Option<&str>) -> Plan {
     let mut plan = Plan { summary: format!("set machine {label}"), ..Default::default() };
     let refuse = |plan: &mut Plan, msg: String, fix: Option<String>| plan.refusals.push(Issue { code: "config.invalid".into(), severity: Severity::Error, message: msg, fix, id: None });
     if label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) {
         refuse(&mut plan, format!("{label:?} is not a machine label (letters, digits, . _ -)"), None);
         return plan;
     }
-    if claude_bin.is_none() && native_bin.is_none() && provider.is_none() {
-        refuse(&mut plan, "nothing to set".into(), Some(format!("nimitz machine set {label} --provider anthropic|bedrock|vertex [--claude-bin PATH] [--native-bin PATH]")));
+    if claude_bin.is_none() && native_bin.is_none() && provider.is_none() && admiralty_web.is_none() {
+        refuse(&mut plan, "nothing to set".into(), Some(format!("nimitz machine set {label} --provider anthropic|bedrock|vertex [--claude-bin PATH] [--native-bin PATH] [--admiralty-web on|off]")));
         return plan;
     }
+    let web = match admiralty_web {
+        None => None,
+        Some("") => Some(None),
+        Some("on") => Some(Some(true)),
+        Some("off") => Some(Some(false)),
+        Some(v) => {
+            refuse(&mut plan, format!("--admiralty-web {v}: use on or off"), None);
+            return plan;
+        }
+    };
     if let Some(p) = provider.filter(|p| !p.is_empty() && api_of(p).is_none()) {
         refuse(&mut plan, format!("--provider {p}: use anthropic, bedrock or vertex"), None);
         return plan;
@@ -288,12 +311,19 @@ pub fn plan_machine_set(env: &Env, label: &str, claude_bin: Option<&str>, native
     if let Some(p) = provider {
         s.provider = Some(p.to_string()).filter(|p| !p.is_empty());
     }
+    // on is the default: only off is written
+    if let Some(w) = web {
+        s.admiralty_web = w.filter(|on| !on);
+    }
     if m.machines.get(label).is_some_and(|s| *s == MachineSettings::default()) {
         m.machines.remove(label);
     }
     // an older nimitz refuses the key: it says "newer nimitz needed" instead
     if m.machines.values().any(|s| s.native_claude_bin.is_some()) && m.min_nimitz.as_deref().is_none_or(|v| crate::compat::older(v, NATIVE_BIN_MIN_NIMITZ)) {
         m.min_nimitz = Some(NATIVE_BIN_MIN_NIMITZ.to_string());
+    }
+    if m.machines.values().any(|s| s.admiralty_web.is_some()) && m.min_nimitz.as_deref().is_none_or(|v| crate::compat::older(v, ADMIRALTY_WEB_MIN_NIMITZ)) {
+        m.min_nimitz = Some(ADMIRALTY_WEB_MIN_NIMITZ.to_string());
     }
     if m != before {
         let text = match toml::to_string_pretty(&m) {

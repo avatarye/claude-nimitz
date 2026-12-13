@@ -7,7 +7,7 @@
 Run a whole team of Claude Code sessions the way a navy runs its ships: with
 names, a chain of command, and one screen that shows you everything.
 
-Version 0.7.24 ([CHANGELOG](CHANGELOG.md): read "Upgrading" first). Status: in testing (Claude Code 2.1.288 - 2.1.337).
+Version 0.7.25 ([CHANGELOG](CHANGELOG.md): read "Upgrading" first). Status: in testing (Claude Code 2.1.288 - 2.1.337).
 
 Claude Code can leave work running in the background. One or two sessions are
 easy to follow. A dozen are not: which one is stuck on a question, which one
@@ -28,7 +28,8 @@ themselves run to manage the fleet.
 who is busy, who waits on you, what went wrong and how to fix it. You can act
 from it too, and it shows the exact `nimitz` command before anything runs.
 `admiralty serve` draws the same fleets as a web page, for a browser or a
-host's side pane:
+host's side pane; nimitz starts it when none runs, on a URL that stays the
+same (`nimitz doctor` shows it):
 
 <p align="center"><img src="docs/img/admiralty-web.png" width="360" alt="Admiralty's web GUI: one capsule row per member, squadrons as groups, the quick switch and filters at the bottom"></p>
 

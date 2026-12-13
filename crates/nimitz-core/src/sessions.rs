@@ -1843,11 +1843,38 @@ fn resumed_id(step: &Step) -> Option<String> {
 /// How long `apply` waits for a background session's SessionStart event.
 pub const BIND_TIMEOUT_S: f64 = 15.0;
 
+/// Whether a start's wait also watches for its new job being held before its
+/// session begins (`start.blocked`): a cold launch only (no conversation to
+/// lose), by the job the launch named when it named one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Watch<'a> {
+    No,
+    Launch(Option<&'a str>),
+}
+
+/// What the wait for a start's SessionStart found.
+#[derive(Debug, PartialEq)]
+enum Bound {
+    /// the session id and the event's `source`
+    Session(String, Option<String>),
+    /// the started job waits for someone before its session begins
+    /// (`state.json` `state: blocked`, e.g. a new project MCP server to
+    /// approve): what it asks (`needs`), and that job
+    Blocked(String, String),
+    Timeout,
+}
+
 /// Wait for the SessionStart event that binds `id` to a session, appended at or
-/// after `since`. Returns the session id and the event's `source`.
-fn wait_for_binding(env: &Env, id: &Id, since: f64, timeout_s: f64, cwd: Option<&str>) -> Option<(String, Option<String>)> {
+/// after `since`; or for the started `job` to say it is blocked on a question
+/// (no SessionStart comes until someone answers it).
+fn wait_for_binding(env: &Env, id: &Id, since: f64, timeout_s: f64, cwd: Option<&str>, watch: Watch) -> Bound {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(timeout_s);
     let mut cache = crate::evidence::FileCache::default();
+    let mut job = match watch {
+        Watch::Launch(j) => j.map(str::to_string),
+        Watch::No => None,
+    };
+    let mut round = 0u32;
     loop {
         let rows = crate::evidence::rows_from_files(env, &mut crate::evidence::FileCache::default()).unwrap_or_default();
         // an impostor starting elsewhere with the same labels does not bind (BUG-55)
@@ -1866,12 +1893,22 @@ fn wait_for_binding(env: &Env, id: &Id, since: f64, timeout_s: f64, cwd: Option<
             };
             if e.ts >= since && e.event == "SessionStart" && e.labels.get("NIMITZ_ID") == Some(&id.0) && backed() {
                 if let Some(sid) = e.session_id.as_ref().filter(|s| !elsewhere(s)) {
-                    return Some((sid.clone(), e.source.clone()));
+                    return Bound::Session(sid.clone(), e.source.clone());
                 }
             }
         }
+        // the launch did not say its job: the one created since, with `id`'s labels
+        if watch != Watch::No && job.is_none() && round.is_multiple_of(10) {
+            job = job_started_since(env, id, since);
+        }
+        round += 1;
+        if let Some(j) = job.as_deref() {
+            if let Some(needs) = held_before_session(env, j, since) {
+                return Bound::Blocked(needs, j.to_string());
+            }
+        }
         if std::time::Instant::now() >= deadline {
-            return None;
+            return Bound::Timeout;
         }
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
@@ -1882,7 +1919,11 @@ fn wait_for_binding(env: &Env, id: &Id, since: f64, timeout_s: f64, cwd: Option<
 /// SessionStart `startup` instead of `resume` means Claude Code lost it:
 /// `history.lost`, never verified), record the id in the registry (`via` =
 /// launch | resume | relaunch | migrate), then re-read the files: live, named
-/// right, labelled right. `apply` calls this for every start.
+/// right, labelled right. `apply` calls this for every start. A cold launch
+/// (`Watch::Launch`) whose new job Claude Code holds before its session
+/// begins is `start.blocked` at once (`blocked_issue`), never a 15 s
+/// `lineage.broken`.
+#[allow(clippy::too_many_arguments)]
 pub fn bind_started(
     env: &Env,
     id: &Id,
@@ -1891,15 +1932,20 @@ pub fn bind_started(
     expect: Option<&str>,
     via: &str,
     timeout_s: f64,
+    watch: Watch,
 ) -> Result<String, Vec<Issue>> {
-    let Some((sid, source)) = wait_for_binding(env, id, since, timeout_s, cwd) else {
-        return Err(vec![issue(
-            "lineage.broken",
-            Severity::Error,
-            format!("{id} started but no SessionStart event bound it within {timeout_s}s"),
-            Some("check the hooks: nimitz doctor".into()),
-            Some(id.clone()),
-        )]);
+    let (sid, source) = match wait_for_binding(env, id, since, timeout_s, cwd, watch) {
+        Bound::Session(sid, source) => (sid, source),
+        Bound::Blocked(needs, held) => return Err(vec![blocked_issue(id, cwd, Some(&held), &needs)]),
+        Bound::Timeout => {
+            return Err(vec![issue(
+                "lineage.broken",
+                Severity::Error,
+                format!("{id} started but no SessionStart event bound it within {timeout_s}s"),
+                Some("check the hooks: nimitz doctor".into()),
+                Some(id.clone()),
+            )])
+        }
     };
     if let Some(want) = expect.filter(|w| *w != sid) {
         return Err(vec![issue(
@@ -1931,6 +1977,78 @@ pub fn bind_started(
     claim_folder(env, id, cwd, &sid);
     let problems = verify_live(env, id, &sid, cwd);
     if problems.is_empty() { Ok(sid) } else { Err(problems) }
+}
+
+/// The job Claude Code started for `id` at or after `since` (its saved
+/// labels name `id`): what a launch whose output named no job started.
+pub fn job_started_since(env: &Env, id: &Id, since: f64) -> Option<String> {
+    std::fs::read_dir(env.claude_home.join("jobs"))
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let short = e.file_name().to_string_lossy().into_owned();
+            let d = crate::evidence::first_json(&std::fs::read(e.path().join("state.json")).ok()?)?;
+            let created = d.get("createdAt")?.as_f64()? / 1000.0;
+            (created >= since - 1.0 && crate::evidence::job_saved_labels(&env.claude_home, &short)?.get("NIMITZ_ID") == Some(&id.0)).then_some((created, short))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, short)| short)
+}
+
+/// The question `job` is held on before its session begins, if it is: its
+/// `state.json` says `blocked`, written since this start (not an old
+/// question a killed job kept), asking something (not "waiting for a
+/// prompt"), and its conversation has no transcript yet (a job that holds
+/// one is never removed for this).
+pub fn held_before_session(env: &Env, job: &str, since: f64) -> Option<String> {
+    let d = crate::evidence::first_json(&std::fs::read(env.claude_home.join("jobs").join(job).join("state.json")).ok()?)?;
+    let text = |k: &str| d.get(k).and_then(|v| v.as_str()).map(str::to_string).filter(|v| !v.is_empty());
+    if text("state").as_deref() != Some("blocked") {
+        return None;
+    }
+    let at = d.get("updatedAt").or_else(|| d.get("createdAt")).and_then(|v| v.as_f64()).map(|ms| ms / 1000.0);
+    if at.is_none_or(|t| t < since - 1.0) {
+        return None;
+    }
+    let needs = text("needs").or_else(|| text("detail"))?;
+    if crate::snapshot::idle_hint(&needs) {
+        return None;
+    }
+    if let Some(sid) = text("sessionId") {
+        if crate::evidence::transcript(env, &mut crate::evidence::FileCache::default(), text("cwd").as_deref(), &sid).is_some() {
+            return None;
+        }
+    }
+    Some(needs)
+}
+
+/// A start Claude Code holds before its session begins (`state: blocked`,
+/// `needs`): it needs the user, and the answer is given once for the folder.
+/// A new project MCP server (`approve 1 new project MCP server (Notion)`) is
+/// approved, or kept off, in the folder's Claude Code settings.
+pub fn blocked_issue(id: &Id, cwd: Option<&str>, job: Option<&str>, needs: &str) -> Issue {
+    let dir = cwd.unwrap_or("its folder");
+    let fix = if needs.to_lowercase().contains("mcp server") {
+        let names = mcp_servers_asked(cwd, needs);
+        let names = if names.is_empty() { "\"<name>\"".to_string() } else { names.iter().map(|n| format!("{n:?}")).collect::<Vec<_>>().join(", ") };
+        format!("approve it once for the folder: in {dir}/.claude/settings.local.json set \"enabledMcpjsonServers\": [{names}] (\"disabledMcpjsonServers\" keeps it off), then nimitz start {id}")
+    } else {
+        format!("answer it once for {dir} (its Claude Code settings), then nimitz start {id}")
+    };
+    let job = job.map(|j| format!(" job {j}")).unwrap_or_default();
+    issue("start.blocked", Severity::Error, format!("needs you: {id} did not start: Claude Code holds its{job} until someone answers: {needs}"), Some(fix), Some(id.clone()))
+}
+
+/// The project MCP servers a `needs` text names in its parentheses (`(Notion)`,
+/// `(a, b)`), spelled as the folder's `.mcp.json` spells them when it has them.
+fn mcp_servers_asked(cwd: Option<&str>, needs: &str) -> Vec<String> {
+    let Some(inner) = needs.split_once('(').and_then(|(_, r)| r.split_once(')')).map(|(i, _)| i) else { return vec![] };
+    let keys: Vec<String> = cwd
+        .and_then(|c| std::fs::read(std::path::Path::new(c).join(".mcp.json")).ok())
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("mcpServers").and_then(|m| m.as_object()).map(|m| m.keys().cloned().collect()))
+        .unwrap_or_default();
+    inner.split(',').map(str::trim).filter(|n| !n.is_empty()).map(|n| keys.iter().find(|k| k.eq_ignore_ascii_case(n)).cloned().unwrap_or_else(|| n.to_string())).collect()
 }
 
 /// Re-read the files: `sid` is live, carries `id`'s name and `id`'s labels.
@@ -2394,7 +2512,8 @@ pub fn apply(env: &Env, plan: &Plan) -> Outcome {
                     _ if step.why.starts_with(MIGRATE_WHY) || step.why.starts_with(MIGRATE_LEAD_WHY) => (resumed.as_deref(), "migrate"),
                     _ => (resumed.as_deref(), "relaunch"),
                 };
-                match bind_started(env, id, step.cwd.as_deref(), since, expect, via, BIND_TIMEOUT_S) {
+                let watch = if matches!(kind, Kind::Launch) { Watch::Launch(said.as_deref()) } else { Watch::No };
+                match bind_started(env, id, step.cwd.as_deref(), since, expect, via, BIND_TIMEOUT_S, watch) {
                     Ok(sid) => {
                         clear_pending(env, id);
                         let job = find_row_by_session(env, &sid).and_then(|r| r.short_id);
@@ -2458,6 +2577,20 @@ pub fn apply(env: &Env, plan: &Plan) -> Outcome {
                         started.push((id.clone(), sid, step.cwd.clone()))
                     }
                     Err(mut issues) => {
+                        // a new job Claude Code holds before its session begins
+                        // has no conversation: stopped and removed, so no member
+                        // is left on a job with no history (`history.lost`)
+                        let blocked = issues.iter().any(|i| i.code == "start.blocked");
+                        if blocked && matches!(kind, Kind::Launch) {
+                            // (still held, with no conversation: checked again right before)
+                            if let Some(job) = said.clone().or_else(|| job_started_since(env, id, since)).filter(|j| held_before_session(env, j, since).is_some()).as_deref() {
+                                for cmd in [crate::claude::stop(env, job), crate::claude::rm(env, job)] {
+                                    let (rc2, t) = crate::claude::run(&cmd, None);
+                                    out.ran.push((Step { id: Some(id.clone()), cmd, cwd: None, why: format!("{id}'s new job waits for an answer before its session begins: stop and remove it") }, rc2, t));
+                                }
+                                row_gone_within(env, job, 3.0);
+                            }
+                        }
                         // a wake that may have started: stopped, unchecked as it is
                         if wake && crate::provider::gated(env) {
                             let target = want_job.clone().or(said.clone()).or_else(|| find_row_by_session(env, &now_of).filter(|r| r.live()).and_then(|r| r.short_id));
@@ -2466,7 +2599,7 @@ pub fn apply(env: &Env, plan: &Plan) -> Outcome {
                         // real Claude Code may print "Workspace not trusted ..." and
                         // exit 0; then only the missing SessionStart shows it
                         if let Some(f) = failure_fix(step, &text, after_rm) {
-                            for i in issues.iter_mut() {
+                            for i in issues.iter_mut().filter(|i| i.code != "start.blocked") {
                                 i.fix = Some(f.clone());
                             }
                         }
@@ -2787,6 +2920,38 @@ pub fn find_row(env: &Env, short: &str) -> Option<crate::evidence::SessionRow> {
 mod tests {
     use super::*;
 
+    /// A job counts as held before its session only when its `blocked`
+    /// state is this start's, asks something, and it has no conversation yet:
+    /// an old question a killed job kept, an idle hint, or a job that holds a
+    /// transcript is never `start.blocked` (and never removed for it).
+    #[test]
+    fn a_job_is_held_before_its_session_only_when_new_asking_and_empty() {
+        let (_td, env) = crate::config::tests::test_env();
+        let cwd = env.home.join("w");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let since = 1000.0;
+        let job = |state: &str, needs: &str, at_s: f64| {
+            let p = env.claude_home.join("jobs").join("j1").join("state.json");
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, serde_json::json!({"sessionId": "s-new", "cwd": cwd.to_string_lossy(), "state": state, "needs": needs, "createdAt": at_s * 1000.0, "updatedAt": at_s * 1000.0}).to_string()).unwrap();
+        };
+        let ask = "approve 1 new project MCP server (Notion) \u{2014} attach to respond";
+        job("blocked", ask, since + 2.0);
+        assert_eq!(held_before_session(&env, "j1", since).as_deref(), Some(ask));
+        job("running", ask, since + 2.0);
+        assert_eq!(held_before_session(&env, "j1", since), None);
+        job("blocked", ask, since - 60.0);
+        assert_eq!(held_before_session(&env, "j1", since), None, "an old question a killed job kept");
+        job("blocked", "waiting for a prompt", since + 2.0);
+        assert_eq!(held_before_session(&env, "j1", since), None, "idle");
+        job("blocked", ask, since + 2.0);
+        let t = env.claude_home.join("projects").join(crate::evidence::project_dir_name(&cwd.to_string_lossy())).join("s-new.jsonl");
+        std::fs::create_dir_all(t.parent().unwrap()).unwrap();
+        std::fs::write(&t, "{\"type\":\"user\",\"sessionId\":\"s-new\",\"uuid\":\"u1\"}\n").unwrap();
+        assert_eq!(held_before_session(&env, "j1", since), None, "it holds a conversation");
+        assert_eq!(held_before_session(&env, "nope", since), None);
+    }
+
     /// Issue #6: a broken file is blamed only when Claude Code says it could
     /// not check, or gives no reason; "already running" (the daemon's race)
     /// keeps today's handling and its second wake.
@@ -2842,10 +3007,10 @@ mod tests {
             "labels": {"NIMITZ_ID": id.0, "NIMITZ_ROLE": "ship"}}).to_string();
         row("p1", "s-polluted", false);
         std::fs::write(env.events_path(), line("s-polluted", "p1") + "\n").unwrap();
-        assert_eq!(wait_for_binding(&env, &id, 1.0, 0.0, None), None, "an inherited label is no binding");
+        assert_eq!(wait_for_binding(&env, &id, 1.0, 0.0, None, Watch::No), Bound::Timeout, "an inherited label is no binding");
         row("m1", "s-member", true);
         std::fs::write(env.events_path(), line("s-polluted", "p1") + "\n" + &line("s-member", "m1") + "\n").unwrap();
-        assert_eq!(wait_for_binding(&env, &id, 1.0, 0.0, None).map(|(s, _)| s).as_deref(), Some("s-member"));
+        assert!(matches!(wait_for_binding(&env, &id, 1.0, 0.0, None, Watch::No), Bound::Session(s, _) if s == "s-member"));
         // a job-less line (the session file was unreadable at SessionStart) of a
         // polluted job: the job comes from the rows, and its labels are not backed
         let jobless = serde_json::json!({"ts": 11.0, "event": "SessionStart", "session_id": "s-polluted2", "source": "startup", "kind": "unknown",
@@ -2855,7 +3020,7 @@ mod tests {
         std::fs::create_dir_all(sf.parent().unwrap()).unwrap();
         std::fs::write(&sf, serde_json::json!({"pid": std::process::id(), "sessionId": "s-polluted2", "jobId": "p2", "kind": "bg", "cwd": "/w"}).to_string()).unwrap();
         std::fs::write(env.events_path(), jobless + "\n").unwrap();
-        assert_eq!(wait_for_binding(&env, &id, 1.0, 0.0, None), None, "a job-less line of a polluted job is no binding");
+        assert_eq!(wait_for_binding(&env, &id, 1.0, 0.0, None, Watch::No), Bound::Timeout, "a job-less line of a polluted job is no binding");
     }
 
     #[test]

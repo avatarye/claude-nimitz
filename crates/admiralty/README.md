@@ -29,7 +29,9 @@ moves it). Actions are logged to `$NIMITZ_STATE/admiralty-actions.log`.
 
 ```
 admiralty serve                        # http://127.0.0.1:7690/?t=TOKEN, this machine's fleets
-admiralty serve --port 0               # a free port
+admiralty serve --port 7691            # another port, kept for every later start
+admiralty serve --port 0               # a free port, this time
+admiralty serve --new-token            # a new token, kept (the old URL stops working)
 admiralty serve --demo                 # fixture data; plans are shown, nothing runs
 admiralty serve --fixture FILE | --sandbox DIR
         [--token T] [--interval SECS] [--open]
@@ -45,8 +47,8 @@ Nelson's Flagbridge (`plans/admiralty-flagbridge-alignment.md`): one capsule
 row per member, all the same height, its tint and hairline the member's status;
 indentation for rank, squadrons as groups; on the right, in fixed slots, issue,
 run time, a context ring, the model's mark and a details button. A click on a
-row is `enter` (its pane; none: a commodore or a crewed ship folds, else
-`nimitz open`, confirmed); a click on a commodore's or crewed ship's rank icon
+member's row goes to its pane (none: `nimitz open`, confirmed), and never
+folds; a click on a commodore's or crewed ship's rank icon
 folds its ships or crew; the details button opens one row's panel (what it
 said, its question, its details and actions), drawn as part of the row. The
 quick switch and the filters fold at the bottom, above the status bar; the
@@ -55,10 +57,39 @@ idle, stopped, unknown, stowaways, done crew; every row is exactly one), and
 a pressed chip means that kind is on screen. A click shows or hides it; a
 right click shows only that kind, and a second right click puts every chip
 back. A hidden row's parent that still leads to a shown row stays, faded.
+A member's crew done over 30 min ago fold into one `+N done` row below its
+other crew, as in the TUI (the server marks them with the TUI's rule:
+`view::folded_crew_ids`). A click or enter on the row, or `z` on the member
+or one of its crew, opens or closes it; the open ones are kept in the
+browser. The done crew chip opens every `+N done`; a name search finds a
+crew in a closed one.
 It prints its URL; `--open` opens it in the system browser. It refreshes every
 `--interval` seconds (2) and pushes each change to the page. ctrl-c (or
 SIGTERM) stops it.
 
+- **Its URL stays the same.** A live server keeps its port and token in
+  `$NIMITZ_STATE/admiralty-serve.json` (mode 0600, this machine's own) and
+  takes them again at its next start, so a bookmark or a forwarded port
+  keeps working after a restart or a reboot. The first start takes port 7690
+  and a new token; `--port N` (not 0) and `--token T` replace the kept ones,
+  `--new-token` makes a new one. While it runs, the file also names its
+  process and URL. A server an older admiralty started is taken over the
+  first time nimitz sees it: its port and token become the kept ones.
+- **nimitz starts it.** Every `nimitz` command but the hook makes sure one
+  runs on this machine: when none does, it starts `admiralty serve` in the
+  background (the `admiralty` beside nimitz, else on PATH, else in
+  `~/.cargo/bin`), detached, with an env that names no member, pane or
+  Claude Code session (it finds the Herdr server from the fleet's record, as
+  one started over ssh; the user's own settings, a provider or a proxy,
+  pass). Its output goes to `$NIMITZ_STATE/admiralty-serve.log` (mode 0600:
+  it holds the URL).
+  The command says so in one line on stderr and goes on; a start that does
+  not come up is tried again 10 minutes later. Where one runs, the check is
+  one small file read. `nimitz doctor` shows its URL, or why it is not
+  running. `nimitz machine set <label> --admiralty-web off` stops the one that
+  runs and keeps it off on that machine (`on`, the default, undoes it); `NIMITZ_ADMIRALTY_WEB=0`
+  keeps it off for one process. A sandbox's env and a development build (in
+  cargo's target folder) never start it.
 - **Discovery.** While it runs, `$NIMITZ_HOME/admiralty-web.json` (mode 0600)
   holds `{url, port, token, pid, started_at}`; it is removed on exit. A second
   server never replaces a live one's file. A host that starts the server can

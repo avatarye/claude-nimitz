@@ -498,6 +498,11 @@ pub struct Member {
     pub issues: Vec<Issue>,
     /// set by the TUI/CLI from the mux, never by core
     pub pane: Option<String>,
+    /// needs-you, and its question waits in its own `pane` (a pane shows its
+    /// own session): the user answers it there; leads neither relay nor
+    /// report it (rules v13). Set with `pane` by `nimitz status`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pane_local: bool,
     /// the effort level its next launch or relaunch asks for (`config::launch_effort`:
     /// the ship's `--effort`, its squadron's, else a harness `effortLevel`); a
     /// live session may run another (an `/effort` in it, or a change since)

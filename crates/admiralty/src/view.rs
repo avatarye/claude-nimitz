@@ -712,6 +712,35 @@ pub fn folded_crew(crew: &[Crew], now: f64, q: &str) -> usize {
     crew_roots(&plain, now, q).1.iter().filter(|(_, v)| !v).count() + runs.iter().filter(|(_, a)| !run_visible(a, now, q)).count()
 }
 
+/// The agent ids of `crew` that fold into the member's `+N done` row under
+/// the name filter `q` (what `crew_nodes` folds): a root crew with every
+/// crew nested under it, a Workflow run with all its agents. The web GUI
+/// folds the same crew.
+pub fn folded_crew_ids(crew: &[Crew], now: f64, q: &str) -> std::collections::HashSet<String> {
+    fn add(c: &Crew, kids: &HashMap<String, Vec<&Crew>>, depth: usize, out: &mut std::collections::HashSet<String>) {
+        out.insert(c.agent_id.clone());
+        if depth < 32 {
+            for k in kids.get(&c.agent_id).into_iter().flatten() {
+                add(k, kids, depth + 1, out);
+            }
+        }
+    }
+    let (plain, runs) = split_runs(crew);
+    let (kids, roots) = crew_roots(&plain, now, q);
+    let mut out = std::collections::HashSet::new();
+    for (c, visible) in roots {
+        if !visible {
+            add(c, &kids, 0, &mut out);
+        }
+    }
+    for (_, agents) in &runs {
+        if !run_visible(agents, now, q) {
+            out.extend(agents.iter().map(|c| c.agent_id.clone()));
+        }
+    }
+    out
+}
+
 fn crew_nodes(parent: &str, crew: &[Crew], now: f64, icons: &Icons, q: &str) -> Vec<Node> {
     let (plain, runs) = split_runs(crew);
     let (kids, roots) = crew_roots(&plain, now, q);
