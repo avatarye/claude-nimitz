@@ -188,6 +188,13 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .rk-commodore>.node-in>.card,.rk-fleet>.node-in>.kids>.rk-admiral>.node-in>.card{margin-top:var(--s12,12px)}
 .tree>.node.nextfleet{margin-top:var(--s18,18px)}
 .tree>.node:first-child>.node-in>.card{margin-top:0}
+/* a Herdr pane open for this member: a dot in the indent left of its row (on the item: its own .node-in clips),
+   level with the row (the card's top margin, then half the row) */
+.node.hp{position:relative;--hp-mt:var(--s3,3px);--hp-h:var(--live-h)}
+.rk-commodore.hp,.rk-fleet>.node-in>.kids>.rk-admiral.hp{--hp-mt:var(--s12,12px)}
+.tree>.node.hp:first-child{--hp-mt:0px}
+.node.hp[data-mode=stub]{--hp-h:var(--s22,22px)}
+.node.hp::before{content:'';position:absolute;left:-7px;top:calc(var(--hp-mt) + var(--hp-h) / 2 - 2px);width:4px;height:4px;border-radius:50%;background:var(--fg2);pointer-events:none}
 
 /* ---------- a member row: one capsule; its background is its status ---------- */
 .row{position:relative;display:flex;align-items:center;gap:var(--s8,8px);height:var(--live-h);padding:0 var(--s3,3px);border-radius:calc(var(--live-h) / 2);
@@ -1054,6 +1061,7 @@ function sync(n){
   q.age.hidden=!d.age;$('.rg',q.age).style.setProperty('--p',Math.min(100,Math.max(6,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title='Run time: '+st[1]+' for '+d.age+' (the dial is one hour)';
   q.pane.title='Details of '+d.name;q.pane.setAttribute('aria-label',q.pane.title);
   q.card.classList.toggle('dead',!isLive(d));
+  n.el.classList.toggle('hp',!!d.pane&&d.pane!=='none');
   /* what it said heads the open panel; a stowaway's folder and fix instead */
   if(d.rank==='stow')q.said.innerHTML=`<span class="saidk">folder</span>${esc((d.unassigned?'in no fleet’s folders: ':'')+(d.folder||''))}`+(d.fix?` <span class="fix">${esc(d.fix)}</span>`:'');
   else q.said.innerHTML=d.topic?`<span class="saidk">said</span>${d.topic}`:'';

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **The Admiralty page marks members with a Herdr pane open.** A small dot
+  in the indent left of a row shows that the member has a pane in Herdr
+  (the one a jump goes to).
+
 ## 0.7.28 (2026-12-13)
 
 Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit, end-to-end, hooks, formats), the first macOS end-to-end pass since the trust and tmux fixes below.
