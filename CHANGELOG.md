@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.7.29 (unreleased)
+## 0.7.29 (2026-12-13)
+
+Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit, end-to-end, hooks, formats).
+
+### Upgrading
+
+- Live members get rules v16 at their next prompt; nothing to run.
 
 ### Added
 
