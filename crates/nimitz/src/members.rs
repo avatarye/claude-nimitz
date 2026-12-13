@@ -592,7 +592,18 @@ pub fn signal(ctx: &Ctx) -> Result<i32, String> {
     if let Some(q) = target.strip_prefix("session:") {
         return signal_session(ctx, q, &sender);
     }
+    // `F/SQ/SHIP@label`: the member on that machine
+    let (target, at) = match target.rsplit_once('@') {
+        Some((t, m)) if !t.is_empty() && !m.contains('/') => (t, Some(m)),
+        _ => (target, None),
+    };
     let path = Path::parse(target)?;
+    // this machine's label in the target's fleet
+    let me_machine = path.member().and_then(|id| nimitz_core::relay::here(&ctx.env, id));
+    if let Some(label) = at.filter(|m| Some(*m) != me_machine.as_deref()) {
+        let Some(id) = path.member().cloned() else { return Err(format!("signal {target}@{label}: one member per signal to another machine")) };
+        return signal_elsewhere(ctx, &id, Some(label), me_machine.as_deref());
+    }
     if path == Path::Under(None) {
         return Err(format!("signal {target}: a signal starts a turn in every member it reaches; name one fleet's (F/...) or squadron's (F/SQ/...) members, or one member"));
     }
@@ -635,6 +646,14 @@ pub fn signal(ctx: &Ctx) -> Result<i32, String> {
     let (mut deliveries, mut down) = (vec![], vec![]);
     for id in &ids {
         let Some(via) = member(&snap, id) else { continue };
+        // one member named exactly, not live here, that runs on another machine
+        if !live(via) && at.is_none() && path.member().is_some() {
+            if let Some(m) = me_machine.as_deref() {
+                if nimitz_core::relay::target_machine(&ctx.env, id, None).is_ok_and(|l| l != m) {
+                    return signal_elsewhere(ctx, id, None, me_machine.as_deref());
+                }
+            }
+        }
         if !live(via) {
             match path.member() {
                 Some(_) => plan.refusals.push(refusal("session.none", format!("{id} is not live; a signal never wakes it"), Some(format!("nimitz start {id}")), Some(id.clone()))),
@@ -660,6 +679,64 @@ pub fn signal(ctx: &Ctx) -> Result<i32, String> {
     match ctx.gate(&plan) {
         out::Go::Exit(code) => Ok(code),
         out::Go::Run => Ok(deliveries.iter().map(|d| deliver(ctx, mux.as_ref(), d, &typed, voice)).max().unwrap_or(0)),
+    }
+}
+
+/// `nimitz signal F/SQ/SHIP@label <text>` (or a member live on no machine but
+/// one other): over the tailnet to that machine's Admiralty, which checks
+/// the sending machine and fleet.toml and puts it into the member's inbox
+/// there (`nimitz_core::relay`). Only a member sends one: the receiver
+/// trusts the sender this machine verified. Unreachable now: queued here,
+/// tried again by this machine's Admiralty, its sender told the outcome.
+fn signal_elsewhere(ctx: &Ctx, id: &Id, at: Option<&str>, me: Option<&str>) -> Result<i32, String> {
+    let mut plan = Plan { summary: format!("signal {id}{}", at.map(|a| format!("@{a}")).unwrap_or_default()), ..Default::default() };
+    if ctx.args.flag("--type") {
+        return Err(format!("signal {id}: --type reaches a pane on this machine only; a member on another machine gets the signal in its inbox (drop --type)"));
+    }
+    let Some(me) = me else {
+        plan.refusals.push(refusal("relay.machine", format!("this machine is none of fleet {}'s [machines] (fleet.toml, by its hostname): a signal to another machine names where it comes from", id.fleet()), None, None));
+        return Ok(finish_plan(ctx, &plan));
+    };
+    let Some(from) = ses::verified(&ctx.caller).cloned() else {
+        plan.refusals.push(refusal("relay.sender", format!("a signal to {id} on another machine must come from a fleet member (its labels, verified here); this caller is none"), Some(format!("ask a member to send it: nimitz signal {id}@<label> <text>")), Some(id.clone())));
+        return Ok(finish_plan(ctx, &plan));
+    };
+    let label = match nimitz_core::relay::target_machine(&ctx.env, id, at) {
+        Ok(l) => l,
+        Err(e) => {
+            plan.refusals.push(refusal("relay.target", e, None, Some(id.clone())));
+            return Ok(finish_plan(ctx, &plan));
+        }
+    };
+    let text = signal_text(ctx)?;
+    plan.steps.push(Step { id: Some(id.clone()), cmd: vec!["relay".into(), format!("{id}@{label}"), text.clone()], cwd: None, why: format!("post it over the tailnet to {label}'s Admiralty, which checks this machine and fleet.toml and puts it into {id}'s inbox there; unreachable, it waits here and is tried again") });
+    match ctx.gate(&plan) {
+        out::Go::Exit(code) => Ok(code),
+        out::Go::Run => {
+            // the sender's machine as its own fleet names it (the receiver checks that fleet)
+            let from_machine = nimitz_core::relay::here(&ctx.env, &from).unwrap_or_else(|| me.to_string());
+            let e = nimitz_core::relay::new_envelope(&from_machine, &from, id, &label, &text)?;
+            Ok(match nimitz_core::relay::attempt(&ctx.env, &ctx.vars, &e) {
+                nimitz_core::relay::Outcome::Delivered(m) => {
+                    out::ok(&format!("delivered to {id}@{label}: {m}"));
+                    0
+                }
+                nimitz_core::relay::Outcome::Refused(why) => {
+                    out::error(&format!("{label} refused the signal to {id}: {why}; nothing was delivered"));
+                    1
+                }
+                nimitz_core::relay::Outcome::Unreachable(why) => match nimitz_core::relay::queue(&ctx.env, &e, &why) {
+                    Ok(_) => {
+                        out::ok(&format!("queued for {id}@{label} ({why}): this machine's Admiralty tries it again every 30 s for a day, and {from} is told when it is delivered"));
+                        0
+                    }
+                    Err(err) => {
+                        out::error(&format!("{label} is unreachable ({why}), and the signal could not be queued: {err}"));
+                        1
+                    }
+                },
+            })
+        }
     }
 }
 

@@ -502,6 +502,54 @@ fn admiralty_web_check(ctx: &Ctx, r: &mut Report) {
     }
 }
 
+/// Signals between machines (`nimitz_core::relay`): the Tailscale CLI, this
+/// machine's tailnet address, whether this machine's Admiralty listens there,
+/// on macOS whether the application firewall lets it, and envelopes still
+/// waiting for another machine.
+fn relay_check(ctx: &Ctx, r: &mut Report) {
+    use nimitz_core::relay;
+    let waiting: Vec<relay::Queued> = relay::outbox(&ctx.env).into_iter().filter(|q| q.state == "queued").collect();
+    let old = waiting.iter().filter(|q| nimitz_core::evidence::now() - q.envelope.sent_at > 3600.0).count();
+    if old > 0 {
+        let q = &waiting[0];
+        r.warn(&format!("signals to other machines: {} waiting, {old} for over an hour (first: {}@{}, {})", waiting.len(), q.envelope.to, q.envelope.to_machine, q.note.as_deref().unwrap_or("not reached")), Some("is that machine awake, on the tailnet and running its Admiralty? this machine's Admiralty tries again every 30 s, for a day"));
+    } else if !waiting.is_empty() {
+        r.info(&format!("signals to other machines: {} waiting (tried again every 30 s)", waiting.len()), None);
+    }
+    let Some(cli) = relay::tailscale_cli(&ctx.vars) else {
+        r.info("signals to other machines: no Tailscale CLI here (PATH, the macOS app, the Windows install), so none are sent or taken in", None);
+        return;
+    };
+    let ip = match relay::self_ip(&cli) {
+        Ok(ip) => ip,
+        Err(e) => {
+            r.warn(&format!("signals to other machines: Tailscale is not up here ({e})"), Some("start Tailscale; the Admiralty web page listens on its address when it starts"));
+            return;
+        }
+    };
+    let port = relay::port(&ctx.vars);
+    let at = format!("{ip}:{port}");
+    let listens = at.parse::<std::net::SocketAddr>().ok().is_some_and(|sa| std::net::TcpStream::connect_timeout(&sa, std::time::Duration::from_secs(1)).is_ok());
+    if listens {
+        r.ok(&format!("signals from other machines: this machine's Admiralty takes them in at {at}"));
+    } else {
+        r.warn(&format!("signals from other machines: nothing listens at {at}"), Some("restart the Admiralty web page (an older admiralty has no relay): stop it, and the next nimitz command starts it"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let fw = "/usr/libexec/ApplicationFirewall/socketfilterfw";
+        let ask = |args: &[&str]| std::process::Command::new(fw).args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase());
+        if ask(&["--getglobalstate"]).is_some_and(|s| s.contains("enabled")) {
+            let admiralty = nimitz_core::env::which("admiralty").unwrap_or_else(|| "admiralty".into());
+            if ask(&["--getblockall"]).is_some_and(|s| s.contains("enabled")) {
+                r.warn("signals from other machines: the macOS firewall blocks all incoming connections", Some("System Settings > Network > Firewall > Options: turn off \"Block all incoming connections\""));
+            } else if ask(&["--getappblocked", &admiralty]).is_some_and(|s| s.contains("blocked") && !s.contains("permitted")) {
+                r.warn(&format!("signals from other machines: the macOS firewall blocks {admiralty}"), Some(&format!("sudo {fw} --unblockapp {admiralty}")));
+            }
+        }
+    }
+}
+
 fn herdr_plugin_check(ctx: &Ctx, r: &mut Report) {
     let Some(bin) = nimitz_mux::resolve_herdr_bin(&ctx.vars) else { return };
     let version = env!("CARGO_PKG_VERSION");
@@ -757,6 +805,7 @@ fn doctor_report(ctx: &Ctx, fix: bool) -> i32 {
     // Admiralty's Herdr plugin (#1): not linked, the overlay key does nothing
     herdr_plugin_check(ctx, &mut r);
     admiralty_web_check(ctx, &mut r);
+    relay_check(ctx, &mut r);
 
     // Hooks: the plugin, or nimitz hook commands in the user settings.
     let settings = read_json(&settings_path(ctx)).unwrap_or(json!({}));

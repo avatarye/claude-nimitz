@@ -58,6 +58,10 @@ pub const USAGES: &[Usage] = &[
             "Yours (a plain terminal): typed into the member's tab (opened first when it has none), your own input. --inbox, a member's signal, or one from a Claude Code session or with --from: posted to its inbox as a request that names the sender. Their --type: typed into the tab, led by [nimitz signal from <who>], with the same pane checks, never into one waiting on the user.",
         ),
         (
+            "signal <F/SQ/SHIP>@<machine> <text>",
+            "A member on another machine of its fleet (fleet.toml's label), from a member only: over the tailnet to that machine's Admiralty, which checks the sending machine (tailscale whois) and that fleet.toml lets the sender run there, then posts it to the inbox. Unreachable: queued here and tried again every 30 s for a day; the sender is told when it ends. Without @: a member not live here that runs on one other machine goes there.",
+        ),
+        (
             "signal session:<short-or-name> <text> [--from <label>]",
             "Any live local Claude Code session, member or not, by its inbox (never typed); Claude Code may hold or refuse it.",
         ),

@@ -4287,3 +4287,129 @@ fn turning_the_admiralty_web_page_off_starts_nothing_and_stops_the_running_one()
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(!std::fs::read_to_string(&log).unwrap_or_default().contains("args:"));
 }
+
+// ------------------------------------------------------------------ signals between machines
+
+/// Fleet MAIN gets a second machine, `peer` (tailnet node peer-host), where
+/// CLEAN may run too; and a Tailscale CLI stand-in whose `whois` names
+/// `$FAKE_TS_WHO`.
+#[cfg(unix)]
+fn two_machines(sb: &Sb) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let fleet = sb.base.join("nimitz").join("main").join("fleet.toml");
+    let t = std::fs::read_to_string(&fleet).unwrap();
+    std::fs::write(&fleet, t.replacen("[admiral]", "[machines.peer]\nhostname = \"peer-host\"\nos = \"linux\"\n\n[admiral]", 1)).unwrap();
+    let sq = sb.base.join("nimitz").join("main").join("squadrons").join("argos").join("squadron.toml");
+    let t = std::fs::read_to_string(&sq).unwrap();
+    let clean = t.find("name = \"CLEAN\"").unwrap();
+    let dirs = clean + t[clean..].find("[ships.dirs]\n").unwrap() + "[ships.dirs]\n".len();
+    std::fs::write(&sq, format!("{}peer = \"managed\"\n{}", &t[..dirs], &t[dirs..])).unwrap();
+    let ts = sb.base.join("fake-tailscale");
+    std::fs::write(
+        &ts,
+        "#!/bin/sh\ncase \"$1\" in\n  whois) echo \"{\\\"Node\\\":{\\\"Name\\\":\\\"$FAKE_TS_WHO.tn.ts.net.\\\"}}\";;\n  ip) echo 127.0.0.1;;\n  status) echo '{\"Self\":{\"HostName\":\"sandbox-host\",\"DNSName\":\"sandbox-host.tn.ts.net.\",\"TailscaleIPs\":[\"127.0.0.1\"],\"Online\":true},\"Peer\":{}}';;\n  *) exit 1;;\nesac\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&ts, std::fs::Permissions::from_mode(0o755)).unwrap();
+    ts.to_string_lossy().into_owned()
+}
+
+/// One HTTP exchange on a free port: the request's body comes back on the
+/// channel, and the answer is `code` with `body`.
+fn fake_relay(code: u16, body: &'static str) -> (u16, std::sync::mpsc::Receiver<String>) {
+    use std::io::Read;
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let (mut s, _) = l.accept().unwrap();
+        let mut buf = vec![];
+        let mut chunk = [0u8; 4096];
+        loop {
+            let n = s.read(&mut chunk).unwrap();
+            buf.extend_from_slice(&chunk[..n]);
+            let text = String::from_utf8_lossy(&buf).into_owned();
+            if let Some((head, rest)) = text.split_once("\r\n\r\n") {
+                let len: usize = head.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap())).unwrap_or(0);
+                if rest.len() >= len || n == 0 {
+                    let _ = tx.send(rest.to_string());
+                    break;
+                }
+            }
+        }
+        let _ = s.write_all(format!("HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
+    });
+    (port, rx)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_member_signals_a_member_on_another_machine_over_the_tailnet() {
+    let sb = Sb::new(false);
+    two_machines(&sb);
+    let clean = [("NIMITZ_ID", "MAIN/ARGOS/CLEAN"), ("NIMITZ_ROLE", "ship")];
+    let with = |addr: &str| -> Vec<(&str, String)> { clean.iter().map(|(k, v)| (*k, v.to_string())).chain([("NIMITZ_RELAY_ADDR", addr.to_string())]).collect() };
+    let run = |args: &[&str], addr: &str| {
+        let ex = with(addr);
+        let ex: Vec<(&str, &str)> = ex.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        raw(&sb.vars, args, &ex, None)
+    };
+    // delivered: the envelope names the verified sender and both machines
+    let (port, rx) = fake_relay(200, r#"{"ok":true,"message":"posted to MAIN/ARGOS's inbox on peer"}"#);
+    let r = run(&["signal", "MAIN/ARGOS@peer", "hi there", "--yes"], &format!("127.0.0.1:{port}"));
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(r.out.contains("delivered to MAIN/ARGOS@peer"), "{}", r.out);
+    let e: Value = serde_json::from_str(&rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap()).unwrap();
+    assert_eq!((e["from"].as_str(), e["from_machine"].as_str(), e["to"].as_str(), e["to_machine"].as_str(), e["text"].as_str()), (Some("MAIN/ARGOS/CLEAN"), Some("sandbox"), Some("MAIN/ARGOS"), Some("peer"), Some("hi there")), "{e}");
+    // refused by the receiver: final, nothing queued
+    let (port, _rx) = fake_relay(403, r#"{"ok":false,"error":"fleet.toml does not let it run there"}"#);
+    let r = run(&["signal", "MAIN/ARGOS@peer", "no", "--yes"], &format!("127.0.0.1:{port}"));
+    assert!(r.code == 1 && r.out.contains("peer refused the signal") && r.out.contains("does not let"), "{}", r.out);
+    // unreachable: queued here, tried again later
+    let r = run(&["signal", "MAIN/ARGOS@peer", "later", "--yes"], "127.0.0.1:1");
+    assert!(r.code == 0 && r.out.contains("queued for MAIN/ARGOS@peer"), "{}", r.out);
+    let out = sb.base.join("state").join("relay").join("out");
+    assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1, "one envelope waits");
+    assert!(sb.run(&["doctor"]).out.contains("signals to other machines: 1 waiting"));
+    // only a member sends one; a machine the fleet does not have is refused
+    let r = sb.run(&["signal", "MAIN/ARGOS@peer", "from the terminal", "--yes"]);
+    assert!(r.code != 0 && r.out.contains("relay.sender"), "{}", r.out);
+    let r = run(&["signal", "MAIN/ARGOS@nowhere", "x", "--yes"], "127.0.0.1:1");
+    assert!(r.code != 0 && r.out.contains("relay.target") && r.out.contains("not a machine of fleet MAIN"), "{}", r.out);
+    // DRIFT runs on this machine only: no other machine to go to
+    let r = run(&["signal", "MAIN/ARGOS/DRIFT@peer", "x", "--yes"], "127.0.0.1:1");
+    assert!(r.code != 0 && r.out.contains("does not let MAIN/ARGOS/DRIFT run on peer"), "{}", r.out);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_envelope_is_delivered_only_when_every_link_holds() {
+    let sb = Sb::new(true);
+    let ts = two_machines(&sb);
+    sb.pane_for("MAIN/ARGOS");
+    let rx = sb.inbox_for("MAIN/ARGOS", "2.1.293");
+    let envelope = |id: &str, from: &str, from_machine: &str| serde_json::json!({"id": id, "from_machine": from_machine, "from": from, "to": "MAIN/ARGOS", "to_machine": "sandbox", "text": "the build is pushed", "sent_at": 1.0}).to_string();
+    let recv = |who: &str, body: &str| raw(&sb.vars, &["__relay-in", "100.64.0.9"], &[("NIMITZ_TAILSCALE", &ts), ("FAKE_TS_WHO", who)], Some(body));
+    // every link: CLEAN verified on peer, the connection is peer-host, CLEAN may run on peer
+    let r = recv("peer-host", &envelope("peer-a1", "MAIN/ARGOS/CLEAN", "peer"));
+    assert_eq!(r.code, 0, "{}", r.out);
+    let line: Value = serde_json::from_str(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap().trim()).unwrap();
+    let c = line["message"]["content"].as_str().unwrap();
+    assert!(c.contains("relayed by nimitz from MAIN/ARGOS/CLEAN on machine peer") && c.contains("tailnet node peer-host") && c.contains("The message: the build is pushed") && c.contains("nimitz signal MAIN/ARGOS/CLEAN@peer"), "{c}");
+    // the same envelope again: the first answer, never a second delivery
+    let r = recv("peer-host", &envelope("peer-a1", "MAIN/ARGOS/CLEAN", "peer"));
+    assert_eq!(r.code, 0, "{}", r.out);
+    assert!(rx.recv_timeout(std::time::Duration::from_millis(500)).is_err(), "delivered once");
+    // a node that is no machine of the fleet
+    let r = recv("stranger", &envelope("peer-a2", "MAIN/ARGOS/CLEAN", "peer"));
+    assert!(r.code == 1 && r.out.contains("tailnet node stranger is no machine of fleet MAIN"), "{}", r.out);
+    // the envelope says peer, the connection is this machine's node
+    let r = recv("sandbox-host", &envelope("peer-a3", "MAIN/ARGOS/CLEAN", "peer"));
+    assert!(r.code == 1 && r.out.contains("the connection is from sandbox"), "{}", r.out);
+    // DRIFT may not run on peer
+    let r = recv("peer-host", &envelope("peer-a4", "MAIN/ARGOS/DRIFT", "peer"));
+    assert!(r.code == 1 && r.out.contains("does not let MAIN/ARGOS/DRIFT run on peer"), "{}", r.out);
+    assert!(rx.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "nothing refused was delivered");
+    let log = std::fs::read_to_string(sb.base.join("state").join("relay").join("in.log")).unwrap();
+    assert_eq!(log.lines().filter(|l| l.contains("refused")).count(), 3, "{log}");
+}

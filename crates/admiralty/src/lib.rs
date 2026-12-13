@@ -16,6 +16,7 @@ pub mod forms;
 pub mod frames;
 pub mod herdr_plugin;
 pub mod mouse;
+pub mod relay_server;
 pub mod render;
 pub mod run;
 pub mod theme;

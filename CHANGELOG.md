@@ -2,7 +2,25 @@
 
 ## Unreleased
 
+### Added
+
+- **Signals between machines** (`docs/design/cross-machine-signal.md`).
+  `nimitz signal F/SQ/SHIP@<machine> <text>` reaches a member on another
+  machine of its fleet: nimitz posts it over the tailnet to that machine's
+  Admiralty, which listens on its Tailscale address (port 7692) for that
+  alone. The receiver delivers it only when every link holds: the sender is
+  a member verified on its own machine, `tailscale whois` names the sending
+  machine, and fleet.toml lets the sender run there; anything else is
+  refused and logged. Unreachable, the signal waits in the sender's state
+  and is tried again every 30 s for a day. `nimitz doctor` checks the
+  Tailscale CLI, the listener, the macOS firewall and waiting signals.
+  Rules v14 tell members how to use it.
+
 ### Fixed
+
+- **Tests never find this machine's own Herdr.** Sandboxes and the
+  multiplexer tests set `NIMITZ_HERDR_INSTALL_DIRS` empty, so a Herdr
+  installed in `/opt/homebrew/bin` no longer fails three tests.
 
 - **The Admiralty web page's discovery file is this machine's.** It moved
   from `$NIMITZ_HOME/admiralty-web.json` to `$NIMITZ_STATE/admiralty-web.json`:

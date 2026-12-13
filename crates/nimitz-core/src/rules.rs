@@ -25,7 +25,7 @@ use std::path::PathBuf;
 
 /// Bump when the rules text changes in a way members must pick up, and add
 /// the version's entry to `CHANGELOG`.
-pub const VERSION: u32 = 13;
+pub const VERSION: u32 = 14;
 
 /// What changed in each rules version, oldest first (one entry per version;
 /// a member on v{N} gets the entries after N with the new text).
@@ -113,6 +113,12 @@ pub const CHANGELOG: &[(u32, &str)] = &[
          its needs-you marked `pane_local`) stays in that pane: leads don't relay it, report it as needs-you or answer it, \
          and may say once that it waits there; this wins over a fleet rule that passes every needs-you on; \
          nimitz relays a ship's question to its commodore only when the ship has no pane",
+    ),
+    (
+        14,
+        "a member messages a member on another machine with `nimitz signal <path>@<machine> <text>` (fleet.toml's label for it): \
+         over the tailnet to that machine's Admiralty, queued and retried when it is unreachable; it arrives in the inbox as a request \
+         from nimitz that names the sender and its machine, answered the same way",
     ),
 ];
 
