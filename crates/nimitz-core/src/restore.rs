@@ -1076,7 +1076,9 @@ fn plan_member(ctx: &Ctx, m: &Member, rep: &mut FleetReport, rp: &mut RestorePla
             let mut extra = vec![];
             let found_tab = if opts.jobs_only { TabMatch::Missing } else { ctx.find_tab(m, &cmd, &mut extra) };
             rp.plan.warnings.extend(extra);
-            let needs_relabel = crate::sessions::session_issues(env, m).iter().any(|i| matches!(i.code.as_str(), "name.drift" | "labels.missing"));
+            // (a `failed` row is never woken by an attach: the wake below
+            // removes it and resumes its conversation, row 8a)
+            let needs_relabel = s.state.as_deref() == Some("failed") || crate::sessions::session_issues(env, m).iter().any(|i| matches!(i.code.as_str(), "name.drift" | "labels.missing"));
             match found_tab {
                 // a pane runs its attach already, so Claude Code wakes it there,
                 // unchecked: where the machine checks providers, that is no

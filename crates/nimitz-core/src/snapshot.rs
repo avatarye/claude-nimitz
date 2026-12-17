@@ -752,10 +752,16 @@ fn same_dir(a: &str, b: &str) -> bool {
 /// names the job (or a line an older nimitz wrote). A SessionEnd from a pid
 /// that never sent a SessionStart (a refused `-p --resume`) does not count,
 /// nor does a process with no job on the conversation (M21, `held`). A
-/// `failed` row is stopped: it never ran, or ended while the daemon was off
-/// (relaunch table row 8).
+/// `failed` row is stopped: it never ran (relaunch table row 8); with its
+/// transcript kept it ended while the daemon was off, and is parked (row 8a).
 pub(crate) fn parked_or_stopped(env: &Env, p: &SessionRow, events: &[Event]) -> (Status, String) {
     if p.state.as_deref() == Some("failed") {
+        // its conversation's transcript kept: the job ended while the daemon
+        // was off (a reboot), as a power cut parks a job; a start or a
+        // muster resumes it (row 8a). None: it never ran (row 8)
+        if crate::evidence::transcript(env, &mut crate::evidence::FileCache::default(), Some(&p.cwd), &p.session_id).is_some() {
+            return (Status::Parked, "parked: state failed with its transcript kept (it ended while the daemon was off, as in a reboot); a start resumes it".into());
+        }
         return (Status::Stopped, "state failed: it never ran, or ended while the daemon was off".into());
     }
     // the job's own starts: lines that name the job; a line an older nimitz

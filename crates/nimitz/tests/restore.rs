@@ -1575,10 +1575,30 @@ fn r28_a_ship_stopped_on_purpose_after_the_last_write_is_left_alone() {
     let r = sb.ok(&["muster", "MAIN/...", "--yes"]);
     assert!(r.contains("stopped on purpose") && r.contains("SessionEnd") && r.contains("nimitz start MAIN/ARGOS/CLEAN"), "{r}");
     assert!(!sb.live("MAIN/ARGOS/CLEAN"));
-    assert!(r.contains("2 stopped on purpose"), "CLEAN and FAILED:\n{r}");
+    // FAILED kept its transcript: parked, not stopped on purpose (row 8a, r28d)
+    assert!(r.contains("1 stopped on purpose"), "CLEAN only:\n{r}");
     // --all is the explicit "everything" switch
     sb.ok(&["muster", "MAIN/...", "--parked", "--yes"]);
     assert!(sb.live("MAIN/ARGOS/CLEAN"));
+}
+
+/// A job row Claude Code marked `failed` while the daemon was off (a reboot)
+/// with its transcript kept is parked: muster brings an active-set ship back
+/// on the same conversation (rm the row, resume it with every flag), as
+/// `start` does (relaunch table row 8a).
+#[test]
+fn r28d_a_failed_ship_with_its_transcript_comes_back_on_its_conversation() {
+    let sb = Sb::new(true);
+    lay(&sb);
+    let id = "MAIN/ARGOS/FAILED";
+    let sid = sb.sid(id);
+    assert_eq!(sb.member(id)["status"], "Parked");
+    let job = sb.short(id);
+    sb.write_active(|a| a["members"][id] = json!({"job": job, "session": sid, "status": "idle", "attached": false, "place": null}));
+    let r = sb.ok(&["muster", "MAIN/...", "--yes"]);
+    assert!(r.contains("FAILED") && !r.contains("stopped on purpose (state failed"), "{r}");
+    assert!(sb.live(id), "{r}");
+    assert_eq!(sb.sid(id), sid, "the same conversation:\n{r}");
 }
 
 /// A clean OS shutdown fires SessionEnd (reason `other`) on every live

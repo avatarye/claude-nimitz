@@ -747,7 +747,8 @@ pub fn wake_steps(env: &Env, m: &Member, mode: &str, cwd: &str) -> Result<Vec<St
     // missing, the wake would run with no history (`history.lost`)
     let target = wake_target(env, id, p);
     let recent = p.status_since.is_some_and(|t| crate::evidence::now() - t < CRASH_RECENT_S);
-    let crash_window = !target.relabel && (matches!(p.state.as_deref(), Some("crashed") | Some("working")) || (m.status == Status::Parked && recent));
+    let failed = p.state.as_deref() == Some("failed");
+    let crash_window = !target.relabel && !failed && (matches!(p.state.as_deref(), Some("crashed") | Some("working")) || (m.status == Status::Parked && recent));
     if !crash_window && crate::evidence::transcript(env, &mut crate::evidence::FileCache::default(), Some(cwd), &target.session).is_none() {
         return Err(issue(
             "history.lost",
@@ -756,6 +757,16 @@ pub fn wake_steps(env: &Env, m: &Member, mode: &str, cwd: &str) -> Result<Vec<St
             Some(format!("nimitz start {id} --fresh  # a cold launch; the lineage starts a new entry")),
             Some(id.clone()),
         ));
+    }
+    // a `failed` row with its transcript (row 8a): Claude Code does not wake
+    // a failed job natively; the row goes and the conversation is resumed
+    // with every flag (same id and history)
+    if failed {
+        let mut v = relabel_to(env, id, mode, p, cwd, &target.session);
+        if let Some(s) = v.last_mut() {
+            s.why = format!("its row ended `failed` but its conversation {} kept its transcript: resume it with every flag, same id and history, new row", &target.session[..target.session.len().min(8)]);
+        }
+        return Ok(v);
     }
     let step = |cmd: Vec<String>, why: &str| Step { id: Some(id.clone()), cmd, cwd: Some(cwd.to_string()), why: why.into() };
     let needs_relabel = session_issues(env, m).iter().any(|i| matches!(i.code.as_str(), "name.drift" | "labels.missing"));
@@ -2731,6 +2742,10 @@ pub fn in_crash_window(env: &Env, r: &crate::evidence::SessionRow, events: &[cra
     }
     if matches!(r.state.as_deref(), Some("crashed") | Some("working")) {
         return true;
+    }
+    // a `failed` row is never the daemon's to restart (row 8a parks one)
+    if r.state.as_deref() == Some("failed") {
+        return false;
     }
     let recent = r.status_since.is_some_and(|t| crate::evidence::now() - t < CRASH_RECENT_S);
     recent && crate::snapshot::parked_or_stopped(env, r, events).0 == Status::Parked

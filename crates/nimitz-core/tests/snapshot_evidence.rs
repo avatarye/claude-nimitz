@@ -338,11 +338,20 @@ fn status_shell_is_busy_and_every_job_state_reads() {
     for state in STATES {
         w.patch(&w.job_file(&short), |v| v["state"] = json!(state));
         let m = w.ship(&w.snap(), "STOPPED");
-        // nobody stopped it (no SessionEnd): parked, except `failed` (row 8)
-        let want = if state == "failed" { Status::Stopped } else { Status::Parked };
-        assert_eq!(m.status, want, "no pid, state {state}: {:?}", m.reasons);
+        // nobody stopped it (no SessionEnd): parked; `failed` too, as its
+        // transcript is kept (row 8a)
+        assert_eq!(m.status, Status::Parked, "no pid, state {state}: {:?}", m.reasons);
         assert!(m.reasons[0].contains(&format!("state {state}")), "{:?}", m.reasons);
     }
+    // `failed` with no transcript: it never ran, stopped (row 8)
+    w.patch(&w.job_file(&short), |v| v["state"] = json!("failed"));
+    let sid = stopped.session.as_ref().unwrap().session_id.clone();
+    let log = nimitz_core::evidence::transcript(&w.env, &mut nimitz_core::evidence::FileCache::default(), None, &sid).expect("its transcript");
+    let kept = std::fs::read(&log).unwrap();
+    std::fs::remove_file(&log).unwrap();
+    let m = w.ship(&w.snap(), "STOPPED");
+    assert_eq!(m.status, Status::Stopped, "{:?}", m.reasons);
+    std::fs::write(&log, kept).unwrap();
     // a state from a newer Claude Code degrades the same way: a word, never an error
     w.patch(&w.job_file(&short), |v| v["state"] = json!("hibernating"));
     let m = w.ship(&w.snap(), "STOPPED");

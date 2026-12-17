@@ -11,7 +11,8 @@
   when the conversation's transcript is on disk, `start` removes the failed
   row and resumes that conversation with every flag: same id, same history.
   A `failed` row with no transcript (a job that never ran) still needs
-  `--force`.
+  `--force`. Such a ship reads parked, not stopped, so `nimitz muster` after
+  a reboot brings an active ship back the same way.
 
 ## 0.7.29 (2026-12-13)
 

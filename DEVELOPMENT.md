@@ -555,6 +555,7 @@ Status, from `snapshot::build_member`:
 | Live, `busy` or `shell` | `Busy` |
 | Live, job row `needs` not an idle hint | `NeedsYou` |
 | Live, `idle` | `Idle` |
+| Job row, no pid, state `failed`, its transcript kept | `Parked` (wake: `relabel_to`, never an attach or the crash window) |
 | Job row, no pid, state `failed` | `Stopped` |
 | Job row, no pid, last own event a `SessionEnd` from a pid with its own SessionStart | `Stopped` |
 | Job row, no pid, otherwise | `Parked` |
