@@ -595,7 +595,18 @@ fn start_member(env: &Env, plan: &mut Plan, snap: &Snapshot, id: &Id, opts: Star
     let lineage_broken = m.issues.iter().any(|i| i.code == "lineage.broken");
     let history_lost = m.issues.iter().any(|i| i.code == "history.lost");
     match &m.session {
-        // row `failed` or broken lineage: cold launch only with --force (row 8)
+        // row `failed` whose conversation kept its transcript: resume it
+        // (row 8a: the daemon was off when the job ended, as in a reboot)
+        Some(p) if p.state.as_deref() == Some("failed") && !lineage_broken && !force && failed_kept(env, id, p, &cwd).is_some() => {
+            let sid = failed_kept(env, id, p, &cwd).unwrap_or_default();
+            let mut v = relabel_to(env, id, &mode, p, &cwd, &sid);
+            if let Some(s) = v.last_mut() {
+                s.why = format!("its row ended `failed` but its conversation {} kept its transcript: resume it with every flag, same id and history, new row", &sid[..sid.len().min(8)]);
+            }
+            plan.steps.extend(v);
+        }
+        // row `failed` with no transcript, or broken lineage: cold launch only
+        // with --force (row 8)
         Some(p) if p.state.as_deref() == Some("failed") || lineage_broken => {
             if !force {
                 refuse(
@@ -693,6 +704,14 @@ fn start_member(env: &Env, plan: &mut Plan, snap: &Snapshot, id: &Id, opts: Star
             plan.steps.push(step(id, crate::claude::rm(env, short), "drop a stale copy row"));
         }
     }
+}
+
+/// The conversation a `failed` row of `id` would resume (`wake_target`), when
+/// its transcript is on disk: the job ended while the daemon was off (a
+/// reboot) and its history is intact (row 8a). None: it never ran (row 8).
+fn failed_kept(env: &Env, id: &Id, p: &SessionInfo, cwd: &str) -> Option<String> {
+    let target = wake_target(env, id, p);
+    crate::evidence::transcript(env, &mut crate::evidence::FileCache::default(), Some(cwd), &target.session).map(|_| target.session)
 }
 
 /// The steps that wake a stopped or parked member by its exact id (plan-v4

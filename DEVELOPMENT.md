@@ -517,6 +517,7 @@ Then by row:
 
 | State | Action |
 | --- | --- |
+| Row `failed`, transcript of its `wake_target` on disk, no `--force` | `relabel_to`: rm the row, `relaunch_bg` of that conversation |
 | Row `failed` | Refuse `lineage.broken` unless `--force`; forced: cold launch, then rm the row |
 | Row stopped or parked | `wake_steps` |
 | No row, `history.lost` or `lineage.broken` | Refuse unless `--force` |

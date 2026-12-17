@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.30 (unreleased)
+
+### Fixed
+
+- **A ship whose job row ended `failed` while its transcript survived comes
+  back on its own conversation.** After a reboot, Claude Code can mark a
+  stopped job `failed`; `nimitz start` refused it (`lineage.broken`) and
+  offered only `--force`, a cold launch that drops the conversation. Now,
+  when the conversation's transcript is on disk, `start` removes the failed
+  row and resumes that conversation with every flag: same id, same history.
+  A `failed` row with no transcript (a job that never ran) still needs
+  `--force`.
+
 ## 0.7.29 (2026-12-13)
 
 Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit, end-to-end, hooks, formats).
