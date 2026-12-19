@@ -4,7 +4,7 @@
 
 ### Changed
 
-- **The Admiralty page marks an open Herdr pane with a glowing rim around
+- **The Admiralty page marks an open Herdr pane with a golden glowing rim around
   the member's badge.** It replaces the dot left of the row.
 
 ### Fixed
