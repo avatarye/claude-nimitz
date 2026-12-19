@@ -188,10 +188,6 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .rk-commodore>.node-in>.card,.rk-fleet>.node-in>.kids>.rk-admiral>.node-in>.card{margin-top:var(--s12,12px)}
 .tree>.node.nextfleet{margin-top:var(--s18,18px)}
 .tree>.node:first-child>.node-in>.card{margin-top:0}
-/* a Herdr pane open for this member: a glowing rim around its badge (the pane a jump goes to) */
-.node.hp>.node-in>.card .bdg::after{content:'';position:absolute;inset:-1px;border-radius:50%;pointer-events:none;
-  box-shadow:0 0 0 1px rgba(232,196,96,.55),0 0 6px 2px rgba(232,196,96,.6),0 0 12px 4px rgba(232,196,96,.25)}
-.node.hp[data-mode=stub]>.node-in>.card .bdg::after{box-shadow:0 0 0 .5px rgba(232,196,96,.5),0 0 4px 1.5px rgba(232,196,96,.55),0 0 8px 2px rgba(232,196,96,.2)}
 
 /* ---------- a member row: one capsule; its background is its status ---------- */
 .row{position:relative;display:flex;align-items:center;gap:var(--s8,8px);height:var(--live-h);padding:0 var(--s3,3px);border-radius:calc(var(--live-h) / 2);
@@ -584,6 +580,11 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .confirm .cmd{margin:0 0 8px}
 .confirm div{display:flex;gap:6px;justify-content:flex-end}
 
+/* ---------- a Herdr pane open for a member: a gold glow around its badge, in a layer above the list (no row clips it)
+   and under the keyboard ring (see placeGlows) ---------- */
+.glowbox{position:absolute;z-index:3;pointer-events:none;overflow:hidden}
+.glow{position:absolute;border-radius:50%;box-shadow:0 0 0 1px rgba(232,196,96,.55),0 0 6px 2px rgba(232,196,96,.6),0 0 12px 4px rgba(232,196,96,.25)}
+.glow.sm{box-shadow:0 0 0 .5px rgba(232,196,96,.5),0 0 4px 1.5px rgba(232,196,96,.55),0 0 8px 2px rgba(232,196,96,.2)}
 /* ---------- the keyboard cursor: one ring above the list, placed from the cursor row's box (see placeRing) ---------- */
 .kringbox{position:absolute;z-index:4;pointer-events:none;overflow:hidden}
 .kring{position:absolute;box-sizing:border-box;border:2px solid var(--brand);box-shadow:0 0 6px rgba(102,217,239,.35);pointer-events:none;display:none}
@@ -743,6 +744,7 @@ body.still .node[data-st=needs]>.node-in>.card>.row::before{opacity:1}
    </footer>
 
    <div class="ghosts" id="ghosts" aria-hidden="true"></div>
+   <div class="glowbox" id="glowbox" aria-hidden="true"></div>
    <div class="kringbox" id="kringbox" aria-hidden="true"><div class="kring" id="kring"></div></div>
    <div class="scrim" id="scrim"></div>
    <div class="pop" id="pop" role="listbox" aria-label="Fleets"></div>
@@ -1090,7 +1092,7 @@ function sync(n){
   q.age.hidden=!d.age;$('.rg',q.age).style.setProperty('--p',Math.min(100,Math.max(6,mins(d.age)/60*100)));$('.av',q.age).textContent=d.age;q.age.title='Run time: '+st[1]+' for '+d.age+' (the dial is one hour)';
   q.pane.title='Details of '+d.name;q.pane.setAttribute('aria-label',q.pane.title);
   q.card.classList.toggle('dead',!isLive(d));
-  n.el.classList.toggle('hp',!!d.pane&&d.pane!=='none');
+  if(n.el.classList.contains('hp')!==(!!d.pane&&d.pane!=='none')){n.el.classList.toggle('hp');ringBusy(60);}
   /* what it said heads the open panel; a stowaway's folder and fix instead */
   if(d.rank==='stow')q.said.innerHTML=`<span class="saidk">folder</span>${esc((d.unassigned?'in no fleet’s folders: ':'')+(d.folder||''))}`+(d.fix?` <span class="fix">${esc(d.fix)}</span>`:'');
   else q.said.innerHTML=d.topic?`<span class="saidk">said</span>${d.topic}`:'';
@@ -1732,9 +1734,26 @@ function ringTarget(){
   const q=n.q.row.getBoundingClientRect(),h=q.height/2;   /* the row is a capsule */
   return{q,rad:[h,h,h,h]};
 }
+/* the badge of each member with a Herdr pane, where it shows: inside every folding box above it and the list */
+function placeGlows(ar,br){
+  const gb=$('#glowbox'),body=$('#body');if(!gb)return;
+  gb.style.left=(br.left-ar.left)+'px';gb.style.top=(br.top-ar.top)+'px';gb.style.width=br.width+'px';gb.style.height=br.height+'px';
+  const want=[];
+  for(const b of $$('.node.hp>.node-in>.card .bdg',body)){
+    const q=b.getBoundingClientRect();if(q.width<4||q.height<4)continue;
+    const cy=q.top+q.height/2;let seen=cy>=br.top&&cy<=br.bottom;
+    for(let el=b.closest('.node-in');seen&&el&&body.contains(el);el=el.parentElement&&el.parentElement.closest('.node-in')){const r=el.getBoundingClientRect();if(cy<r.top||cy>r.bottom)seen=false;}
+    if(seen)want.push(q);
+  }
+  while(gb.children.length<want.length)gb.appendChild(Object.assign(document.createElement('div'),{className:'glow'}));
+  while(gb.children.length>want.length)gb.lastChild.remove();
+  want.forEach((q,i)=>{const g=gb.children[i];g.classList.toggle('sm',q.width<18);
+    g.style.left=(q.left-br.left)+'px';g.style.top=(q.top-br.top)+'px';g.style.width=q.width+'px';g.style.height=q.height+'px';});
+}
 function placeRing(){
   const ring=$('#kring'),box=$('#kringbox'),body=$('#body');if(!ring)return;
   const ar=app.getBoundingClientRect(),br=body.getBoundingClientRect();
+  placeGlows(ar,br);
   box.style.left=(br.left-ar.left)+'px';box.style.top=(br.top-ar.top)+'px';box.style.width=br.width+'px';box.style.height=br.height+'px';
   const t=ringTarget();
   const show=!!t&&t.q.height>=4&&t.q.width>=4&&t.q.bottom>=br.top&&t.q.top<=br.bottom;
