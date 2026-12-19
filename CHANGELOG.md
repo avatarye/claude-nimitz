@@ -2,6 +2,12 @@
 
 ## 0.7.30 (unreleased)
 
+### Changed
+
+- **The Admiralty page marks an open Herdr pane with a jump arrow on the
+  member's badge.** A tiny arrow on the badge's upper right replaces the dot
+  left of the row.
+
 ### Fixed
 
 - **A ship whose job row ended `failed` while its transcript survived comes

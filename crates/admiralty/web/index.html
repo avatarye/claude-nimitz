@@ -188,13 +188,11 @@ svg.ic,.ib svg,.btn svg{fill:none}
 .rk-commodore>.node-in>.card,.rk-fleet>.node-in>.kids>.rk-admiral>.node-in>.card{margin-top:var(--s12,12px)}
 .tree>.node.nextfleet{margin-top:var(--s18,18px)}
 .tree>.node:first-child>.node-in>.card{margin-top:0}
-/* a Herdr pane open for this member: a dot in the indent left of its row (on the item: its own .node-in clips),
-   level with the row (the card's top margin, then half the row) */
-.node.hp{position:relative;--hp-mt:var(--s3,3px);--hp-h:var(--live-h)}
-.rk-commodore.hp,.rk-fleet>.node-in>.kids>.rk-admiral.hp{--hp-mt:var(--s12,12px)}
-.tree>.node.hp:first-child{--hp-mt:0px}
-.node.hp[data-mode=stub]{--hp-h:var(--s22,22px)}
-.node.hp::before{content:'';position:absolute;left:-7px;top:calc(var(--hp-mt) + var(--hp-h) / 2 - 2px);width:4px;height:4px;border-radius:50%;background:var(--fg2);pointer-events:none}
+/* a Herdr pane open for this member: a tiny jump arrow on the badge's upper right (the pane a jump goes to) */
+.node.hp>.node-in>.card .bdg::after{content:'';position:absolute;top:-3px;right:-4px;width:11px;height:11px;border-radius:50%;pointer-events:none;
+  background:var(--fg1) center/7px 7px no-repeat;box-shadow:0 0 0 1.5px #1A1B17;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' fill='none' stroke='%231A1B17' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6 6 2M3 2h3v3'/%3E%3C/svg%3E")}
+.node.hp[data-mode=stub]>.node-in>.card .bdg::after{top:-4px;right:-5px;width:8px;height:8px;background-size:5px 5px;box-shadow:0 0 0 1px #1A1B17}
 
 /* ---------- a member row: one capsule; its background is its status ---------- */
 .row{position:relative;display:flex;align-items:center;gap:var(--s8,8px);height:var(--live-h);padding:0 var(--s3,3px);border-radius:calc(var(--live-h) / 2);
