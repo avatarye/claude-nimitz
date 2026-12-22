@@ -12,7 +12,7 @@ Run a whole team of Claude Code sessions the way a navy runs its ships: with
 names, a chain of command, and one screen that shows you everything.
 
 Version 0.7.29, the last release ([CHANGELOG](CHANGELOG.md): read "Upgrading" first). Status: retired; tested with Claude Code 2.1.288 - 2.1.346.
-The `dev` branch carries a few later fixes, listed under 0.7.30 (unreleased) in the CHANGELOG.
+`main` also carries a few later fixes, listed under 0.7.30 (unreleased) in the CHANGELOG; they were never tagged.
 
 Claude Code can leave work running in the background. One or two sessions are
 easy to follow. A dozen are not: which one is stuck on a question, which one
@@ -63,7 +63,7 @@ You talk to the top; the work flows down. A member's name is its path:
 You need Rust (cargo) and Claude Code.
 
 ```sh
-git clone -b dev https://github.com/avatarye/claude-nimitz && cd claude-nimitz
+git clone https://github.com/avatarye/claude-nimitz && cd claude-nimitz
 cargo install --path crates/nimitz       # the command
 cargo install --path crates/admiralty    # the screen
 claude plugin marketplace add "$PWD" && claude plugin install nimitz@claude-nimitz
