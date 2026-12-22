@@ -1,5 +1,9 @@
 # DEVELOPMENT
 
+> **Retired.** claude-nimitz is no longer developed. It is superseded by
+> [Fabrico](https://github.com/avatarye/fabrico) (repo `avatarye/fabrico`).
+> This repository stays as a record of the last state.
+
 For agents and people changing claude-nimitz. It describes version 0.7.18, and
 it was checked against the code at that commit. The [README](README.md) is for
 users; this file is how the system works.
@@ -1440,9 +1444,6 @@ in `actions`, add it to `HELP`, and add a `cli_drift` case if it shows a command
   - Monitor-only doesn't close starting a lead.
   - `e` also edits squadrons and fleets.
   - `cli_drift` doesn't compare every plan.
-- `herdr-plugin/README.md`: names the removed `nimitz restore`; use
-  `nimitz muster F/...`. Its `admiralty-watch` migration line has a typo. Its
-  checklist uses `ctrl+g f`, while Install binds `alt+f`.
 - Skills use `not-started`, `down`, `parked`, while `status --json` gives `NotStarted`
   and `Parked`.
 

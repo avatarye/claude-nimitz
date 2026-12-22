@@ -1,6 +1,6 @@
 # Plan v3: claude-nimitz
 
-Date: 2026-10-04. Status: v3.1 (review answers applied). Replaces `plan-v2.md`.
+Date: 2026-10-04. Status: v3.1 (review answers applied). Replaces `plan-v2.md` (since removed).
 Build contracts: `contracts.md`.
 Related: `cc-control-model.md` (how `nimitz` controls Claude Code sessions),
 `docs/probes/` (the facts, on two builds).

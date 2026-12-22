@@ -160,7 +160,7 @@ the first 2,000 characters only, so it fails the moment the text passes
 
 ## 5. Shorter role rules (v9)
 
-The draft is in `docs/design/rules-v9-draft/`: `common.md`, `leads.md`,
+The draft was in `docs/design/rules-v9-draft/` (removed; v9 shipped, see `crates/nimitz-core/rules/`): `common.md`, `leads.md`,
 `admiral.md`, `commodore.md` and `ship.md`, plus `rules.diff` against today's
 `crates/nimitz-core/rules/`. Sizes are counted as rendered for `HOME`,
 `HAVEN/GALLEY` and `HAVEN/GALLEY/NORTH_DEV`, without the harness:

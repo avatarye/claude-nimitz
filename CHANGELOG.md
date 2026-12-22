@@ -1,5 +1,9 @@
 # Changelog
 
+> **Retired.** claude-nimitz is no longer developed. It is superseded by
+> [Fabrico](https://github.com/avatarye/fabrico) (repo `avatarye/fabrico`).
+> This repository stays as a record of the last state.
+
 ## 0.7.30 (unreleased)
 
 ### Changed

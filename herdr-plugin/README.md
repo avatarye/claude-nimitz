@@ -18,14 +18,14 @@ Install for the switch).
 ## Leads in their tabs
 
 Every fleet member is a Claude Code background job (nimitz 0.4.0). A lead's
-tab (`F.ADMIRAL`, `F.SQ.COMMODORE`; `nimitz restore <F>` or `nimitz open
+tab (`F.ADMIRAL`, `F.SQ.COMMODORE`; `nimitz muster <F>/...` or `nimitz open
 <id>` makes it) runs `claude attach <job>`. Detach with **ctrl-z**: the job
 keeps running and the tab drops back to its shell. Do not type `/exit` inside
 an attach: that opens Claude Code's agent view of the whole machine, not the
 member's end (`nimitz stop <id>` ends a member). `enter` in the watch jumps
 to a lead's tab; `A` attaches a job that has no tab yet; `x R` on a fleet
 band restores the fleet after a Herdr restart, a closed tab or a reboot
-(`nimitz restore <F>`: tabs found by their full label or by the session
+(`nimitz muster <F>/...`: tabs found by their full label or by the session
 they show, attach typed only into a plain shell, jobs resumed by exact id).
 
 ## How it works
@@ -91,7 +91,7 @@ nimitz was built from, when that checkout is still there. Without a checkout,
 
 Linked as `admiralty-watch` before? Unlink that first so two copies never run
 (`herdr plugin unlink admiralty-watch`), link this one, and change the
-keybinding's `command` from `admiralty.toggle` to `admiralty.toggle`.
+keybinding's `command` from `admiralty-watch.toggle` to `admiralty.toggle`.
 
 Then add this to Herdr's `config.toml` (`~/.config/herdr/`; Windows:
 `%APPDATA%\herdr\`). `alt+f` (f for fleet) is a direct
@@ -159,10 +159,10 @@ checks panes and tabs through that server's API. It stops only that server.
 1. Sandbox first: `admiralty sandbox create /tmp/aw-sb`, then
    `d=$(herdr plugin config-dir admiralty); mkdir -p "$d"; echo "--sandbox /tmp/aw-sb" > "$d/args"`.
    Delete that file before step 6.
-2. In any pane, `ctrl+g f`: the watch covers the tab, focused.
-3. `ctrl+g f` again: it closes and you are back in the pane you came from.
+2. In any pane, `alt+f`: the watch covers the tab, focused.
+3. `alt+f` again: it closes and you are back in the pane you came from.
 4. Open it, press `q`: it closes.
-5. Open it in one tab, switch tabs, `ctrl+g f`: it leaves the old tab and opens in
+5. Open it in one tab, switch tabs, `alt+f`: it leaves the old tab and opens in
    this one.
 6. Live: open it, select a lead with a pane icon, `enter`: Herdr switches to that
    lead's workspace and pane and the watch is gone.
