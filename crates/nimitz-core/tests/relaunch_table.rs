@@ -333,8 +333,12 @@ fn row7_cold_launch_refuses_a_ship_with_no_prompt() {
 #[test]
 fn row8_failed_row_needs_force_then_cold_launches() {
     let w = world();
-    let snap = w.snap();
     let id = w.ship("FAILED");
+    // it never ran (probe 2a): no transcript, so no history to resume (row 8a)
+    let sid = w.member(&w.snap(), &id).session.expect("a failed row").session_id;
+    let log = evidence::transcript(&w.env, &mut evidence::FileCache::default(), None, &sid).expect("the sandbox's transcript");
+    std::fs::remove_file(log).unwrap();
+    let snap = w.snap();
     let plan = w.start(&snap, &id, false);
     let i = plan.refusals.iter().find(|i| i.code == "lineage.broken").expect("lineage.broken");
     assert!(i.fix.as_deref().unwrap_or("").contains("--force"));
@@ -353,6 +357,30 @@ fn row8_failed_row_needs_force_then_cold_launches() {
     assert!(m.session.as_ref().unwrap().pid.is_some());
     assert!(m.extra_rows.is_empty(), "{:?}", m.extra_rows);
     assert!(!has(&sessions::session_issues(&w.env, &m), "copy.rows"), "{:?}", codes(&sessions::session_issues(&w.env, &m)));
+}
+
+/// Row 8a: a `failed` row whose conversation kept its transcript (the daemon
+/// was off when the job ended: a reboot) is resumed with no --force: rm the
+/// row, then `--resume <id>` with every flag; same id, same history.
+#[test]
+fn row8a_failed_row_with_a_transcript_resumes_it() {
+    let w = world();
+    let id = w.ship("FAILED");
+    let before = w.member(&w.snap(), &id).session.expect("a failed row");
+    let snap = w.snap();
+    let plan = w.start(&snap, &id, false);
+    assert!(plan.ok(), "{:?}", plan.refusals);
+    let steps = w.steps_of(&plan, &id);
+    let old = before.short_id.clone().expect("the failed row has a short id");
+    assert_eq!(steps.len(), 2, "{steps:?}");
+    assert!(steps[0].cmd.contains(&"rm".to_string()) && steps[0].cmd.contains(&old), "{:?}", steps[0].cmd);
+    assert!(steps[1].cmd.contains(&"--resume".to_string()) && steps[1].cmd.contains(&before.session_id), "{:?}", steps[1].cmd);
+    let out = sessions::apply(&w.env, &plan);
+    assert!(out.verified, "{:?}", out.issues);
+    let m = w.member(&w.snap(), &id);
+    let now = m.session.as_ref().expect("a live row");
+    assert!(now.pid.is_some() && now.session_id == before.session_id, "{now:?}");
+    assert!(m.extra_rows.is_empty(), "{:?}", m.extra_rows);
 }
 
 // ------------------------------------------------------------------ row 9

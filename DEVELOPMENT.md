@@ -1,5 +1,9 @@
 # DEVELOPMENT
 
+> **Retired.** claude-nimitz is no longer developed. It is superseded by
+> [Fabrico](https://github.com/avatarye/fabrico) (repo `avatarye/fabrico`).
+> This repository stays as a record of the last state.
+
 For agents and people changing claude-nimitz. It describes version 0.7.18, and
 it was checked against the code at that commit. The [README](README.md) is for
 users; this file is how the system works.
@@ -517,6 +521,7 @@ Then by row:
 
 | State | Action |
 | --- | --- |
+| Row `failed`, transcript of its `wake_target` on disk, no `--force` | `relabel_to`: rm the row, `relaunch_bg` of that conversation |
 | Row `failed` | Refuse `lineage.broken` unless `--force`; forced: cold launch, then rm the row |
 | Row stopped or parked | `wake_steps` |
 | No row, `history.lost` or `lineage.broken` | Refuse unless `--force` |
@@ -554,6 +559,7 @@ Status, from `snapshot::build_member`:
 | Live, `busy` or `shell` | `Busy` |
 | Live, job row `needs` not an idle hint | `NeedsYou` |
 | Live, `idle` | `Idle` |
+| Job row, no pid, state `failed`, its transcript kept | `Parked` (wake: `relabel_to`, never an attach or the crash window) |
 | Job row, no pid, state `failed` | `Stopped` |
 | Job row, no pid, last own event a `SessionEnd` from a pid with its own SessionStart | `Stopped` |
 | Job row, no pid, otherwise | `Parked` |
@@ -1438,9 +1444,6 @@ in `actions`, add it to `HELP`, and add a `cli_drift` case if it shows a command
   - Monitor-only doesn't close starting a lead.
   - `e` also edits squadrons and fleets.
   - `cli_drift` doesn't compare every plan.
-- `herdr-plugin/README.md`: names the removed `nimitz restore`; use
-  `nimitz muster F/...`. Its `admiralty-watch` migration line has a typo. Its
-  checklist uses `ctrl+g f`, while Install binds `alt+f`.
 - Skills use `not-started`, `down`, `parked`, while `status --json` gives `NotStarted`
   and `Parked`.
 

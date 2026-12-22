@@ -50,10 +50,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Unit tests that fail for a reason outside nimitz on this machine, by name.
-KNOWN_FAILURES = {
-    # tmux 3.4 has no `codepoint-widths` option (3.5 added it)
-    "borders_stay_put_when_the_terminal_draws_icons_two_cells_wide",
-}
+# Keep it empty: a test that cannot run here skips itself and says why.
+KNOWN_FAILURES: set = set()
 
 # Static markers in the Claude Code binary: (name, what nimitz relies on,
 # a literal anchor, a regex matched in a window around each anchor). Each

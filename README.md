@@ -4,10 +4,15 @@
 
 # claude-nimitz
 
+> **Retired.** claude-nimitz is no longer developed. It is superseded by
+> [Fabrico](https://github.com/avatarye/fabrico) (repo `avatarye/fabrico`).
+> This repository stays as a record of the last state.
+
 Run a whole team of Claude Code sessions the way a navy runs its ships: with
 names, a chain of command, and one screen that shows you everything.
 
-Version 0.7.29 ([CHANGELOG](CHANGELOG.md): read "Upgrading" first). Status: in testing (Claude Code 2.1.288 - 2.1.346).
+Version 0.7.29, the last release ([CHANGELOG](CHANGELOG.md): read "Upgrading" first). Status: retired; tested with Claude Code 2.1.288 - 2.1.346.
+`main` also carries a few later fixes, listed under 0.7.30 (unreleased) in the CHANGELOG; they were never tagged.
 
 Claude Code can leave work running in the background. One or two sessions are
 easy to follow. A dozen are not: which one is stuck on a question, which one
@@ -58,7 +63,7 @@ You talk to the top; the work flows down. A member's name is its path:
 You need Rust (cargo) and Claude Code.
 
 ```sh
-git clone -b dev https://github.com/avatarye/claude-nimitz && cd claude-nimitz
+git clone https://github.com/avatarye/claude-nimitz && cd claude-nimitz
 cargo install --path crates/nimitz       # the command
 cargo install --path crates/admiralty    # the screen
 claude plugin marketplace add "$PWD" && claude plugin install nimitz@claude-nimitz
@@ -182,7 +187,7 @@ that every member receives. A fleet can also span several machines.
 - [DEVELOPMENT.md](DEVELOPMENT.md): architecture, APIs and inner workings, for
   anyone changing the code, human or agent
 - [crates/admiralty/README.md](crates/admiralty/README.md): Admiralty in full
-- [docs/design/](docs/design/): design notes
+- [docs/design/](docs/design/): design notes (history; see DEVELOPMENT.md section 20)
 
 Note: "Claude" is an Anthropic trademark. This name is for private use; check
 Anthropic's trademark guidelines before any public release.

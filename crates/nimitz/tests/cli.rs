@@ -498,8 +498,10 @@ fn refusals_exit_nonzero_with_a_fix() {
     let r = sb.run(&["start", "MAIN/ARGOS/GONE", "--yes"]);
     assert_eq!(r.code, 1);
     assert!(r.out.contains("folder.missing"), "{}", r.out);
+    // a failed row whose transcript survived resumes it (row 8a); with no
+    // transcript it needs --force (relaunch_table row 8)
     let r = sb.run(&["start", "MAIN/ARGOS/FAILED", "--yes"]);
-    assert_eq!(r.code, 1, "a failed row needs --force:\n{}", r.out);
+    assert_eq!(r.code, 0, "a failed row with its transcript resumes:\n{}", r.out);
 }
 
 // ------------------------------------------------------------------ sessions

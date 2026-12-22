@@ -595,7 +595,18 @@ fn start_member(env: &Env, plan: &mut Plan, snap: &Snapshot, id: &Id, opts: Star
     let lineage_broken = m.issues.iter().any(|i| i.code == "lineage.broken");
     let history_lost = m.issues.iter().any(|i| i.code == "history.lost");
     match &m.session {
-        // row `failed` or broken lineage: cold launch only with --force (row 8)
+        // row `failed` whose conversation kept its transcript: resume it
+        // (row 8a: the daemon was off when the job ended, as in a reboot)
+        Some(p) if p.state.as_deref() == Some("failed") && !lineage_broken && !force && failed_kept(env, id, p, &cwd).is_some() => {
+            let sid = failed_kept(env, id, p, &cwd).unwrap_or_default();
+            let mut v = relabel_to(env, id, &mode, p, &cwd, &sid);
+            if let Some(s) = v.last_mut() {
+                s.why = format!("its row ended `failed` but its conversation {} kept its transcript: resume it with every flag, same id and history, new row", &sid[..sid.len().min(8)]);
+            }
+            plan.steps.extend(v);
+        }
+        // row `failed` with no transcript, or broken lineage: cold launch only
+        // with --force (row 8)
         Some(p) if p.state.as_deref() == Some("failed") || lineage_broken => {
             if !force {
                 refuse(
@@ -695,6 +706,14 @@ fn start_member(env: &Env, plan: &mut Plan, snap: &Snapshot, id: &Id, opts: Star
     }
 }
 
+/// The conversation a `failed` row of `id` would resume (`wake_target`), when
+/// its transcript is on disk: the job ended while the daemon was off (a
+/// reboot) and its history is intact (row 8a). None: it never ran (row 8).
+fn failed_kept(env: &Env, id: &Id, p: &SessionInfo, cwd: &str) -> Option<String> {
+    let target = wake_target(env, id, p);
+    crate::evidence::transcript(env, &mut crate::evidence::FileCache::default(), Some(cwd), &target.session).map(|_| target.session)
+}
+
 /// The steps that wake a stopped or parked member by its exact id (plan-v4
 /// section 5; relaunch table rows 4 and 5): the member has a job row and no
 /// live process. With its labels and its name: `claude --bg --resume
@@ -728,7 +747,8 @@ pub fn wake_steps(env: &Env, m: &Member, mode: &str, cwd: &str) -> Result<Vec<St
     // missing, the wake would run with no history (`history.lost`)
     let target = wake_target(env, id, p);
     let recent = p.status_since.is_some_and(|t| crate::evidence::now() - t < CRASH_RECENT_S);
-    let crash_window = !target.relabel && (matches!(p.state.as_deref(), Some("crashed") | Some("working")) || (m.status == Status::Parked && recent));
+    let failed = p.state.as_deref() == Some("failed");
+    let crash_window = !target.relabel && !failed && (matches!(p.state.as_deref(), Some("crashed") | Some("working")) || (m.status == Status::Parked && recent));
     if !crash_window && crate::evidence::transcript(env, &mut crate::evidence::FileCache::default(), Some(cwd), &target.session).is_none() {
         return Err(issue(
             "history.lost",
@@ -737,6 +757,16 @@ pub fn wake_steps(env: &Env, m: &Member, mode: &str, cwd: &str) -> Result<Vec<St
             Some(format!("nimitz start {id} --fresh  # a cold launch; the lineage starts a new entry")),
             Some(id.clone()),
         ));
+    }
+    // a `failed` row with its transcript (row 8a): Claude Code does not wake
+    // a failed job natively; the row goes and the conversation is resumed
+    // with every flag (same id and history)
+    if failed {
+        let mut v = relabel_to(env, id, mode, p, cwd, &target.session);
+        if let Some(s) = v.last_mut() {
+            s.why = format!("its row ended `failed` but its conversation {} kept its transcript: resume it with every flag, same id and history, new row", &target.session[..target.session.len().min(8)]);
+        }
+        return Ok(v);
     }
     let step = |cmd: Vec<String>, why: &str| Step { id: Some(id.clone()), cmd, cwd: Some(cwd.to_string()), why: why.into() };
     let needs_relabel = session_issues(env, m).iter().any(|i| matches!(i.code.as_str(), "name.drift" | "labels.missing"));
@@ -2712,6 +2742,10 @@ pub fn in_crash_window(env: &Env, r: &crate::evidence::SessionRow, events: &[cra
     }
     if matches!(r.state.as_deref(), Some("crashed") | Some("working")) {
         return true;
+    }
+    // a `failed` row is never the daemon's to restart (row 8a parks one)
+    if r.state.as_deref() == Some("failed") {
+        return false;
     }
     let recent = r.status_since.is_some_and(|t| crate::evidence::now() - t < CRASH_RECENT_S);
     recent && crate::snapshot::parked_or_stopped(env, r, events).0 == Status::Parked

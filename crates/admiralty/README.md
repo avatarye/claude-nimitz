@@ -43,7 +43,7 @@ admiralty serve --fixture FILE | --sandbox DIR
 </p>
 
 The same fleets as the TUI, in any browser or a host's pane. Its layout follows
-Nelson's Flagbridge (`plans/admiralty-flagbridge-alignment.md`): one capsule
+Nelson's Flagbridge: one capsule
 row per member, all the same height, its tint and hairline the member's status;
 indentation for rank, squadrons as groups; on the right, in fixed slots, issue,
 run time, a context ring, the model's mark and a details button. A click on a
