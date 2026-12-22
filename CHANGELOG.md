@@ -4,7 +4,10 @@
 > [Fabrico](https://github.com/avatarye/fabrico) (repo `avatarye/fabrico`).
 > This repository stays as a record of the last state.
 
-## 0.7.30 (unreleased)
+## 0.7.30 (2026-12-22)
+
+The final release: claude-nimitz is retired and superseded by Fabrico.
+Tested with Claude Code 2.1.288 - 2.1.346. Validated on macOS (unit).
 
 ### Changed
 
